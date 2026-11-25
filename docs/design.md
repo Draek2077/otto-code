@@ -88,6 +88,8 @@ A list that is itself the page content — sidebar items in `sidebar-workspace-l
 
 Pane chrome — the workspace pane header, the file-explorer header, the diff pane header — uses a single bottom border to separate the header from the content (`packages/app/src/components/git-diff-pane.tsx:2328-2331`). One border, no shadow.
 
+Otto's sidebar and workspace resize rules stay one pixel thick on hover and while dragging. Their highlight and keyboard focus rings use the active theme's `accent`; avoid faded foreground colors or a fixed focus color. Focus outlines sit inside the control without an outer gap.
+
 `borderAccent` is reserved for the outline button. Inputs use `border`. Single-thing borders are wrong; a single bordered element is either a card with one row (use the card) or it does not need a border.
 
 ---

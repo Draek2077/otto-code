@@ -1,6 +1,7 @@
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { ArchitecturalChatBoundary } from "@/otto/architectural-views/chat-bridge"; // OTTO(architectural-views): presentation-only boundary; ordinary chat subtree stays unchanged.
 import { visualizerChatViewport } from "@/otto/visualizer/chat-bridge"; // OTTO(visualizer): fixed viewport only; Composer, timeline and scrolling remain Paseo-owned.
+import { VisualizerChatBackdrop } from "@/otto/visualizer/chat-backdrop"; // OTTO(visualizer): extend the stage color around the composer.
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -1356,7 +1357,9 @@ function ChatSurface({
 }) {
   return (
     <FileDropZone style={styles.container} disabled={disabled}>
-      <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+      <VisualizerChatBackdrop>
+        <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+      </VisualizerChatBackdrop>
     </FileDropZone>
   );
 }

@@ -1,3 +1,4 @@
+// OTTO(splitter-highlight): sidebar and workspace resize rules share one theme accent.
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { runWorkspaceActionFromCommandCenter } from "../support/helpers/command-center-workspace-actions";
@@ -6,6 +7,41 @@ interface DragMeasurement {
   observer: MutationObserver;
   stylesheetMutations: number;
 }
+
+test("sidebar and workspace splitters share a one pixel theme accent", async ({
+  page,
+  withWorkspace,
+}, info) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.addInitScript(() =>
+    localStorage.setItem("@otto:app-settings", JSON.stringify({ theme: "ghostty" })),
+  );
+  const workspace = await withWorkspace();
+  await workspace.navigateTo();
+  await runWorkspaceActionFromCommandCenter(page, "Split pane right");
+  await runWorkspaceActionFromCommandCenter(page, "Split pane down");
+  await page.getByTestId("workspace-explorer-toggle").first().click();
+  for (const id of [
+    "left-sidebar-resize-handle",
+    "workspace-explorer-sidebar-resize-handle",
+    "workspace-split-resize-handle",
+  ]) {
+    const handles = page.getByTestId(id);
+    for (let index = 0; index < (await handles.count()); index++) {
+      const handle = handles.nth(index);
+      const hitArea = id === "left-sidebar-resize-handle" ? handle : handle.getByRole("separator");
+      await hitArea.hover();
+      const highlight = page.getByTestId(`${id}-highlight`).filter({ visible: true });
+      await expect(highlight).toBeVisible();
+      await expect(highlight).toHaveCSS("background-color", "rgb(107, 166, 255)");
+      await expect(highlight).toHaveCSS("opacity", "1");
+      const bounds = await highlight.boundingBox();
+      expect(Math.min(bounds!.width, bounds!.height)).toBe(1);
+      await page.screenshot({ path: info.outputPath(`${id}-${index}.png`) });
+      await page.mouse.move(10, 10);
+    }
+  }
+});
 
 declare global {
   interface Window {

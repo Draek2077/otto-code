@@ -142,6 +142,20 @@ function fixture(demo = false, selection?: () => { selectedId: string | null; fo
 function events(frames: VisualizerCommand[]) {
   return frames.flatMap((frame) => (frame.type === "agent-event-batch" ? frame.events : []));
 }
+it("keeps an open chat visible when its provider runtime is closed", async () => {
+  const host = fixture(false, () => ({ selectedId: "otto:all-active-chats", follow: false }));
+  host.session.agents.set("root", { ...agent(), status: "closed" });
+  host.notify();
+  await Promise.resolve();
+  expect(host.states.at(-1)?.sessions).toEqual([
+    expect.objectContaining({ id: "root", status: "active" }),
+  ]);
+  expect(events(host.frames).at(-1)).toMatchObject({
+    type: "agent_idle",
+    payload: { name: "root", resting: true },
+  });
+  host.release();
+});
 it("registers root and shared demand before history, then hydrates the real reply once", async () => {
   const host = fixture();
   expect(host.held.get("otto:visualizer:fixture-channel")).toEqual(["root"]);

@@ -72,15 +72,31 @@ export async function expectVisualizerReady(page: Page) {
     0,
   );
 }
-export async function dragAndResizePip(page: Page) {
+export async function dragVisualizerPip(page: Page) {
   const pip = page.getByTestId("visualizer-window-pip");
-  const move = page.getByRole("separator", { name: "Move Visualizer", exact: true });
-  const bounds = await move.boundingBox();
-  if (!bounds) throw new Error("PIP drag handle must be measured");
-  await page.mouse.move(bounds.x + 20, bounds.y + 4);
+  const bounds = await pip.boundingBox();
+  if (!bounds) throw new Error("PIP must have visible bounds");
+  // Drag the graph itself, away from toolbar controls and window edges.
+  const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height * 0.75 };
+  const dx = bounds.x >= 100 ? -80 : 80;
+  const dy = bounds.y >= 100 ? -60 : 60;
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(bounds.x - 100, bounds.y + 80, { steps: 8 });
+  await page.mouse.move(start.x + dx, start.y + dy, { steps: 8 });
   await page.mouse.up();
+  await expect
+    .poll(async () => {
+      const moved = await pip.boundingBox();
+      return moved
+        ? { x: Math.round(moved.x - bounds.x), y: Math.round(moved.y - bounds.y) }
+        : null;
+    })
+    .toEqual({ x: dx, y: dy });
+}
+
+export async function dragAndResizePip(page: Page) {
+  await dragVisualizerPip(page);
+  const pip = page.getByTestId("visualizer-window-pip");
   const before = await pip.boundingBox();
   const viewport = page.viewportSize();
   if (!before || !viewport) throw new Error("PIP must belong to the app window");

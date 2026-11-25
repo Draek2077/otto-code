@@ -20,8 +20,11 @@ export function connectVisualizerFeed(
     {
       readSession: () => useSessionStore.getState().sessions[serverId],
       readTabs: () => {
-        const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[key];
-        return layout ? collectAllTabs(layout.root) : [];
+        const store = useWorkspaceLayoutStore.getState();
+        const layout = store.layoutByWorkspace[key];
+        const tabs = layout ? collectAllTabs(layout.root) : [];
+        const sheets = store.sheetsByWorkspace[key] ?? [];
+        return [...tabs, ...sheets.map((sheet) => sheet.tab)];
       },
       subscribe: useSessionStore.subscribe,
       subscribeLayout: useWorkspaceLayoutStore.subscribe,

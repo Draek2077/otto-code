@@ -6,7 +6,6 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { buildHostWorkspaceRoute } from "../../src/utils/host-routes";
 import { getServerId } from "../support/helpers/server-id";
-import { selectTabFromSwitcher } from "../support/helpers/sheet";
 import { createAgentTabFromMenu } from "../support/helpers/workspace-tabs";
 import {
   observeVisualizer,
@@ -181,14 +180,7 @@ for (const compact of [false, true]) {
       await expectVisualizerReady(page);
       await page.getByRole("button", { name: "Visualizer options", exact: true }).click();
       await page.getByRole("menuitem", { name: "Chat background", exact: true }).click();
-      // Native tab controls restore the existing chat; the Visualizer descriptor remains saved.
-      if (compact) await selectTabFromSwitcher(page, "Visualizer root");
-      else
-        await page
-          .getByTestId(`workspace-tab-agent_${root.id}`)
-          .filter({ visible: true })
-          .first()
-          .click();
+      await expect(page.getByTestId("visualizer-tab")).toHaveCount(0);
       const viewport = page.getByTestId("chat-visualizer-viewport").filter({ visible: true });
       await expect(viewport).toBeVisible();
       await expectVisualizerReady(page);

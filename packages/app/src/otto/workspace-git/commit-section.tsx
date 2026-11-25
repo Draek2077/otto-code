@@ -112,7 +112,7 @@ export function ManualCommitSection({ serverId }: { serverId: string }) {
 }
 const styles = StyleSheet.create((theme) => ({
   section: {
-    padding: theme.spacing[3],
+    padding: theme.spacing[1.5],
     gap: theme.spacing[2],
     borderTopWidth: 1,
     borderColor: theme.colors.border,

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useVisualizerRendererVisible } from "./use-renderer-visible";
 import { usePaneContext } from "@/panels/pane-context";
@@ -7,6 +7,7 @@ import { VisualizerGuest } from "./guest";
 import type { VisualizerBackgroundProps } from "./background-types";
 import { useChatBackgroundPointer } from "./background-pointer.web";
 import { useVisualizerBackgroundState } from "./background-state";
+import { VisualizerBackdropPeek } from "./chat-backdrop";
 const ignoreState = () => {};
 export function VisualizerBackground({
   serverId,
@@ -24,6 +25,14 @@ export function VisualizerBackground({
   const root = useRef<HTMLDivElement | null>(null),
     foreground = useRef<HTMLDivElement | null>(null);
   const [peek, setPeek] = useState(false);
+  const setBackdropPeek = useContext(VisualizerBackdropPeek);
+  const updatePeek = useCallback(
+    (value: boolean) => {
+      setPeek(value);
+      setBackdropPeek(value);
+    },
+    [setBackdropPeek],
+  );
   const toggle = useCallback(() => setHidden(key, !hidden), [setHidden, key, hidden]);
   const restore = useCallback(() => setHidden(key, false), [setHidden, key]);
   useChatBackgroundPointer({
@@ -31,7 +40,7 @@ export function VisualizerBackground({
     foregroundRef: foreground,
     enabled: enabled && active && visible,
     hidden,
-    onPeek: setPeek,
+    onPeek: updatePeek,
     onToggle: toggle,
     onRestore: restore,
   });

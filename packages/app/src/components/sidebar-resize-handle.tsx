@@ -37,7 +37,7 @@ export function SidebarResizeHandle({ edge, gesture, pressed, testID }: SidebarR
   return <TouchResizeHandle edge={edge} gesture={gesture} pressed={pressed} testID={testID} />;
 }
 
-function PointerResizeHandle({ edge, gesture, testID }: SidebarResizeHandleProps) {
+function PointerResizeHandle({ edge, gesture, pressed, testID }: SidebarResizeHandleProps) {
   const [highlighted, setHighlighted] = useState(false);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const geometry = resolveSidebarResizeHandleGeometry(true);
@@ -77,8 +77,15 @@ function PointerResizeHandle({ edge, gesture, testID }: SidebarResizeHandleProps
         onHoverIn={handleHoverIn}
         onHoverOut={handleHoverOut}
       >
-        {highlighted ? (
-          <View pointerEvents="none" testID={`${testID}-highlight`} style={styles.highlight} />
+        {highlighted || pressed ? (
+          <View
+            pointerEvents="none"
+            testID={`${testID}-highlight`}
+            style={[
+              styles.highlight,
+              edge === "left" ? styles.leftHighlight : styles.rightHighlight,
+            ]}
+          />
         ) : null}
       </Pressable>
     </GestureDetector>
@@ -132,11 +139,12 @@ const styles = StyleSheet.create((theme) => ({
     position: "absolute",
     top: 0,
     bottom: 0,
-    left: 5,
     width: 1,
-    backgroundColor: theme.colors.foreground,
-    opacity: 0.25,
+    // OTTO(splitter-highlight): match the workspace's one-pixel theme accent.
+    backgroundColor: theme.colors.accent,
   },
+  leftHighlight: { left: 5 },
+  rightHighlight: { left: 4 },
   touchLayer: {
     position: "absolute",
     top: 0,

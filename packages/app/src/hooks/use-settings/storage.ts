@@ -245,7 +245,12 @@ const StoredAppSettingsSchema = z
     ...speechStoredPreferences, // OTTO(speech)
     ...actionGroupingStoredPreferences, // OTTO(action-groups)
     ...visualizerStoredPreferences, // OTTO(visualizer)
-    theme: ThemePreferenceSchema.catch(DEFAULT_THEME_PREFERENCE),
+    // COMPAT(pure-black-theme): added in v0.10.0, remove after 2027-05-24.
+    // OTTO(themes): preserve a dark preference when the retired theme is stored.
+    theme: z.preprocess(
+      (value) => (value === "pureBlack" ? "obsidian" : value),
+      ThemePreferenceSchema.catch(DEFAULT_THEME_PREFERENCE),
+    ),
     pluginThemeId: z.string().nullable().catch(null),
     language: z
       .enum(["system", "ar", "en", "es", "fr", "ja", "ko", "pt-BR", "ru", "zh-CN"])

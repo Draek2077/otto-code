@@ -164,7 +164,10 @@ export function createVisualizerFeed(
     )
       return;
     let hydrate = lastReferences.length === 0;
-    const input = visualizerCanonicalInput(session, agents, wantedSet);
+    const openAgentIds = new Set(
+      tabs.flatMap((tab) => (tab.target.kind === "agent" ? [tab.target.agentId] : [])),
+    );
+    const input = visualizerCanonicalInput(session, agents, openAgentIds, wantedSet);
     let projection = projector.update(input);
     if (frameCount + projection.events.length > 6000) {
       resetFrame();

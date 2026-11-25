@@ -17,7 +17,7 @@ import {
   defaultVisualizerSelection,
   selectedVisualizerSession,
 } from "./selection";
-import { openVisualizerPanel } from "./actions";
+import { openVisualizerPlacement } from "./actions";
 import { visualizerStyles as styles } from "./styles";
 const empty: VisualizerFeedState = {
   sessions: [],
@@ -96,19 +96,26 @@ export function VisualizerSurface({
     setDemo((value) => !value);
   }, []);
   const close = useCallback(() => save({ visualizerPipOpen: false }), [save]);
-  const expand = useCallback(async () => {
-    if (expanding.current) return;
-    expanding.current = true;
-    setOpening(true);
-    try {
-      await openVisualizerPanel(serverId, workspaceId);
-    } catch {
-      setError("The Visualizer tab could not be opened. Try again.");
-    } finally {
-      expanding.current = false;
-      setOpening(false);
-    }
-  }, [serverId, workspaceId]);
+  const openPlacement = useCallback(
+    async (next: "tab" | "pip" | "background") => {
+      if (expanding.current) return;
+      expanding.current = true;
+      setOpening(true);
+      setError("");
+      try {
+        await openVisualizerPlacement({ serverId, workspaceId, placement: next });
+      } catch {
+        setError("The Visualizer placement could not be changed. Try again.");
+      } finally {
+        expanding.current = false;
+        setOpening(false);
+      }
+    },
+    [serverId, workspaceId],
+  );
+  const expand = useCallback(() => {
+    void openPlacement("tab");
+  }, [openPlacement]);
   useEffect(() => {
     if (demo && (state.openChats > 0 || state.sessions.length > 0)) {
       bridge.current?.send({ type: "viewport-command", action: "cold-restart" });
@@ -137,6 +144,7 @@ export function VisualizerSurface({
           fit={fit}
           toggleDemo={toggleDemo}
           save={save}
+          changePlacement={openPlacement}
           expand={placement === "pip" ? expand : undefined}
           close={placement === "pip" ? close : undefined}
         />
@@ -159,12 +167,7 @@ export function VisualizerSurface({
           onSessionCount={setGuestSessions}
         />
       ) : (
-        <InactiveVisualizer
-          placement={placement}
-          pipOpen={settings.visualizerPipOpen}
-          open={expand}
-          opening={opening}
-        />
+        <InactiveVisualizer placement={placement} open={expand} opening={opening} />
       )}
       {state.truncated ? (
         <Text style={styles.caption}>
@@ -176,22 +179,16 @@ export function VisualizerSurface({
 }
 function InactiveVisualizer({
   placement,
-  pipOpen,
   open,
   opening,
 }: {
   placement: "tab" | "pip";
-  pipOpen: boolean;
   open(): void;
   opening: boolean;
 }) {
   return (
     <>
-      <Text style={styles.caption}>
-        {placement === "tab" && pipOpen
-          ? "Visualizer is open in picture in picture."
-          : "Visualizer is paused while this surface is inactive."}
-      </Text>
+      <Text style={styles.caption}>Visualizer is paused while this surface is inactive.</Text>
       {placement === "tab" ? (
         <Button variant="outline" onPress={open} disabled={opening}>
           {opening ? "Opening Visualizer…" : "Show Visualizer here"}

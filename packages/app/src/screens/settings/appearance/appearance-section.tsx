@@ -103,17 +103,21 @@ function ThemeLeading({ themeValue }: ThemeLeadingProps) {
     case "auto":
       return <ThemedMonitor size={ICON_SIZE.md} uniProps={mutedColorMapping} />;
     default:
-      return <ThemeSwatch color={THEME_SWATCHES[themeValue]} />;
+      // OTTO(theme-swatch): show the palette's surface, including monochrome themes.
+      return (
+        <ThemeSwatch color={THEME_SWATCHES[themeValue]} testID={`theme-swatch-${themeValue}`} />
+      );
   }
 }
 
 interface ThemeSwatchProps {
   color: string;
+  testID?: string;
 }
 
-function ThemeSwatch({ color }: ThemeSwatchProps) {
+function ThemeSwatch({ color, testID }: ThemeSwatchProps) {
   const swatchStyle = useMemo(() => [styles.swatch, { backgroundColor: color }], [color]);
-  return <View style={swatchStyle} />;
+  return <View style={swatchStyle} testID={testID} />;
 }
 
 interface ThemeMenuItemProps {

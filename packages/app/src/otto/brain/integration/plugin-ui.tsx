@@ -55,8 +55,8 @@ const iconProps = (theme: Theme) => ({ palette: projectTheme(theme).colors });
 const styles = StyleSheet.create((theme) => ({
   intro: { padding: theme.spacing[4], gap: theme.spacing[4], alignItems: "center" },
   navigationIcon: {
-    width: density.iconButton,
-    height: density.iconButton,
+    width: density.footerIconButton,
+    height: density.footerIconButton,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.borderRadius.full,
@@ -175,7 +175,7 @@ export function createBrainUiComponents({
             highlightStyle={styles.navigationHighlight}
             testID="otto-brain-sidebar"
           >
-            <DensityIcon icon={ThemedIcon} size="md" color="foregroundMuted" />
+            <DensityIcon icon={ThemedIcon} size="xl" color="foregroundMuted" />
           </PressHighlight>
         </TooltipTrigger>
         <TooltipContent side="top" align="center" testID="otto-brain-state-tooltip">

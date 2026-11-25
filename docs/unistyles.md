@@ -41,6 +41,10 @@ If you only need a number that happens to live on the theme (e.g. a fixed spacin
 
 When a third-party component takes a non-`style` prop that must be theme-reactive (e.g. `BlurView.tint`, `Image.tintColor`, navigator option props, bottom-sheet `backgroundStyle`), wrap that single component with `withUnistyles`. Only the wrapper re-renders, not the surrounding tree.
 
+<!-- OTTO(visualizer-theme): palette arithmetic needs resolved colors. -->
+
+Web stylesheet factories receive CSS variables for color tokens. Do color arithmetic or palette serialization in a leaf's `uniProps` mapping, which receives resolved values. Parsing a color token inside a stylesheet factory can silently turn `var(--colors-surface0)` into a different color from the same palette used outside styles.
+
 ```tsx
 const ThemedBlur = withUnistyles(BlurView);
 <ThemedBlur tint={theme.colors.surface0} />;

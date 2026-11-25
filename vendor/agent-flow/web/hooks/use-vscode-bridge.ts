@@ -376,13 +376,13 @@ export function useVSCodeBridge(): BridgeHookResult {
     // index.tsx's selection-change layout effect, which never runs without
     // a change, so the gate stayed set and every later live event for this
     // chat was dropped from the canvas (same freeze as the session-started
-    // guard above). Clearing pending here is still correct: a real switch's
-    // flush replays from the per-session buffer anyway.
-    pendingEventsRef.current.length = 0
+    // guard above). A re-select must also preserve the pending spawn and idle
+    // events: no selection-change layout effect will replay them in that case.
     if (selectedSessionIdRef.current === sessionId) {
       setSelectedSessionId(sessionId)
       return
     }
+    pendingEventsRef.current.length = 0
     // Block event delivery to pending until the simulation state is swapped
     sessionSwitchPendingRef.current = true
     selectedSessionIdRef.current = sessionId

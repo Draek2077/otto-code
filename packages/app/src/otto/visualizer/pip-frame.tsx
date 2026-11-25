@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { PanResponder, View, useWindowDimensions } from "react-native";
 import { resolveVisualizerAnchor, visualizerAnchor, visualizerPipSize } from "./geometry";
 import type { VisualizerPipFrameProps } from "./pip-types";
-const handleStyle = { height: 12, backgroundColor: "#80808050" };
 export function VisualizerPipFrame({
   preferences,
   save,
@@ -28,7 +27,9 @@ export function VisualizerPipFrame({
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4,
         onPanResponderMove: (_event, gesture) => setOffset({ x: gesture.dx, y: gesture.dy }),
         onPanResponderRelease: (_event, gesture) => {
           const value = live.current,
@@ -61,8 +62,7 @@ export function VisualizerPipFrame({
     [position, offset, size, shown],
   );
   return (
-    <View style={style} testID="visualizer-window-pip">
-      <View {...responder.panHandlers} style={handleStyle} accessibilityLabel="Move Visualizer" />
+    <View {...responder.panHandlers} style={style} testID="visualizer-window-pip">
       {children}
     </View>
   );

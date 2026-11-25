@@ -9,7 +9,8 @@ import { SPACING, type Theme } from "@/styles/theme";
 // indentation, density, name emphasis, and chevron. Keep those here so the two trees can't
 // drift apart.
 export const TREE_INDENT_PER_LEVEL = 12;
-export const WORKSPACE_FILE_ROW_VERTICAL_PADDING = SPACING[1.5];
+// OTTO(tree-density): compact desktop trees while retaining the touch layout's row spacing.
+export const WORKSPACE_FILE_ROW_VERTICAL_PADDING = { xs: SPACING[1.5], md: SPACING[0.5] };
 export const WORKSPACE_TREE_ICON_SIZE = 16;
 export const WORKSPACE_TREE_LOADING_ICON_SIZE = 14;
 export const WORKSPACE_TREE_ICON_LABEL_GAP = SPACING[2];

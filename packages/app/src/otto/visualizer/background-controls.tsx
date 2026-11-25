@@ -5,7 +5,7 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { Alert } from "@/components/ui/alert";
 import { useAppSettings } from "@/hooks/use-settings";
-import { openVisualizerPanel } from "./actions";
+import { openVisualizerPlacement } from "./actions";
 import type { Theme } from "@/styles/theme";
 const iconColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const Show = withUnistyles(Eye),
@@ -36,13 +36,9 @@ export function VisualizerBackgroundControls({
       setPending(true);
       setError("");
       try {
-        if (action === "tab") await openVisualizerPanel(serverId, workspaceId);
-        else
-          await updateSettings({
-            visualizerBackgroundOpen: false,
-            visualizerPipOpen: action === "pip",
-            ...(action === "pip" ? { visualizerSurface: "pip" } : {}),
-          });
+        if (action === "close")
+          await updateSettings({ visualizerBackgroundOpen: false, visualizerPipOpen: false });
+        else await openVisualizerPlacement({ serverId, workspaceId, placement: action });
       } catch {
         setError("The Visualizer placement could not be saved. Try again.");
       } finally {

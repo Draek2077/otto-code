@@ -115,7 +115,7 @@ export function SidebarHelpMenu() {
                   <SidebarFooterIconHighlight visible={pressed || menuOpen} />
                   <DensityIcon
                     icon={CircleHelp}
-                    size="md"
+                    size="xl" // OTTO(sidebar-footer): match the primary footer icons.
                     color={hovered ? "foreground" : "foregroundMuted"}
                   />
                 </>
@@ -188,8 +188,8 @@ export function SidebarHelpMenu() {
 
 const styles = StyleSheet.create((theme) => ({
   trigger: {
-    width: density.iconButton,
-    height: density.iconButton,
+    width: density.footerIconButton,
+    height: density.footerIconButton,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: theme.spacing[1],

@@ -41,8 +41,11 @@ export function visualizerTimelineDemand(
     .map((agent) => agent.id);
 }
 
-function phase(agent: Agent): VisualizerAgentInput["phase"] {
-  if (agent.status === "closed" || agent.archivedAt) return "closed";
+function phase(agent: Agent, openAgentIds: ReadonlySet<string>): VisualizerAgentInput["phase"] {
+  if (agent.archivedAt) return "closed";
+  // A closed runtime is still an open, resumable chat. Only unviewed completed
+  // descendants leave the aggregate; tab presence owns a root's visibility.
+  if (agent.status === "closed") return openAgentIds.has(agent.id) ? "idle" : "closed";
   if (agent.pendingPermissions.length) return "waiting";
   if (agent.lastError && agent.turn.phase !== "open") return "error";
   return agent.turn.phase === "open" ? "working" : "idle";
@@ -91,6 +94,7 @@ export function visualizerCanonicalInput(
     > | null;
   },
   agents: readonly Agent[],
+  openAgentIds: ReadonlySet<string>,
   demand?: ReadonlySet<string>,
 ): VisualizerProjectionInput {
   const timelines = new Map<string, readonly StreamItem[]>();
@@ -102,7 +106,7 @@ export function visualizerCanonicalInput(
       provider: agent.provider,
       model: agent.model,
       cwd: agent.cwd,
-      phase: phase(agent),
+      phase: phase(agent, openAgentIds),
       usage: agent.lastUsage,
       createdAt: agent.createdAt.getTime(),
       updatedAt: agent.lastActivityAt.getTime(),

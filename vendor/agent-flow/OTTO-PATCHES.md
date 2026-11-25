@@ -1813,8 +1813,10 @@ and consumed pending host events BEFORE the `isPlaying` check — a paused sim
 left that node absent from the graph for the whole chat.
 
 - `web/hooks/use-vscode-bridge.ts` — `session-started` arms the gate only when
-  `selectedSessionIdRef.current !== session.id`; `selectSession` clears
-  pending but returns early (no gate) when re-selecting the current id.
+  `selectedSessionIdRef.current !== session.id`; `selectSession` returns early
+  when re-selecting the current id, preserving pending events as well as leaving
+  the gate unchanged. Clearing the queue on that path could discard the initial
+  spawn before the first draw; no selection-change effect would replay it.
 - `web/hooks/use-agent-simulation.ts` — snapshot-and-consume only while the
   simulation is playing; accumulated events are picked up by the next playing
   frame instead of being dropped.

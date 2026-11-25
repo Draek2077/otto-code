@@ -199,6 +199,17 @@ describe("loadAppSettingsFromStorage", () => {
     expect(result.theme).toBe(name);
   });
 
+  it("replaces retired Pure black with Obsidian while preserving other preferences", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ theme: "pureBlack", uiBaseFontSize: 18 }),
+      }),
+    });
+    const result = await loadAppSettingsFromStorage(deps);
+    expect(result.theme).toBe("obsidian");
+    expect(result.uiBaseFontSize).toBe(18);
+  });
+
   it("seeds storage with the client defaults when nothing is persisted", async () => {
     const deps = makeDeps();
 

@@ -50,6 +50,7 @@ import {
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
 import { visualizerChatViewport } from "@/otto/visualizer/chat-bridge"; // OTTO(visualizer): same tab-owned backdrop through draft-to-agent handoff; Composer remains outside.
+import { VisualizerChatBackdrop } from "@/otto/visualizer/chat-backdrop"; // OTTO(visualizer): keep the stage color through the composer and draft handoff.
 import {
   creationChatProfileLabels,
   restoreDraftChatProfile,
@@ -644,43 +645,45 @@ export function WorkspaceDraftAgentTab({
 
   return (
     <FileDropZone style={styles.container}>
-      <ComposerDock fullscreen={isComposerFullscreen}>
-        {visualizerChatViewport({ serverId, workspaceId, agentId: null, children: dockContent })}
-        <View style={animatedStaticStyles.inputAreaWrapper} onLayout={onInputAreaLayout}>
-          {importPillPress && !isComposerFullscreen ? (
-            <View style={styles.importPillRow}>
-              <View style={styles.importPillContent}>
-                <ComposerImportPill onPress={importPillPress} />
+      <VisualizerChatBackdrop>
+        <ComposerDock fullscreen={isComposerFullscreen}>
+          {visualizerChatViewport({ serverId, workspaceId, agentId: null, children: dockContent })}
+          <View style={animatedStaticStyles.inputAreaWrapper} onLayout={onInputAreaLayout}>
+            {importPillPress && !isComposerFullscreen ? (
+              <View style={styles.importPillRow}>
+                <View style={styles.importPillContent}>
+                  <ComposerImportPill onPress={importPillPress} />
+                </View>
               </View>
-            </View>
-          ) : null}
-          <Composer
-            agentId={tabId}
-            serverId={serverId}
-            workspaceId={workspaceId}
-            isPaneFocused={isPaneFocused}
-            onSubmitMessage={handleCreateFromInput}
-            isSubmitLoading={isSubmitting}
-            blurOnSubmit={true}
-            textSource={draftInput.textSource}
-            onChangeText={draftInput.editText}
-            textReplacement={draftInput.textReplacement}
-            attachments={draftInput.attachments}
-            attachmentScopeKeys={attachmentScopeKeys}
-            onOpenWorkspaceAttachment={handleOpenWorkspaceAttachment}
-            onChangeAttachments={draftInput.setAttachments}
-            cwd={composerState.workingDir}
-            clearDraft={draftInput.clear}
-            editingSession={editingSession}
-            autoFocus={shouldAutoFocusWorkspaceDraftComposer({ isPaneFocused, isSubmitting })}
-            autoFocusKey={String(draftInput.attachmentFocusRequestId)}
-            onFocusInput={handleFocusInputCallback}
-            commandDraft={composerState.commandDraft}
-            agentControls={composerAgentControls}
-            isCompactLayout={isCompactComposerLayout}
-          />
-        </View>
-      </ComposerDock>
+            ) : null}
+            <Composer
+              agentId={tabId}
+              serverId={serverId}
+              workspaceId={workspaceId}
+              isPaneFocused={isPaneFocused}
+              onSubmitMessage={handleCreateFromInput}
+              isSubmitLoading={isSubmitting}
+              blurOnSubmit={true}
+              textSource={draftInput.textSource}
+              onChangeText={draftInput.editText}
+              textReplacement={draftInput.textReplacement}
+              attachments={draftInput.attachments}
+              attachmentScopeKeys={attachmentScopeKeys}
+              onOpenWorkspaceAttachment={handleOpenWorkspaceAttachment}
+              onChangeAttachments={draftInput.setAttachments}
+              cwd={composerState.workingDir}
+              clearDraft={draftInput.clear}
+              editingSession={editingSession}
+              autoFocus={shouldAutoFocusWorkspaceDraftComposer({ isPaneFocused, isSubmitting })}
+              autoFocusKey={String(draftInput.attachmentFocusRequestId)}
+              onFocusInput={handleFocusInputCallback}
+              commandDraft={composerState.commandDraft}
+              agentControls={composerAgentControls}
+              isCompactLayout={isCompactComposerLayout}
+            />
+          </View>
+        </ComposerDock>
+      </VisualizerChatBackdrop>
     </FileDropZone>
   );
 }

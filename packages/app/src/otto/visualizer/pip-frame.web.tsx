@@ -53,6 +53,15 @@ export function VisualizerPipFrame({
   const down = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
+      // Controls keep their normal click/focus behavior; the rest of the PIP
+      // is a drag surface, including the noninteractive graph guest.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          'button, [role="button"], [role="menuitem"], input, select, textarea, a',
+        )
+      )
+        return;
       drag.current = {
         id: event.pointerId,
         x: event.clientX,
@@ -104,37 +113,31 @@ export function VisualizerPipFrame({
       display: shown ? "flex" : "none",
       flexDirection: "column",
       pointerEvents: "auto",
+      cursor: position ? "grabbing" : "grab",
+      touchAction: "none",
+      userSelect: "none",
       zIndex: 1,
       borderRadius: 8,
       overflow: "hidden",
       boxShadow: "0 6px 24px #0005",
     }),
-    [placed.x, placed.y, size.width, size.height, shown],
+    [placed.x, placed.y, size.width, size.height, shown, position],
   );
   return createPortal(
-    <div style={style} data-testid="visualizer-window-pip">
+    <div
+      style={style}
+      data-testid="visualizer-window-pip"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
+    >
       <style>{pipHoverStyles}</style>
-      <div
-        role="separator"
-        aria-label="Move Visualizer"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onLostPointerCapture={up}
-        style={dragStyle}
-      />
       <div style={contentStyle}>{children}</div>
     </div>,
     getOverlayRoot(),
   );
 }
-const dragStyle: CSSProperties = {
-  height: 8,
-  flexShrink: 0,
-  cursor: "move",
-  touchAction: "none",
-  background: "#80808050",
-};
 const pipHoverStyles = `[data-testid="visualizer-window-pip"] [data-testid="visualizer-toolbar"]{opacity:0;pointer-events:none}[data-testid="visualizer-window-pip"]:hover [data-testid="visualizer-toolbar"],[data-testid="visualizer-window-pip"]:focus-within [data-testid="visualizer-toolbar"]{opacity:1;pointer-events:auto}@media(hover:none){[data-testid="visualizer-window-pip"] [data-testid="visualizer-toolbar"]{opacity:1;pointer-events:auto}}`;
 const contentStyle: CSSProperties = { flex: 1, display: "flex", minHeight: 0 };

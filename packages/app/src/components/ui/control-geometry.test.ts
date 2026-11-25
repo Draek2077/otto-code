@@ -1,3 +1,4 @@
+// OTTO(control-highlight): focus outlines stay inside the control without an outer gap.
 import { describe, expect, it } from "vitest";
 import {
   buttonControlHeight,
@@ -63,7 +64,7 @@ describe("control geometry", () => {
     expect(geometry.controlActive).toEqual({
       borderColor: "#2F3534",
       outlineColor: "#20744A",
-      outlineOffset: 1,
+      outlineOffset: -2,
       outlineStyle: "solid",
       outlineWidth: 2,
     });

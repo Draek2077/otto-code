@@ -50,6 +50,7 @@ export interface VisualizerToolbarProps {
   fit(): void;
   toggleDemo(): void;
   save(patch: Partial<VisualizerPreferences>): void;
+  changePlacement(placement: "pip" | "background"): void;
   expand?(): void;
   close?(): void;
 }
@@ -85,7 +86,7 @@ function ToggleItem({
   );
 }
 export function VisualizerToolbar(props: VisualizerToolbarProps) {
-  const { preferences, save, sessions, selectedId, compact } = props;
+  const { preferences, save, sessions, selectedId, compact, changePlacement } = props;
   const options = useMemo(
     () => [
       { id: ALL_VISUALIZER_CHATS, value: ALL_VISUALIZER_CHATS, label: "All active chats" },
@@ -101,20 +102,8 @@ export function VisualizerToolbar(props: VisualizerToolbarProps) {
     () => save({ visualizerSoundMuted: !preferences.visualizerSoundMuted }),
     [save, preferences.visualizerSoundMuted],
   );
-  const pip = useCallback(
-    () =>
-      save({ visualizerPipOpen: true, visualizerBackgroundOpen: false, visualizerSurface: "pip" }),
-    [save],
-  );
-  const useChatBackground = useCallback(
-    () =>
-      save({
-        visualizerPipOpen: false,
-        visualizerBackgroundOpen: true,
-        visualizerSurface: "background",
-      }),
-    [save],
-  );
+  const pip = useCallback(() => changePlacement("pip"), [changePlacement]);
+  const useChatBackground = useCallback(() => changePlacement("background"), [changePlacement]);
   return (
     <PaneContentToolbar style={styles.toolbar} testID="visualizer-toolbar">
       {!compact ? (
@@ -154,7 +143,7 @@ export function VisualizerToolbar(props: VisualizerToolbarProps) {
         )}
       </ToolbarButton>
       {!compact ? (
-        <ToolbarButton label="Picture in picture" onPress={pip}>
+        <ToolbarButton label="Picture in picture" disabled={props.opening} onPress={pip}>
           <PipIcon size={14} uniProps={iconColor} />
         </ToolbarButton>
       ) : null}
@@ -175,7 +164,9 @@ export function VisualizerToolbar(props: VisualizerToolbarProps) {
             <MoreIcon size={14} uniProps={iconColor} />
           </ToolbarButton>
           <DropdownMenuContent>
-            <DropdownMenuItem onSelect={useChatBackground}>Chat background</DropdownMenuItem>
+            <DropdownMenuItem disabled={props.opening} onSelect={useChatBackground}>
+              Chat background
+            </DropdownMenuItem>
             {toggles.map((item) => (
               <ToggleItem
                 key={item.key}

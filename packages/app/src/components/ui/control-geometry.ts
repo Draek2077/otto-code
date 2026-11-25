@@ -33,7 +33,8 @@ const SWITCH_TRACK_WIDTH = 34;
 const SWITCH_TRACK_HEIGHT = 20;
 const SWITCH_THUMB_SIZE = 16;
 const CONTROL_FOCUS_RING_WIDTH = 2;
-const CONTROL_FOCUS_RING_OFFSET = 1;
+// OTTO(control-highlight): keep the focus outline within the control, without an outer gap.
+const CONTROL_FOCUS_RING_OFFSET = -CONTROL_FOCUS_RING_WIDTH;
 const CONTROL_CENTER_JUSTIFY_CONTENT = "center";
 const FIELD_TEXT_LINE_HEIGHT_RATIO = 1.4;
 

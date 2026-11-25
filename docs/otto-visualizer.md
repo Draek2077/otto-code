@@ -11,6 +11,8 @@ provider, including OpenAI Compatible API and Brain. Missing usage stays unknown
 Visualizer Command Center action. The workspace header menu opens the tab,
 picture in picture, or chat background and remembers the preferred placement.
 The tab is a normal Paseo plugin target; inactive workspaces keep its descriptor.
+Switching to picture in picture or chat background closes the workspace's Visualizer
+tabs and returns to the previous content. Expanding PIP opens the tab again.
 
 Otto code lives under `packages/app/src/otto/visualizer`, with private SDK exports
 for the built-in contribution. Tagged seams add only the header control, root
@@ -20,8 +22,10 @@ The encrypted Paseo protocol and relay/Hub identifiers are unchanged.
 
 ## Canonical projection
 
-`session-source.ts` selects open chat roots in this workspace and Paseo's real
-parent/child edges. Metadata creates roots immediately, before history arrives.
+`session-source.ts` selects open chats in this workspace's tabs and sheets, plus
+Paseo's real parent/child edges. Metadata creates roots immediately, before history
+arrives or a prompt is sent. A closed provider runtime remains a visible idle node
+while its chat is open; runtime residency does not own chat visibility.
 `feed-owner.ts` retains the existing `ViewedTimelineOwner` background demand for
 the selected root and its descendants, or all open roots in the aggregate view.
 It releases only its own source lease. Speech and the visible chat keep theirs.
@@ -90,11 +94,14 @@ sheets keep their original presenter. Its two sizes clamp to the current
 window. Dragging persists position fractions; resizing keeps the nearest-edge
 inset. The toolbar appears on hover/focus and stays available on touch layouts.
 PIP shows the live graph without passing pointer or keyboard input into the
-guest. Host controls stay reachable even over Electron's separate webview.
-Expand reveals the existing tab; closing PIP does not delete it.
+guest. Drag anywhere on the graph to move it; there is no separate drag bar.
+Host controls keep their own input, even over Electron's separate webview.
+Closing PIP dismisses the floating graph without opening a tab.
 
-Chat background wraps only the conversation viewport. The Composer stays
-outside it. Its canvas does not scroll with transcript content. Conversation
+The stage color fills the chat surface, including around the Composer. The graph
+canvas stays in the conversation viewport so its activity keeps the same center.
+The Composer stays outside the canvas and conversation opacity. The canvas does
+not scroll with transcript content. Conversation
 opacity is 80%, or 25% while dwelling over empty vertical space for 200 ms with
 10 px text clearance. Controls, text, selections and scrollbar gutters keep
 their input ownership. Explicit graph-only state persists for the workspace tab

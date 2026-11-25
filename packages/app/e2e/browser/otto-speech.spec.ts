@@ -297,9 +297,19 @@ for (const compact of [false, true]) {
       expect(fixture.requests[0]).toMatchObject({ input: "The first reply is ready to read." });
       await expect(page.getByRole("button", { name: "Stop reading", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Stop reading", exact: true }).click();
-      await page
-        .getByRole("button", { name: "Read new replies in this chat", exact: true })
-        .click();
+      const autoRead = page.getByRole("button", {
+        name: "Read new replies in this chat",
+        exact: true,
+      });
+      const previousTool = autoRead.locator(
+        'xpath=preceding::*[@tabindex="0"][@role="button" or self::button][1]',
+      );
+      await previousTool.focus();
+      await page.keyboard.press("Tab");
+      await expect(autoRead).toBeFocused();
+      await expect(autoRead).toHaveCSS("outline-style", "solid");
+      await expect(autoRead).toHaveCSS("outline-width", "2px");
+      await page.keyboard.press("Enter");
       await expect(
         page.getByRole("button", { name: "Stop automatic reading in this chat", exact: true }),
       ).toBeVisible();

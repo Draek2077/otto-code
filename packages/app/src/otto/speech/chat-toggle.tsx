@@ -48,8 +48,13 @@ export function SpeechChatToggle({
   const label = selected ? "Stop automatic reading in this chat" : "Read new replies in this chat";
   return (
     <View style={speechStyles.feedback}>
-      {/* Match the existing toolbar hitbox so first-agent hydration cannot grow the composer. */}
-      <ToolbarButton label={label} selected={selected} onPress={toggle}>
+      <ToolbarButton
+        label={label}
+        selected={selected}
+        onPress={toggle}
+        round
+        style={speechStyles.composerToggle}
+      >
         {selected ? (
           <Speaker size={16} uniProps={iconColor} />
         ) : (

@@ -12,7 +12,14 @@ import { ICON_SIZE, type Theme } from "@/styles/theme";
 
 export type DensityIconSize = keyof typeof ICON_SIZE;
 
-const COMPACT_ICON_SIZE: Record<DensityIconSize, number> = { xs: 14, sm: 18, md: 20, lg: 24 };
+// OTTO(sidebar-footer): keep primary footer navigation at its established compact size.
+const COMPACT_ICON_SIZE: Record<DensityIconSize, number> = {
+  xs: 14,
+  sm: 18,
+  md: 20,
+  lg: 24,
+  xl: 36,
+};
 
 // Compact layouts end where `md` begins; see `isCompactBreakpoint`.
 function byLayout<T>(compact: T, desktop: T) {
@@ -26,6 +33,8 @@ export const density = {
   tightRowHeight: byLayout(36, 28),
   /** A square icon-only button that sits in a row or toolbar. */
   iconButton: byLayout(44, 28),
+  /** OTTO(sidebar-footer): space for the larger primary navigation glyphs. */
+  footerIconButton: byLayout(48, 32),
   /** The space between two blocks of rich text, such as Markdown paragraphs, code and images. */
   blockGap: byLayout(12, 16),
 };

@@ -1,8 +1,164 @@
 import type { Locator } from "@playwright/test";
+import sharp from "sharp";
 import { test, expect } from "../support/fixtures";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { dragVisualizerPip } from "../support/helpers/otto-visualizer";
+import { VISUALIZER_HTML } from "../../src/otto/visualizer/visualizer-bundle.gen";
+import { prepareVisualizerHtml } from "../../src/otto/visualizer/transport";
+import { visualizerFrame, type VisualizerCommand } from "@getpaseo/visualizer/contracts";
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
+
+for (const theme of ["ghostty", "daylight"]) {
+  test(`chat and composer gutters match in normal, hover and hidden Visualizer states (${theme})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.addInitScript(
+      (themeValue) =>
+        localStorage.setItem(
+          "@otto:app-settings",
+          JSON.stringify({
+            theme: themeValue,
+            visualizerSurface: "background",
+            visualizerBackgroundOpen: true,
+            visualizerRenderStars: false,
+            visualizerRenderBackdrop: false,
+            visualizerRenderBloom: false,
+          }),
+        ),
+      theme,
+    );
+    const agent = await seedMockAgentWorkspace({
+      repoPrefix: "visualizer-background-color-",
+      title: "Background colors",
+      initialPrompt: "Hello",
+    });
+    try {
+      await openAgentRoute(page, agent);
+      const surface = page.getByTestId("chat-visualizer-surface").filter({ visible: true });
+      const viewport = page.getByTestId("chat-visualizer-viewport").filter({ visible: true });
+      const foreground = viewport.locator(":scope > div").nth(1);
+      await expect(page.locator('iframe[title="Visualizer"]')).toBeVisible();
+      const frame = page
+        .frameLocator('iframe[title="Visualizer"]')
+        .frameLocator('iframe[title="Visualizer content"]');
+      await expect(frame.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+      const bounds = await viewport.boundingBox();
+      if (!bounds) throw new Error("Conversation viewport must be visible");
+      const compareGutters = async (state: string) => {
+        const box = await surface.boundingBox();
+        if (!box) throw new Error("Chat surface must be visible");
+        const screenshot = await surface.screenshot({
+          path: info.outputPath(`background-${state}.png`),
+          scale: "css",
+        });
+        const sampleColor = async (top: number) => [
+          ...(await sharp(screenshot)
+            .extract({ left: 24, top, width: 8, height: 8 })
+            .resize(1, 1)
+            .removeAlpha()
+            .raw()
+            .toBuffer()),
+        ];
+        const chatColor = await sampleColor(Math.round(box.height / 2));
+        const composerColor = await sampleColor(Math.round(box.height - 24));
+        // The iframe foreground and host fill can round an 8-bit composite by
+        // one channel level. A different base color or missing tint exceeds it.
+        const difference = composerColor.map((channel, index) =>
+          Math.abs(channel - chatColor[index]!),
+        );
+        expect(
+          Math.max(...difference),
+          `${state}: composer ${composerColor} must match chat ${chatColor}`,
+        ).toBeLessThanOrEqual(1);
+      };
+      await page.mouse.move(10, 10);
+      await expect(foreground).toHaveCSS("opacity", "0.8");
+      await compareGutters("normal");
+      await page.mouse.move(bounds.x + 24, bounds.y + bounds.height - 24);
+      await expect(foreground).toHaveCSS("opacity", "0.25");
+      await compareGutters("hover");
+      await page.getByRole("button", { name: "Show Visualizer only", exact: true }).click();
+      await expect(foreground).toHaveCSS("opacity", "0");
+      await compareGutters("hidden");
+    } finally {
+      await agent.client.archiveAgent(agent.agentId).catch(() => undefined);
+      await agent.cleanup();
+    }
+  });
+}
+
+test("idle open chats survive repeated selection before their first draw", async ({ page }) => {
+  const channel = "idle-queue-regression";
+  await page.setContent(prepareVisualizerHtml(VISUALIZER_HTML, channel, 1));
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "__OTTO_VISUALIZER_READY__")))
+    .toBe(true);
+  await page.evaluate(() => {
+    Reflect.set(window, "__ottoVisualizerPost", (raw: string) => {
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== "object") return;
+      const message: unknown = Reflect.get(value, "message");
+      if (
+        message &&
+        typeof message === "object" &&
+        Reflect.get(message, "type") === "session-state"
+      )
+        Reflect.set(window, "__selectedVisualizerSession", Reflect.get(message, "selectedId"));
+    });
+  });
+  const send = async (commands: VisualizerCommand[]) => {
+    const frames = commands.map((command) => JSON.stringify(visualizerFrame(channel, command)));
+    await page.evaluate((messages) => {
+      for (const message of messages) window.postMessage(message, "*");
+    }, frames);
+  };
+  await send([
+    { type: "config", config: { paused: true, showMockData: false, soundVolume: 0 } },
+    {
+      type: "session-list",
+      sessions: [
+        {
+          id: "idle-chat",
+          label: "Open idle chat",
+          status: "active",
+          startTime: 1000,
+          lastActivityTime: 1000,
+        },
+      ],
+    },
+    {
+      type: "agent-event-batch",
+      hydrate: true,
+      events: [
+        {
+          sessionId: "idle-chat",
+          time: 0,
+          type: "agent_spawn",
+          payload: { name: "idle-chat", isMain: true, task: "Open idle chat" },
+        },
+        {
+          sessionId: "idle-chat",
+          time: 0,
+          type: "agent_idle",
+          payload: { name: "idle-chat", resting: true },
+        },
+      ],
+    },
+  ]);
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "__selectedVisualizerSession")))
+    .toBe("idle-chat");
+  await send([
+    { type: "select-session", sessionId: "idle-chat" },
+    { type: "config", config: { paused: false } },
+  ]);
+  await expect(page.getByText("Waiting for chat activity", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Create a new agent chat to visualize", { exact: true })).toHaveCount(
+    0,
+  );
+});
 
 async function expectCenteredControls(toolbar: Locator) {
   await expect(toolbar).toBeVisible();
@@ -63,9 +219,39 @@ for (const compact of [false, true]) {
       await toolbar.getByRole("button", { name: "Picture in picture", exact: true }).click();
       const pip = page.getByTestId("visualizer-window-pip");
       await expect(pip).toBeVisible();
+      await expect(page.getByTestId("visualizer-tab")).toHaveCount(0);
+      await expect(
+        page.getByTestId(/^workspace-tab-plugin_workspace_15_otto-visualizer/),
+      ).toHaveCount(0);
+      await expect(
+        page
+          .getByRole("textbox", { name: "Message agent...", exact: true })
+          .filter({ visible: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("separator", { name: "Move Visualizer", exact: true }),
+      ).toHaveCount(0);
+      await dragVisualizerPip(page);
       await pip.hover();
       await expectCenteredControls(pip.getByTestId("visualizer-toolbar"));
       await page.screenshot({ path: info.outputPath("visualizer-pip-toolbar.png") });
+      await pip.getByRole("button", { name: "Open Visualizer tab", exact: true }).click();
+      await expect(pip).toHaveCount(0);
+      await expect(page.getByTestId("visualizer-tab").filter({ visible: true })).toBeVisible();
+      await page.getByRole("button", { name: "Visualizer options", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Chat background", exact: true }).click();
+      await expect(page.getByTestId("visualizer-tab")).toHaveCount(0);
+      await expect(
+        page.getByTestId(/^workspace-tab-plugin_workspace_15_otto-visualizer/),
+      ).toHaveCount(0);
+      await expect(
+        page.getByTestId("chat-visualizer-viewport").filter({ visible: true }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("textbox", { name: "Message agent...", exact: true })
+          .filter({ visible: true }),
+      ).toBeVisible();
     } finally {
       await agent.client.archiveAgent(agent.agentId).catch(() => undefined);
       await agent.cleanup();

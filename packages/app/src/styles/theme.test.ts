@@ -1,12 +1,6 @@
+// OTTO(themes): released light and dark palettes use the normal theme catalog.
 import { describe, expect, it } from "vitest";
-import {
-  darkPureBlackTheme,
-  darkTheme,
-  FONT_SIZE,
-  getNextThemePreference,
-  lightTheme,
-  THEME_OPTIONS,
-} from "./theme";
+import { darkTheme, FONT_SIZE, getNextThemePreference, lightTheme, THEME_OPTIONS } from "./theme";
 
 describe("Typography scale", () => {
   it("names 14px as the default interface tier", () => {
@@ -30,40 +24,27 @@ describe("Theme catalog", () => {
       "light",
       "dark",
       "auto",
+      "daylight",
+      "meadow",
+      "terracotta",
+      "horizon",
+      "powder",
+      "pastel",
+      "ivory",
+      "twilight",
+      "evergreen",
       "zinc",
       "midnight",
       "claude",
       "ghostty",
-      "pureBlack",
+      "cyberpunk",
+      "obsidian",
     ]);
+    for (const option of THEME_OPTIONS) {
+      if (option.name !== "auto") expect(option.swatch).toBe(option.theme.colors.surface0);
+    }
     expect(getNextThemePreference("dark")).toBe("auto");
-    expect(getNextThemePreference("pureBlack")).toBe("light");
-  });
-});
-
-describe("Pure black theme", () => {
-  it("uses a pure black application and terminal background", () => {
-    expect(darkPureBlackTheme.colors.surface0).toBe("#000000");
-    expect(darkPureBlackTheme.colors.background).toBe("#000000");
-    expect(darkPureBlackTheme.colors.terminal.background).toBe("#000000");
-  });
-
-  it("uses Paseo's muted green accent", () => {
-    expect(darkPureBlackTheme.colors.accent).toBe("#20744A");
-    expect(darkPureBlackTheme.colors.accentBright).toBe("#7ccba0");
-  });
-
-  it("derives sidebar interaction surfaces from the surface scale", () => {
-    expect(darkPureBlackTheme.colors.surfaceSidebar).toBe("#000000");
-    expect(darkPureBlackTheme.colors.surfaceSidebarHover).toBe(darkPureBlackTheme.colors.surface1);
-    expect(darkPureBlackTheme.colors.surfaceSidebarSelected).toBe(
-      darkPureBlackTheme.colors.surface2,
-    );
-  });
-
-  it("keeps ANSI black output readable on its zero-luminance terminal background", () => {
-    expect(darkPureBlackTheme.colors.terminal.black).toBe("#595959");
-    expect(darkPureBlackTheme.colors.terminal.brightBlack).toBe("#8a8a8a");
+    expect(getNextThemePreference("obsidian")).toBe("light");
   });
 });
 

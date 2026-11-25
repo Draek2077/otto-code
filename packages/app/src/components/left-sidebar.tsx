@@ -324,7 +324,7 @@ function FooterIconButton({
               <SidebarFooterIconHighlight visible={pressed} />
               <DensityIcon
                 icon={icon}
-                size="md"
+                size="xl" // OTTO(sidebar-footer): restore primary navigation sizing.
                 sizeAdjustment={iconSizeAdjustment}
                 color={hovered ? "foreground" : "foregroundMuted"}
               />
@@ -913,8 +913,8 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
   },
   footerIconButton: {
-    width: density.iconButton,
-    height: density.iconButton,
+    width: density.footerIconButton,
+    height: density.footerIconButton,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: theme.spacing[1],

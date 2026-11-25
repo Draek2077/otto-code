@@ -132,5 +132,6 @@ export function TeamSelection({
 const styles = StyleSheet.create((theme) => ({
   sidebarField: {
     paddingHorizontal: theme.spacing[2],
+    paddingBottom: theme.spacing[1.5],
   },
 }));
