@@ -192,6 +192,8 @@ export interface AgentRunOptions {
 export interface AgentUsage {
   inputTokens?: number;
   cachedInputTokens?: number;
+  cacheCreationInputTokens?: number; // OTTO(context-usage)
+  reasoningOutputTokens?: number; // OTTO(context-usage)
   outputTokens?: number;
   totalCostUsd?: number;
   contextWindowMaxTokens?: number;

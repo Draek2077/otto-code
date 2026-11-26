@@ -413,6 +413,8 @@ export type ProviderPermissionResponse =
 export interface ProviderUsage {
   inputTokens?: number;
   cachedInputTokens?: number;
+  reasoningOutputTokens?: number; // OTTO(context-usage)
+  cacheCreationInputTokens?: number; // OTTO(context-usage)
   outputTokens?: number;
   totalCostUsd?: number;
   contextWindowMaxTokens?: number;
@@ -1051,6 +1053,8 @@ const usageSchema = z
   .object({
     inputTokens: z.number().optional(),
     cachedInputTokens: z.number().optional(),
+    reasoningOutputTokens: z.number().optional(), // OTTO(context-usage)
+    cacheCreationInputTokens: z.number().optional(), // OTTO(context-usage)
     outputTokens: z.number().optional(),
     totalCostUsd: z.number().optional(),
     contextWindowMaxTokens: z.number().optional(),

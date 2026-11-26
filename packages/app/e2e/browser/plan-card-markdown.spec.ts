@@ -3,6 +3,71 @@ import { expect, test } from "../support/fixtures";
 import { waitForPermissionPrompt } from "../support/helpers/permissions";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
+// OTTO(markdown-math): released formulas render through the same chat/preview engine.
+for (const width of [1100, 390]) {
+  test(`LaTeX formulas render in chat and Markdown preview at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() =>
+      localStorage.setItem("@otto:app-settings", JSON.stringify({ theme: "ghostty" })),
+    );
+    const source =
+      String.raw`Inline $x_i^2 + \frac{1}{2}$ stays with the sentence.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
+
+$$\begin{pmatrix}a & b \\ c & d\end{pmatrix}$$
+
+Norm $||x||$ stays intact.
+
+` + "Prices $5 and $10 stay literal. Code: `$x^2$`.\n\n[Open formulas](formulas.md)";
+    const session = await seedMockAgentWorkspace({
+      repoPrefix: "markdown-math-",
+      title: "Markdown formulas",
+      featureValues: { mockAssistantResponse: source },
+      initialPrompt: "Show the formulas",
+    });
+    try {
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(`${session.cwd}/formulas.md`, source);
+      await session.client.waitForFinish(session.agentId, 30_000);
+      await openAgentRoute(page, session);
+      const message = page.getByTestId("assistant-message");
+      const expectMath = async (surface: Locator) => {
+        await expect(surface.locator("math")).toHaveCount(4);
+        await expect(surface.locator('math[display="block"]')).toHaveCount(2);
+        await expect(surface.locator("mfrac").first()).toBeVisible();
+        await expect(surface.locator("annotation").filter({ hasText: "||x||" })).toHaveText(
+          "||x||",
+        );
+        await expect(surface).toContainText("Prices $5 and $10 stay literal.");
+        await expect(surface.locator("code")).toContainText("$x^2$");
+        await expect(surface.locator('[role="math"]').first()).toHaveCSS(
+          "color",
+          "rgb(237, 237, 238)",
+        );
+        await expect(surface.locator(".katex-error")).toHaveCount(0);
+      };
+      await expectMath(message);
+      await page.screenshot({ path: info.outputPath("math-chat.png") });
+      await page.reload();
+      await expectMath(message);
+      await message.getByRole("link", { name: "Open formulas", exact: true }).click();
+      const preview = page.getByTestId("markdown-preview-frame");
+      await expectMath(preview);
+      await expect(
+        preview.getByRole("link", { name: "Open formulas", exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("math-preview.png") });
+    } finally {
+      await session.cleanup();
+    }
+  });
+}
+
 // Literal shell commands and copyright markers must survive Markdown rendering.
 test.describe("Plan card markdown", () => {
   test("renders plan text verbatim", async ({ page }) => {

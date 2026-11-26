@@ -269,6 +269,7 @@ import { bitbucketProjectForCwd } from "../services/otto/bitbucket/project.js"; 
 import { KnowledgeDaemonService } from "./otto/project-knowledge/host.js"; // OTTO(knowledge)
 import { contextAgents } from "./otto/context-management/agents.js"; // OTTO(context-management)
 import { ContextManagementService } from "./otto/context-management/host.js"; // OTTO(context-management)
+import { contextUsageHost } from "./otto/context-management/usage.js"; // OTTO(context-usage)
 import { BrowserHistoryHost } from "./otto/browser/history-host.js"; // OTTO(browser-history): canonical workspace/project scope.
 import { PreviewHost } from "./otto/preview/host.js"; // OTTO(preview)
 import { PreviewManager } from "./otto/preview/manager.js"; // OTTO(preview)
@@ -695,6 +696,7 @@ export async function createPaseoDaemon(
   let ottoWorkspaceGit: WorkspaceGitHost | null = null; // OTTO(git-fetch): same canonical workspace/Git owners.
   let ottoIntegrations: ReturnType<typeof createHostIntegrations> | null = null; // OTTO(integration)
   let ottoContext: ContextManagementService | null = null; // OTTO(context-management): composed after AgentManager.
+  let ottoContextUsage: ReturnType<typeof contextUsageHost> | null = null; // OTTO(context-usage)
   let ottoBrowserHistory: BrowserHistoryHost | null = null; // OTTO(browser-history): no startup reads or writes.
   let ottoPreview: PreviewHost | null = null; // OTTO(preview): inert until an explicit scoped request.
   let previewManager: PreviewManager | null = null; // OTTO(preview): owns only children it creates.
@@ -743,7 +745,9 @@ export async function createPaseoDaemon(
     "otto-kanban": (method, input, clientId) => ottoKanban?.invoke(method, input, clientId),
     "otto-integrations": (method, input) => ottoIntegrations?.rpc.invoke(method, input),
     "otto-project-knowledge": (method, input, clientId) =>
-      ottoContext?.invoke(method, input) ?? ottoKnowledge?.invoke(method, input, clientId),
+      ottoContextUsage?.(method, input) ??
+      ottoContext?.invoke(method, input) ??
+      ottoKnowledge?.invoke(method, input, clientId), // OTTO(context-usage)
   };
   // OTTO(feature-host): these routes have no optional runtime dependency.
   const permanentOttoRoutes = new Set([
@@ -1305,6 +1309,12 @@ export async function createPaseoDaemon(
       ),
     }),
   ); // OTTO(architectural-views): caller-selected normal provider and permissions.
+  ottoContextUsage = contextUsageHost({
+    hostId: serverId,
+    agents: agentManager,
+    providerOwner: (id, method) => pluginRuntime.ottoProviderOwner(id, method),
+    invoke: (id, method, input) => pluginRuntime.invokePluginRpc(id, method, input),
+  }); // OTTO(context-usage): inspection cannot load or resume a chat.
   ottoContext = new ContextManagementService({
     hasDirtyFile: (file) => ottoEditor.hasDirtyFile(file), // OTTO(refine)
     profileBrief: (id, cwd) => profileMemory.previewBrief(id, cwd), // OTTO(profile-memory)

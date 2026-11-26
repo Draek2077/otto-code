@@ -218,6 +218,7 @@ export interface AgentUsage {
   inputTokens?: number;
   cachedInputTokens?: number;
   cacheCreationInputTokens?: number; // OTTO(activity): providers may report cache writes separately.
+  reasoningOutputTokens?: number; // OTTO(context-usage): provider counters, separate from window composition.
   outputTokens?: number;
   totalCostUsd?: number;
   contextWindowMaxTokens?: number;
@@ -679,6 +680,10 @@ export interface AgentUsageSession {
 }
 
 export interface AgentSession {
+  /** OTTO(context-usage): inspect an existing session without launching or resuming it. */
+  ottoReadContextUsage?(): Promise<
+    import("@getpaseo/plugin/otto/context-usage").ContextUsageReport | null
+  >;
   /** OTTO(observed-subagents): optional, exact live-provider task control. */
   ottoStopObservedSubagent?(subagentId: string): Promise<void>;
   usageSession?(): AgentUsageSession | null;

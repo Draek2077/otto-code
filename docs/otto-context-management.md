@@ -62,6 +62,25 @@ An older host gets an update-host message; there is no legacy emulation.
 
 ## Input and cost honesty
 
+The context ring opens one context breakdown, with a usage bar and used/total
+tokens. Account quota cards keep their separate bottom section and the Usage
+view. A provider without category data can show a current-request input/output
+partition only when both counts match the same observed context window and sum
+to its used total. Cached input and reasoning are subsets, not additional rows.
+Cumulative turn/session counters cannot fill that partition.
+Claude can report category estimates through
+its existing live SDK query. Otto's direct OpenAI-compatible harness and Brain
+estimate categories from the active request after compaction, reconciling their
+weights to endpoint usage when available. Cached input and reasoning are never
+added a second time to that total. Other native providers keep their reported
+context totals without an inferred system/tools/messages split.
+
+Opening the popup never starts or resumes a chat. Unknown model windows remain
+unknown. Deferred categories do not consume the displayed context total; native
+reserved categories retain the provider's accounting. Category estimates
+are labeled in the popup, and delayed details use the menu's live content
+measurement to reposition within the viewport.
+
 The composer's existing Paseo pill bar shows Context when fixed input reaches
 25% of a provider-reported model window, or a required instruction is blocked.
 The percentage uses live usage metadata or that exact model's host catalog

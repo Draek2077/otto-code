@@ -469,6 +469,8 @@ function sanitizeUsage(value: unknown): AgentUsage | undefined {
   const fields: UsageNumericField[] = [
     "inputTokens",
     "cachedInputTokens",
+    "cacheCreationInputTokens", // OTTO(context-usage)
+    "reasoningOutputTokens", // OTTO(context-usage)
     "outputTokens",
     "totalCostUsd",
     "contextWindowMaxTokens",

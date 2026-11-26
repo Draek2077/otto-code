@@ -1,4 +1,5 @@
 import { UsageDetailsButton } from "@/otto/ui/usage-details-button"; // OTTO(usage-button): tooltip on hover, details on explicit press for every platform.
+import { contextUsageProgressColor } from "@/otto/ui/context-usage-color"; // OTTO(usage-colors)
 import { useCallback, useMemo } from "react";
 import { Text } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -51,16 +52,6 @@ function formatSessionCost(value: number): string | null {
     return `$${value.toFixed(4)}`;
   }
   return `$${value.toFixed(2)}`;
-}
-
-function getProgressColor(percentage: number, theme: Theme): string {
-  if (percentage > 90) {
-    return theme.colors.destructive;
-  }
-  if (percentage >= 70) {
-    return theme.colors.palette.amber[500];
-  }
-  return theme.colors.foregroundMuted;
 }
 
 function getMeterGeometry(showPercentage: boolean, glyphSize?: number) {
@@ -158,7 +149,7 @@ export function ContextWindowMeter({
   );
   const meterColors = useCallback(
     (theme: Theme) => ({
-      progressColor: getProgressColor(percentage ?? 0, theme),
+      progressColor: contextUsageProgressColor(percentage, theme.colors), // OTTO(usage-colors)
       trackColor: theme.colors.surface3,
     }),
     [percentage],

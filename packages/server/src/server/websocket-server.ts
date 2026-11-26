@@ -1849,6 +1849,7 @@ export class VoiceAssistantWebSocketServer {
         ottoActivity: activityAvailable(this.pluginRuntime), // OTTO(activity)
         ottoWorkspaceRefine: knowledgeAvailable, // OTTO(refine)
         ottoContextManagement: knowledgeAvailable, // OTTO(context-management): daemon-owned inspection and conditional edits.
+        ottoContextUsage: knowledgeAvailable, // OTTO(context-usage): counts from an existing provider session.
         ottoContextStarter: knowledgeAvailable, // OTTO(context-starter): reviewed root-file creation.
         ...ottoBrowserCapabilities(this.pluginRuntime), // OTTO(browser-history)
         ottoKnowledgeRefinement: knowledgeAvailable, // OTTO(knowledge)

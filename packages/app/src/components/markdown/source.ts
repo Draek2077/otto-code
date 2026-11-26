@@ -6,6 +6,7 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import type { AssistantFileLinkSource } from "@/assistant-file-links";
 import { decodeString } from "micromark-util-decode-string";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { MARKDOWN_MATH_SYNTAX } from "@/otto/markdown/math-syntax"; // OTTO(markdown-math)
 import type { Link, Nodes, Paragraph, PhrasingContent, Root } from "mdast";
 
 // Keep this regex in the syntax shared by JavaScript, ICU and java.util.regex.
@@ -113,8 +114,8 @@ export function prepareMarkdownSource(
   let tree: Root | undefined;
   const getTree = () =>
     (tree ??= fromMarkdown(source, {
-      extensions: [gfmTable()],
-      mdastExtensions: [gfmTableFromMarkdown()],
+      extensions: [gfmTable(), ...MARKDOWN_MATH_SYNTAX.extensions],
+      mdastExtensions: [gfmTableFromMarkdown(), ...MARKDOWN_MATH_SYNTAX.mdastExtensions],
     }));
   const metadata = linkMetadata(collectInlineCodePaths(source, workspaceRoot));
   const edits: { start: number; end: number; text: string }[] = [];

@@ -71,6 +71,11 @@ export function detectStateChanges(
       transitions.push({ kind: 'tool_start' })
     }
 
+    // OTTO PATCH (OTTO-PATCHES.md): a fast live call can finish before the
+    // audio layer sees its running state. Hydration still suppresses replay.
+    if (!oldState && tool.state === 'complete') transitions.push({ kind: 'tool_complete' })
+    if (!oldState && tool.state === 'error') transitions.push({ kind: 'tool_error' })
+
     // Tool just completed
     if (oldState === 'running' && tool.state === 'complete') {
       transitions.push({ kind: 'tool_complete' })

@@ -10,7 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
-  Dimensions,
+  useWindowDimensions, // OTTO(context-usage): keep open popups within a resized viewport.
   Modal,
   Platform,
   Pressable,
@@ -71,6 +71,7 @@ export function useAnchoredPosition({
   scrollable: boolean;
   maxHeight?: number;
 }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions(); // OTTO(context-usage)
   const [triggerRect, setTriggerRect] = useState<Rect | null>(null);
   const [contentSize, setContentSize] = useState<Size | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -80,8 +81,7 @@ export function useAnchoredPosition({
     if (!contentSize) return null;
     if (!scrollable) return contentSize;
 
-    const { height: screenHeight } = Dimensions.get("window");
-    const viewportMaxHeight = Math.max(screenHeight - 16, 0);
+    const viewportMaxHeight = Math.max(windowHeight - 16, 0); // OTTO(context-usage)
     const resolvedMaxHeight =
       typeof maxHeight === "number" ? Math.min(maxHeight, viewportMaxHeight) : viewportMaxHeight;
 
@@ -89,7 +89,7 @@ export function useAnchoredPosition({
       width: contentSize.width,
       height: Math.min(contentSize.height, resolvedMaxHeight),
     };
-  }, [contentSize, scrollable, maxHeight]);
+  }, [contentSize, scrollable, maxHeight, windowHeight]); // OTTO(context-usage)
 
   useEffect(() => {
     if (!open) {
@@ -125,17 +125,16 @@ export function useAnchoredPosition({
     return () => {
       cancelled = true;
     };
-  }, [anchorRect, anchorRef, open]);
+  }, [anchorRect, anchorRef, open, windowWidth, windowHeight]); // OTTO(context-usage): refresh the moved trigger too.
 
   useEffect(() => {
     if (!triggerRect || !visibleContentSize) return;
 
-    const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
     // measureInWindow and Modal both use full-screen coordinates, so the display area starts at 0.
     const result = computePosition({
       triggerRect,
       contentSize: visibleContentSize,
-      displayArea: { x: 0, y: 0, width: screenWidth, height: screenHeight },
+      displayArea: { x: 0, y: 0, width: windowWidth, height: windowHeight }, // OTTO(context-usage)
       placement: side,
       alignment: align,
       offset,
@@ -143,7 +142,7 @@ export function useAnchoredPosition({
 
     setPosition({ x: result.x, y: result.y });
     setActualPlacement(result.actualPlacement);
-  }, [triggerRect, visibleContentSize, side, align, offset]);
+  }, [triggerRect, visibleContentSize, side, align, offset, windowWidth, windowHeight]); // OTTO(context-usage)
 
   const onContentLayout = useCallback(
     (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
@@ -215,6 +214,7 @@ export function AnchoredSurface({
   keyboardFocusScope,
   children,
 }: AnchoredSurfaceProps): ReactElement | null {
+  const { width: screenWidth } = useWindowDimensions(); // OTTO(context-usage)
   const { t } = useTranslation();
   const surfaceNativeID = useId();
   const { position, actualPlacement, visibleContentSize, onContentLayout } = useAnchoredPosition({
@@ -244,13 +244,16 @@ export function AnchoredSurface({
   }, [open, placed, surfaceNativeID]);
 
   const frameStyle = useMemo<StyleProp<ViewStyle>>(() => {
-    const { width: screenWidth } = Dimensions.get("window");
     const resolvedWidthStyle: ViewStyle = fullWidth
       ? { width: screenWidth - horizontalPadding * 2 }
       : {
           ...(typeof width === "number" ? { width } : null),
-          ...(typeof minWidth === "number" ? { minWidth } : null),
-          ...(typeof maxWidth === "number" ? { maxWidth } : null),
+          ...(typeof minWidth === "number"
+            ? { minWidth: Math.min(minWidth, screenWidth - 16) }
+            : null), // OTTO(context-usage)
+          ...(typeof maxWidth === "number"
+            ? { maxWidth: Math.min(maxWidth, screenWidth - 16) }
+            : null), // OTTO(context-usage)
         };
     return [
       resolvedWidthStyle,
@@ -267,6 +270,7 @@ export function AnchoredSurface({
     width,
     minWidth,
     maxWidth,
+    screenWidth, // OTTO(context-usage)
     position?.x,
     position?.y,
     actualPlacement,

@@ -41,7 +41,12 @@ describe("Theme catalog", () => {
       "obsidian",
     ]);
     for (const option of THEME_OPTIONS) {
-      if (option.name !== "auto") expect(option.swatch).toBe(option.theme.colors.surface0);
+      if (option.name === "auto") continue;
+      const expected =
+        option.name === "ivory" || option.name === "obsidian"
+          ? option.theme.colors.surface0
+          : option.theme.colors.accent;
+      expect(option.swatch).toBe(expected); // OTTO(theme-swatch)
     }
     expect(getNextThemePreference("dark")).toBe("auto");
     expect(getNextThemePreference("obsidian")).toBe("light");

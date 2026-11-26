@@ -31,9 +31,17 @@ must be inspected before another task is started.
 
 ## Inline prompt suggestions
 
-Claude can send a predicted next prompt after an ordinary chat turn. Otto forwards it only to compatible clients viewing that chat. The composer shows it while the draft is empty. Tap **Use suggestion** or press Tab to insert editable text. Sending remains a separate action. Predictions are transient and never become transcript entries.
+Claude can send a predicted next prompt after an ordinary chat turn. Otto forwards it only to compatible clients viewing that chat. The composer shows it while the draft is empty. Tap **Use suggestion** or press Tab to insert editable text. Predictions are transient; only a submitted prompt enters the transcript.
 
 The **AI prompt suggestions** setting controls display. Claude defaults to enabled for ordinary chats. Host operators can disable generation with the Claude provider option `promptSuggestions: false` or `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`. Workflows and isolated generation sessions do not request predictions.
+
+<!-- OTTO(autonomous): restore the per-chat follow behavior through the current composer. -->
+
+The **Autonomous mode** toggle sits at the right of the message text in supported chats. It sends an existing prediction through the normal composer once the turn is idle. It never changes the provider's permission mode. Typed text, attachments, queued messages, pending permissions, a disconnected host and read-only chats prevent automatic sends. A failed send remains an editable draft with a visible error; it is not retried automatically.
+
+In **Settings, Chat**, **Follow prompt suggestions** sets the default for unconfigured chats; it starts off. **Suggestions in a row** offers 3, 5, 10, 25 and Unlimited; the default is 3. The original `followPromptSuggestions`, `followPromptSuggestionsLimit` and `agentFollowPromptSuggestions` device keys retain saved choices, including explicit off values. Changing the default leaves configured chats alone. A confirmed archive removes the chat's choice.
+
+The status strip counts followed suggestions and offers **Turn off Autonomous mode**. A manual send or queued message, or switching the chat off, resets its consecutive count. Counts are local to the running client and reset on reload; chat toggles remain saved. A shared claim prevents two retained composers from sending the same prediction.
 
 ## Observed subagents
 

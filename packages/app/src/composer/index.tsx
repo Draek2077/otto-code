@@ -159,6 +159,9 @@ import { ForgeBrandIcon } from "@/git/forge-icon";
 import { useComposerForgeAutoAttach } from "./forge-auto-attach";
 import { PromptSuggestionAction } from "@/otto/chat/prompt-suggestion-controls"; // OTTO(prompt-suggestions)
 import { takePromptSuggestion, usePromptSuggestions } from "@/otto/chat/prompt-suggestions"; // OTTO(prompt-suggestions)
+import { useAutonomousMode } from "@/otto/chat/autonomous/use-mode"; // OTTO(autonomous)
+import { AutonomousModeStatus, AutonomousModeToggle } from "@/otto/chat/autonomous/controls"; // OTTO(autonomous)
+import { resetAutonomousChain } from "@/otto/chat/autonomous/chain"; // OTTO(autonomous)
 import { readClipboardImage } from "./clipboard-image";
 import { normalizeNativePastedImages, type NativePastedFile } from "./native-pasted-image";
 import { PluginResourceAttachmentPill, usePluginAttachmentPicker } from "@/plugins";
@@ -285,6 +288,8 @@ function buildAgentStateSelector(serverId: string, agentId: string) {
       contextWindowUsedTokens: agent?.lastUsage?.contextWindowUsedTokens ?? null,
       totalCostUsd: agent?.lastUsage?.totalCostUsd ?? null,
       model: agent?.model ?? null,
+      provider: agent?.provider ?? null, // OTTO(autonomous)
+      archived: Boolean(agent?.archivedAt), // OTTO(autonomous)
     };
   };
 }
@@ -1284,7 +1289,7 @@ function ComposerContentImpl({
     agentDirectoryStatus,
   });
 
-  const { settings: appSettings } = useAppSettings();
+  const { settings: appSettings, isLoading: appSettingsLoading } = useAppSettings(); // OTTO(autonomous)
 
   const agentState = useSessionStore(useShallow(buildAgentStateSelector(serverId, agentId)));
 
@@ -1531,7 +1536,13 @@ function ComposerContentImpl({
   }, [focusInput, onFocusInput]);
 
   const submitMessage = useCallback(
-    async (text: string, submitAttachments: ComposerAttachment[]) => {
+    async (
+      text: string,
+      submitAttachments: ComposerAttachment[],
+      origin: "user" | "autonomous" = "user",
+    ) => {
+      // OTTO(autonomous): a person's send re-arms the consecutive follow-up limit.
+      if (origin === "user") resetAutonomousChain(serverId, agentIdRef.current);
       onMessageSent?.();
       if (onSubmitMessageRef.current) {
         await onSubmitMessageRef.current({ text, attachments: submitAttachments, cwd });
@@ -1547,7 +1558,7 @@ function ComposerContentImpl({
         appSettings.sendBehavior === "steer" ? "steer" : "interrupt",
       );
     },
-    [appSettings.sendBehavior, cwd, onMessageSent, t],
+    [appSettings.sendBehavior, cwd, onMessageSent, serverId, t],
   );
 
   useEffect(() => {
@@ -1632,6 +1643,8 @@ function ComposerContentImpl({
       });
       if (!result.queued) return;
 
+      resetAutonomousChain(serverId, agentId); // OTTO(autonomous): queued user input takes precedence.
+
       replaceUserInput("");
       setSelectedAttachments([]);
       resetSuppression();
@@ -1642,6 +1655,7 @@ function ComposerContentImpl({
       clearSentAttachments,
       queueWriter,
       resetSuppression,
+      serverId, // OTTO(autonomous)
       setSelectedAttachments,
       replaceUserInput,
     ],
@@ -1652,6 +1666,7 @@ function ComposerContentImpl({
       outgoingMessage: string,
       outgoingAttachments: ComposerAttachment[],
       forceSend?: boolean,
+      origin: "user" | "autonomous" = "user", // OTTO(autonomous)
     ) => {
       const result = await submitAgentInput({
         message: outgoingMessage,
@@ -1671,7 +1686,7 @@ function ComposerContentImpl({
           if (submitBehavior !== "preserve-and-lock") {
             beginSubmit(submitAttachments);
           }
-          await submitMessage(submitText, submitAttachments);
+          await submitMessage(submitText, submitAttachments, origin); // OTTO(autonomous)
         },
         clearDraft,
         setUserInput: replaceUserInput,
@@ -1689,6 +1704,7 @@ function ComposerContentImpl({
         result,
         outgoingAttachments,
       });
+      return result; // OTTO(autonomous): count accepted sends through the normal composer.
     },
     [
       allowEmptySubmit,
@@ -2003,6 +2019,46 @@ function ComposerContentImpl({
     !hasSendableContent
       ? prediction
       : undefined;
+  // OTTO(autonomous): Claude currently owns the provider's next-prompt stream.
+  const followSuggestion = useCallback(
+    (prompt: string) => sendMessageWithContent(prompt, [], undefined, "autonomous"),
+    [sendMessageWithContent],
+  );
+  const autonomous = useAutonomousMode({
+    serverId,
+    agentId,
+    available:
+      inputMode === "chat" &&
+      hasAgent &&
+      !agentState.archived &&
+      !readOnly &&
+      agentState.provider === "claude" &&
+      appSettings.promptSuggestionsEnabled,
+    settings: appSettings,
+    settingsLoading: appSettingsLoading,
+    suggestion: prediction,
+    text: textSource,
+    attachmentCount: attachments.length,
+    queuedCount: queuedMessages.length,
+    busy:
+      isAgentRunning ||
+      isCancellingAgent ||
+      isProcessing ||
+      isUploadingFile ||
+      pendingNativeImagePastes > 0,
+    canSubmit:
+      isConnected &&
+      !isComposerLocked &&
+      !isSubmitLoading &&
+      !hasPendingPermission &&
+      !isForgeResolving &&
+      Boolean(sendAgentMessageRef.current || onSubmitMessageRef.current),
+    follow: followSuggestion,
+  });
+  const autonomousToggle = useMemo(
+    () => (autonomous.available ? <AutonomousModeToggle mode={autonomous} /> : null),
+    [autonomous],
+  ); // OTTO(autonomous)
   const acceptSuggestion = useCallback(() => {
     if (
       !promptSuggestion ||
@@ -2479,9 +2535,9 @@ function ComposerContentImpl({
         {/* Input area */}
         <View style={inputAreaContainerStyle}>
           <View style={inputAreaContentStyle}>
+            <AutonomousModeStatus mode={autonomous} /> {/* OTTO(autonomous) */}
             {isFullscreen ? null : queueList}
             {!isFullscreen && sendErrorNode}
-
             <View ref={messageInputContainerRef} style={messageInputContainerStyle}>
               <ComposerAutocompleteBinding
                 text={textSource}
@@ -2525,6 +2581,7 @@ function ComposerContentImpl({
                   client={client}
                   isReadyForDictation={isDictationReady}
                   placeholder={promptSuggestion ?? messagePlaceholder} // OTTO(prompt-suggestions)
+                  textAccessory={autonomousToggle} // OTTO(autonomous)
                   autoFocus={messageInputAutoFocus}
                   autoFocusKey={`${serverId}:${agentId}:${autoFocusKey ?? ""}`}
                   disabled={isSubmitLoading}

@@ -90,7 +90,6 @@ import {
 import { useSessionStore } from "@/stores/session-store";
 import { PreviewGutterMenu } from "@/otto/preview/gutter-menu"; // OTTO(preview): one play menu, optional management page last.
 import { explorerChrome } from "@/otto/ui/explorer-chrome"; // OTTO(workspace-chrome): Explorer tabs share their sidebar surface.
-import { WakeWordGutter } from "@/otto/speech/wake/button"; // OTTO(wake-word)
 
 const DROPDOWN_WIDTH = 220;
 const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH = 36;
@@ -1428,10 +1427,7 @@ function ResolvedWorkspaceDesktopTabsRow({
       {/* OTTO(preview): the creation gutter belongs to the workspace, never the Explorer/window controls. */}
       {host !== "explorer" ? (
         <View onLayout={handlePreviewMenuLayout}>
-          {/* OTTO(wake-word): include the optional listener control in the existing measured gutter. */}
-          <WakeWordGutter>
-            <PreviewGutterMenu serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
-          </WakeWordGutter>
+          <PreviewGutterMenu serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
         </View>
       ) : null}
       <WorkspacePaneToolbarActions

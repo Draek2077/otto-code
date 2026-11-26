@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { settingsRpc } from "@getpaseo/plugin";
+import { readChatContextUsage } from "@getpaseo/plugin/otto/context-usage";
 import { BuiltinPluginLoader } from "../plugins/builtin/index.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
@@ -27,7 +28,10 @@ test("the bundled Otto provider publishes shared client settings and completes a
       response.setHeader("content-type", "application/json");
       response.end(
         JSON.stringify({
-          data: [{ id: "fixture" }, { id: "configured", reasoning_efforts: ["low", "high"] }],
+          data: [
+            { id: "fixture", context_length: 128000 },
+            { id: "configured", reasoning_efforts: ["low", "high"] },
+          ],
         }),
       );
       return;
@@ -37,7 +41,7 @@ test("the bundled Otto provider publishes shared client settings and completes a
     prompts.push(JSON.parse(body));
     response.setHeader("content-type", "text/event-stream");
     response.end(
-      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Otto provider integration proof" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Otto provider integration proof" }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 40 }, completion_tokens_details: { reasoning_tokens: 5 } } })}\n\ndata: [DONE]\n\n`,
     );
   });
   server.listen(0, "127.0.0.1");
@@ -50,7 +54,10 @@ test("the bundled Otto provider publishes shared client settings and completes a
     cleanup: false,
     pluginApiVersion: "0.12.0",
     pluginsEnabled: false,
-    builtinPlugins: new BuiltinPluginLoader(undefined, ["otto-openai-compatible-provider"]),
+    builtinPlugins: new BuiltinPluginLoader(undefined, [
+      "otto-openai-compatible-provider",
+      "otto-project-knowledge",
+    ]),
   });
   const client = new DaemonClient({
     url: `ws://127.0.0.1:${daemon.port}/ws`,
@@ -62,7 +69,7 @@ test("the bundled Otto provider publishes shared client settings and completes a
     const catalog = await client.getPluginCatalog();
     expect(
       catalog.find((plugin) => plugin.id === "otto-openai-compatible-provider")?.clientBundle,
-    ).toContain("Otto OpenAI-compatible");
+    ).toContain("OpenAI Compatible Provider");
     const rpc = settingsRpc("connection");
     const initial = rpc.read.output.parse(
       await client.invokePluginRpc("otto-openai-compatible-provider", rpc.read.name, {}),
@@ -106,6 +113,26 @@ test("the bundled Otto provider publishes shared client settings and completes a
       projection: "canonical",
     });
     expect(JSON.stringify(timeline.entries)).toContain("Otto provider integration proof");
+    const usage = readChatContextUsage.output.parse(
+      await client.invokePluginRpc("otto-project-knowledge", readChatContextUsage.name, {
+        hostId: daemon.daemon.getServerId(),
+        agentId: agent.id,
+      }),
+    );
+    if (!usage.ok) throw Error(usage.error.message);
+    expect(usage.value).toMatchObject({
+      usedTokens: 120,
+      maxTokens: 128000,
+      totalSource: "reported",
+      statistics: {
+        inputTokens: 100,
+        outputTokens: 20,
+        cachedInputTokens: 40,
+        reasoningOutputTokens: 5,
+      },
+      breakdown: { source: "estimated" },
+    });
+    expect(usage.value.breakdown!.categories.reduce((sum, row) => sum + row.tokens, 0)).toBe(120);
     expect(prompts).toHaveLength(1);
     expect(prompts[0]?.messages).toContainEqual({ role: "user", content: firstPrompt });
     expect(prompts[0]?.messages[0]).toMatchObject({

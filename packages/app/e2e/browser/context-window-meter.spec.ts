@@ -29,6 +29,7 @@ import {
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { claudeAndCodexReports, expectUnpinnableRows } from "../support/helpers/usage-sidebar-item";
 import { installLoginUsage } from "../support/helpers/usage-login";
+import { installContextUsageDetails, nativeContextUsage } from "../support/helpers/context-usage";
 
 const test = base.extend<{ agent: MockAgentSession }>({
   agent: async ({ page: _page }, provide) => {
@@ -39,6 +40,202 @@ const test = base.extend<{ agent: MockAgentSession }>({
       await agent.cleanup();
     }
   },
+});
+
+async function expectPopupInsideViewport(page: Page) {
+  const popup = page.getByTestId("context-window-popup");
+  await expect
+    .poll(async () => {
+      const box = await popup.boundingBox();
+      const viewport = page.viewportSize()!;
+      return (
+        !!box &&
+        box.x >= 0 &&
+        box.y >= 0 &&
+        box.x + box.width <= viewport.width + 1 &&
+        box.y + box.height <= viewport.height + 1
+      );
+    })
+    .toBe(true);
+  return popup.boundingBox();
+}
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 320, height: 568 },
+]) {
+  test(`current-request context stays visible without category inspection at ${viewport.width}px`, async ({
+    page,
+    agent,
+  }, info) => {
+    await page.setViewportSize(viewport);
+    const counts = {
+      inputTokens: 28000,
+      outputTokens: 4000,
+      cachedInputTokens: 27000,
+      reasoningOutputTokens: 3000,
+    };
+    const requests = await installContextUsageDetails(
+      page,
+      agent.agentId,
+      async () => nativeContextUsage,
+      false,
+      counts,
+    );
+    await openAgent(page, agent);
+    let details = await pressContextWindowMeter(page);
+    await expect(details.getByText("Context breakdown", { exact: true })).toBeVisible();
+    await expect(details.getByText("Input context", { exact: true }).locator("..")).toContainText(
+      "28k",
+    );
+    await expect(
+      details.getByText("Assistant output", { exact: true }).locator(".."),
+    ).toContainText("4k");
+    await expect(details.getByText("Estimated", { exact: true })).toHaveCount(0);
+    await expect(details.getByText("Token usage", { exact: true })).toHaveCount(0);
+    await expect(details.getByText("Cached input", { exact: true })).toHaveCount(0);
+    await expect(details.getByText("Free space", { exact: true })).toHaveCount(0);
+    await expectPopupInsideViewport(page);
+    await page.screenshot({ path: info.outputPath("current-request-context.png") });
+    expect(requests).toEqual([]);
+    await closeContextWindowPopup(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expectComposerVisible(page);
+    details = await pressContextWindowMeter(page);
+    await expect(details.getByText("Input context", { exact: true })).toBeVisible();
+    // Later observations replace the partition immediately without an inspection RPC.
+    counts.inputTokens = 60000;
+    await agent.client.sendAgentMessage(agent.agentId, "emit 64000 byte file agent stream payload");
+    await expect(details.getByText("Input context", { exact: true }).locator("..")).toContainText(
+      "60k",
+    );
+    await expect(details.getByText("64k / 128k tokens", { exact: true })).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
+
+test("cumulative provider counters cannot become a context breakdown", async ({ page, agent }) => {
+  await installContextUsageDetails(page, agent.agentId, async () => nativeContextUsage, false, {
+    inputTokens: 500000,
+    outputTokens: 40000,
+    cachedInputTokens: 400000,
+  });
+  await openAgent(page, agent);
+  const details = await pressContextWindowMeter(page);
+  await expect(details.getByText("32k / 128k tokens", { exact: true })).toBeVisible();
+  await expect(details.getByText("Input context", { exact: true })).toHaveCount(0);
+  await expect(details.getByText("Context breakdown", { exact: true })).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 640, height: 480 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`late context breakdown repositions and remains readable at ${viewport.width}x${viewport.height} (${theme})`, async ({
+      page,
+      agent,
+    }, info) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(
+        (name) => localStorage.setItem("@otto:app-settings", JSON.stringify({ theme: name })),
+        theme,
+      );
+      const delayed = gate();
+      const requests = await installContextUsageDetails(page, agent.agentId, async () => {
+        await delayed.promise;
+        return nativeContextUsage;
+      });
+      await openAgent(page, agent);
+      const details = await pressContextWindowMeter(page);
+      await expect(details.getByText("Loading context details...", { exact: true })).toBeVisible();
+      const before = await expectPopupInsideViewport(page);
+      await expect(
+        details.getByRole("progressbar", { name: "Context window usage" }),
+      ).toHaveAttribute("aria-valuenow", "32000");
+      await expect.poll(() => requests.length).toBe(1);
+      delayed.open();
+      const categories = details.getByTestId("context-usage-categories");
+      await expect(categories.getByText("Context breakdown", { exact: true })).toBeVisible();
+      await expect(categories.getByText("Free space", { exact: true })).toHaveCount(0);
+      await expect(categories.getByText("Messages", { exact: true }).locator("..")).toContainText(
+        "20k",
+      );
+      await expect(details.getByText("25% used", { exact: true })).toHaveCount(0);
+      const after = await expectPopupInsideViewport(page);
+      expect(after!.height).toBeGreaterThan(before!.height);
+      expect(after!.y).toBeLessThan(before!.y);
+      await page.screenshot({ path: info.outputPath("context-breakdown.png") });
+      await expect(details.getByTestId("context-usage-statistics")).toHaveCount(0);
+      await expect(details.getByText("Token usage", { exact: true })).toHaveCount(0);
+      await details.getByText("MCP tools", { exact: true }).scrollIntoViewIfNeeded();
+      await expect(details.getByText("MCP tools", { exact: true })).toBeInViewport();
+      await expectPopupInsideViewport(page);
+      await page.screenshot({ path: info.outputPath("context-breakdown-ready.png") });
+      // Resizing while open must also refresh the viewport constraint and anchor.
+      await page.setViewportSize({ width: viewport.width, height: 400 });
+      await expectPopupInsideViewport(page);
+      await details.getByText("Context breakdown", { exact: true }).scrollIntoViewIfNeeded();
+      await expect(details.getByText("Context breakdown", { exact: true })).toBeInViewport();
+    });
+  }
+}
+
+test("context breakdown recovers from failure and keeps missing model limits unknown", async ({
+  page,
+  agent,
+}) => {
+  let succeed = false;
+  await installContextUsageDetails(page, agent.agentId, async () =>
+    succeed
+      ? {
+          capturedAt: "now",
+          usedTokens: 350,
+          totalSource: "estimated",
+          breakdown: {
+            source: "estimated",
+            categories: [{ name: "Messages", tokens: 350, kind: "used" }],
+          },
+        }
+      : null,
+  );
+  await openAgent(page, agent);
+  const details = await pressContextWindowMeter(page);
+  await expect(details.getByText("Context details unavailable.", { exact: true })).toBeVisible();
+  await expect(details.getByRole("progressbar", { name: "Context window usage" })).toHaveAttribute(
+    "aria-valuenow",
+    "32000",
+  );
+  succeed = true;
+  await details.getByRole("button", { name: "Retry context details", exact: true }).click();
+  await expect(details.getByText("350 tokens (estimated)", { exact: true })).toBeVisible();
+  await expect(details.getByRole("progressbar")).toHaveCount(0);
+  await expect(details.getByText("Free space", { exact: true })).toHaveCount(0);
+  await expect(details.getByText("Context details unavailable.", { exact: true })).toHaveCount(0);
+  await expectPopupInsideViewport(page);
+});
+
+test("context details capability is checked once without sending unsupported requests", async ({
+  page,
+  agent,
+}) => {
+  const requests = await installContextUsageDetails(
+    page,
+    agent.agentId,
+    async () => nativeContextUsage,
+    false,
+  );
+  await openAgent(page, agent);
+  const details = await pressContextWindowMeter(page);
+  await expect(details.getByText("Update host for context details.", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(
+    details.getByText("Provider counters, separate from context size.", { exact: true }),
+  ).toHaveCount(0);
+  await expect(details.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "32000");
+  expect(requests).toEqual([]);
 });
 
 // Where the progress arc is painted, as its centroid relative to the ring's centre in pixels.
@@ -85,6 +282,59 @@ async function progressArcCentroid(meter: Locator): Promise<{ x: number; y: numb
 }
 
 test.describe("context window meter", () => {
+  // OTTO(usage-colors): retain the 0.9.35 context-pressure thresholds and semantic hues.
+  for (const palette of [
+    {
+      theme: "light",
+      green: "rgb(62, 112, 74)",
+      yellow: "rgb(123, 93, 57)",
+      red: "rgb(157, 67, 59)",
+    },
+    {
+      theme: "dark",
+      green: "rgb(108, 177, 123)",
+      yellow: "rgb(192, 150, 100)",
+      red: "rgb(216, 132, 123)",
+    },
+  ]) {
+    test(`usage ring changes green, yellow and red at 40% and 60% (${palette.theme})`, async ({
+      page,
+    }, info) => {
+      await page.addInitScript(
+        (theme) => localStorage.setItem("@otto:app-settings", JSON.stringify({ theme })),
+        palette.theme,
+      );
+      const session = await seedMockAgentWorkspace({
+        repoPrefix: "context-ring-colors-",
+        title: "Usage ring colors",
+        initialPrompt: "emit 32000 byte file agent stream payload",
+      });
+      try {
+        await openAgentRoute(page, session);
+        const meter = page.getByTestId("context-window-meter");
+        for (const state of [
+          { percentage: 25, color: palette.green },
+          { percentage: 39, color: palette.green },
+          { percentage: 40, color: palette.yellow },
+          { percentage: 59, color: palette.yellow },
+          { percentage: 60, color: palette.red },
+        ]) {
+          if (state.percentage !== 25)
+            await session.client.sendAgentMessage(
+              session.agentId,
+              `emit ${state.percentage * 1280} byte file agent stream payload`,
+            );
+          await expect(meter).toHaveAccessibleName(`Context window ${state.percentage}% used`);
+          await expect(meter.locator("circle").last()).toHaveCSS("stroke", state.color);
+          await progressArcCentroid(meter);
+          await meter.screenshot({ path: info.outputPath(`usage-${state.percentage}.png`) });
+        }
+      } finally {
+        await session.cleanup();
+      }
+    });
+  }
+
   test("draws usage clockwise from twelve o'clock", async ({ page }) => {
     test.setTimeout(180_000);
     // 32,000 of the mock's 128,000-token window: a quarter, from twelve to three o'clock.
@@ -232,7 +482,9 @@ for (const layout of [
         await test.step("the first context reading replaces the empty state", async () => {
           await submitMessageWithButton(page, "emit 32000 byte file agent stream payload");
           const details = await layout.open(page);
-          await expect(details.getByText("25% used", { exact: true })).toBeVisible();
+          await expect(
+            details.getByRole("progressbar", { name: "Context window usage" }),
+          ).toHaveAttribute("aria-valuenow", "32000");
           await expect(details.getByText("32k / 128k tokens", { exact: true })).toBeVisible();
           await expect(details.getByText("No context data", { exact: true })).toHaveCount(0);
           await expect(
@@ -310,7 +562,10 @@ async function expectOnlyContextWindowWithoutUsage(
   usage.stopReportingUsage();
   await reloadAgent(page);
   const details = await openDetails(page);
-  await expect(details.getByText("25% used", { exact: true })).toBeVisible();
+  await expect(details.getByRole("progressbar", { name: "Context window usage" })).toHaveAttribute(
+    "aria-valuenow",
+    "32000",
+  );
   await expect(details.getByText("Loading usage...", { exact: true })).toHaveCount(0);
   await expect(details.getByText("work@example.com", { exact: true })).toHaveCount(0);
   await shot("unsupported");

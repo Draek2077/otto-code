@@ -24,16 +24,20 @@ function createScheduler(): OmpUsagePollScheduler {
 function toAgentUsage(stats: OmpSessionStats): AgentUsage | undefined {
   const inputTokens = stats.tokens?.input ?? 0;
   const cachedInputTokens = stats.tokens?.cacheRead ?? 0;
+  const cacheCreationInputTokens = stats.tokens?.cacheWrite; // OTTO(context-usage)
   const outputTokens = stats.tokens?.output ?? 0;
   const totalCostUsd = stats.cost ?? 0;
   const contextWindowMaxTokens = stats.contextUsage?.contextWindow ?? undefined;
   const contextWindowUsedTokens = stats.contextUsage?.tokens ?? undefined;
 
   if (
-    inputTokens === 0 &&
-    cachedInputTokens === 0 &&
-    outputTokens === 0 &&
-    totalCostUsd === 0 &&
+    [
+      inputTokens,
+      cachedInputTokens,
+      cacheCreationInputTokens ?? 0,
+      outputTokens,
+      totalCostUsd,
+    ].every((count) => count === 0) && // OTTO(context-usage)
     contextWindowMaxTokens === undefined &&
     contextWindowUsedTokens === undefined
   ) {
@@ -43,6 +47,7 @@ function toAgentUsage(stats: OmpSessionStats): AgentUsage | undefined {
   return {
     inputTokens,
     cachedInputTokens,
+    ...(cacheCreationInputTokens === undefined ? {} : { cacheCreationInputTokens }), // OTTO(context-usage)
     outputTokens,
     totalCostUsd,
     ...(typeof contextWindowMaxTokens === "number" ? { contextWindowMaxTokens } : {}),
@@ -54,6 +59,7 @@ function isSameUsage(left: AgentUsage, right: AgentUsage): boolean {
   return (
     left.inputTokens === right.inputTokens &&
     left.cachedInputTokens === right.cachedInputTokens &&
+    left.cacheCreationInputTokens === right.cacheCreationInputTokens && // OTTO(context-usage)
     left.outputTokens === right.outputTokens &&
     left.totalCostUsd === right.totalCostUsd &&
     left.contextWindowMaxTokens === right.contextWindowMaxTokens &&

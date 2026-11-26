@@ -3,7 +3,7 @@ import { toNativeLinkRecognition } from "react-native-enriched-markdown/src/util
 import { parseMarkdown } from "react-native-enriched-markdown/src/web/parseMarkdown";
 import { recognizeTextLinks } from "react-native-enriched-markdown/src/web/recognizeTextLinks";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
-import { markInlineImages } from "react-native-enriched-markdown/src/web/utils";
+import { extractNodeText, markInlineImages } from "react-native-enriched-markdown/src/web/utils";
 import type { ASTNode } from "react-native-enriched-markdown/src/web/types";
 import { QueryClient } from "@tanstack/react-query";
 import { decodeMarkdownImage, getMarkdownImageStatus } from "./image-decoding";
@@ -12,6 +12,62 @@ import { darkTheme, lightTheme } from "@/styles/theme";
 import { createMarkdownStyles } from "./styles";
 import { prepareMarkdownSource, PENDING_MARKDOWN_IMAGE } from "./source";
 import { normalizeMarkdownHtml } from "./html";
+
+// OTTO(markdown-math): preserve the released dollar-delimiter behavior.
+describe("shared Markdown math", () => {
+  async function formulas(source: string) {
+    const root = await parseMarkdown(prepareMarkdownSource(source).render(), {
+      latexMath: true,
+      hardSoftBreaks: true,
+    });
+    const found: { type: string; content: string }[] = [];
+    const visit = (node: ASTNode) => {
+      if (node.type === "LatexMathInline" || node.type === "LatexMathDisplay")
+        found.push({ type: node.type, content: extractNodeText(node).trim() });
+      node.children?.forEach(visit);
+    };
+    visit(root);
+    return found;
+  }
+
+  it("keeps inline operators and multiline matrix source intact", async () => {
+    const inline = String.raw`x_i^2 + \frac{1}{2}`;
+    const display = String.raw`\begin{pmatrix}a & b \\ c & d\end{pmatrix}`;
+    expect(await formulas(`Inline $${inline}$.\n\n$$\n${display}\n$$`)).toEqual([
+      { type: "LatexMathInline", content: inline },
+      { type: "LatexMathDisplay", content: display },
+    ]);
+  });
+
+  it("preserves formula operators through prose spoiler and HTML cleanup", () => {
+    const source = String.raw`Use $||x|| + \text{<b>value</b>}$, then ||ordinary prose||.`;
+    expect(prepareMarkdownSource(source).render()).toBe(
+      String.raw`Use $||x|| + \text{<b>value</b>}$, then \|\|ordinary prose\|\|.`,
+    );
+  });
+
+  it.each([
+    "Prices $5 and $10 stay literal.",
+    String.raw`An escaped \$x is literal.`,
+    "Unclosed $x^2 stays literal.",
+    "`$x^2$`\n\n```tex\n$$x^2$$\n```",
+  ])("keeps non-formula source literal: %s", async (source) => {
+    expect(await formulas(source)).toEqual([]);
+  });
+
+  it.each([darkTheme, lightTheme])("matches math to its surrounding theme text", (theme) => {
+    const { markdownStyle } = createMarkdownStyles(theme, { blockGap: 16 });
+    expect(markdownStyle.math).toMatchObject({
+      color: theme.colors.foreground,
+      fontSize: markdownStyle.paragraph?.fontSize,
+      marginTop: 0,
+      marginBottom: 16,
+      backgroundColor: "transparent",
+      padding: 0,
+    });
+    expect(markdownStyle.inlineMath?.color).toBe(theme.colors.foreground);
+  });
+});
 
 describe("shared Markdown source adaptation", () => {
   it("keeps paragraphs, fences and quotes together for the library", () => {

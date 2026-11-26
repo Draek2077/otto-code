@@ -9,6 +9,158 @@ import { visualizerFrame, type VisualizerCommand } from "@getpaseo/visualizer/co
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
 
+for (const placement of ["tab", "pip", "background"]) {
+  test(`header Visualizer toggle opens and closes the saved ${placement} placement`, async ({
+    page,
+  }, info) => {
+    await page.addInitScript(
+      (surface) =>
+        localStorage.setItem(
+          "@otto:app-settings",
+          JSON.stringify({
+            visualizerSurface: surface,
+            visualizerSoundMuted: true,
+            visualizerPipY: 0.5,
+          }),
+        ),
+      placement,
+    );
+    const agent = await seedMockAgentWorkspace({
+      repoPrefix: "visualizer-header-",
+      title: "Header toggle",
+    });
+    try {
+      await openAgentRoute(page, agent);
+      const button = page.getByTestId("workspace-visualizer-button");
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await expect(button.locator("svg")).toHaveCount(2);
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem;
+        let reject = true;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === "@otto:app-settings" && reject) {
+            reject = false;
+            throw new Error("Settings could not be saved. Try again.");
+          }
+          return write.call(this, key, value);
+        };
+      });
+      await button.click();
+      await expect(
+        page.getByText("Settings could not be saved. Try again.", { exact: true }),
+      ).toBeVisible();
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(button.locator("svg")).toHaveCount(1);
+      await expect(page.locator('iframe[title="Visualizer"]')).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`header-${placement}.png`) });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await expect(button.locator("svg")).toHaveCount(2);
+      await expect(page.locator('iframe[title="Visualizer"]')).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("@otto:app-settings")!).visualizerSurface,
+        ),
+      ).toBe(placement);
+    } finally {
+      await agent.cleanup();
+    }
+  });
+}
+
+// OTTO(visualizer-audio): real Web Audio must hear calls completed between UI frames.
+for (const failed of [false, true]) {
+  test(`fast tool ${failed ? "failures" : "completions"} play graph effects`, async ({ page }) => {
+    const channel = "tool-audio-regression";
+    await page.evaluate(() => {
+      const stats = { started: 0, ended: 0 };
+      Reflect.set(window, "__ottoAudioProbe", stats);
+      const create = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function () {
+        const oscillator = create.call(this);
+        const start = oscillator.start.bind(oscillator);
+        oscillator.start = (when) => {
+          stats.started++;
+          start(when);
+        };
+        oscillator.addEventListener("ended", () => stats.ended++);
+        return oscillator;
+      };
+    });
+    await page.setContent(prepareVisualizerHtml(VISUALIZER_HTML, channel, 1));
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, "__OTTO_VISUALIZER_READY__")))
+      .toBe(true);
+    await page.mouse.click(1, 1);
+    const send = async (commands: VisualizerCommand[]) => {
+      const frames = commands.map((command) => JSON.stringify(visualizerFrame(channel, command)));
+      await page.evaluate((messages) => {
+        for (const message of messages) window.postMessage(message, "*");
+      }, frames);
+    };
+    await send([
+      { type: "config", config: { soundVolume: 0.5, showMockData: false, paused: false } },
+      {
+        type: "session-list",
+        sessions: [
+          {
+            id: "audio-chat",
+            label: "Audio",
+            status: "active",
+            startTime: 1000,
+            lastActivityTime: 1000,
+          },
+        ],
+      },
+      {
+        type: "agent-event-batch",
+        hydrate: false,
+        events: [
+          {
+            time: 0,
+            sessionId: "audio-chat",
+            type: "agent_spawn",
+            payload: { name: "audio-chat", isMain: true, task: "Audio" },
+          },
+        ],
+      },
+    ]);
+    const counts = () => page.evaluate(() => Reflect.get(window, "__ottoAudioProbe"));
+    // Let the real spawn notes end before checking the next sound. This also
+    // leaves the simulation's 250 ms UI throttle window before the tool batch.
+    await expect.poll(counts).toEqual({ started: 2, ended: 2 });
+    await send([
+      {
+        type: "agent-event-batch",
+        hydrate: false,
+        events: [
+          {
+            time: 1,
+            sessionId: "audio-chat",
+            type: "tool_call_start",
+            payload: { agent: "audio-chat", tool: "Bash", callId: "fast", args: "echo fast" },
+          },
+          {
+            time: 1,
+            sessionId: "audio-chat",
+            type: "tool_call_end",
+            payload: {
+              agent: "audio-chat",
+              tool: "Bash",
+              callId: "fast",
+              result: failed ? "failed" : "done",
+              isError: failed,
+            },
+          },
+        ],
+      },
+    ]);
+    await expect.poll(counts).toEqual({ started: 3, ended: 3 });
+  });
+}
+
 for (const theme of ["ghostty", "daylight"]) {
   test(`chat and composer gutters match in normal, hover and hidden Visualizer states (${theme})`, async ({
     page,

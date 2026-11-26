@@ -1,5 +1,25 @@
 import { collectAllTabs, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { persistAppSettings } from "@/hooks/use-settings";
+
+export function isVisualizerTab(target: { kind: string; pluginId?: string; panelId?: string }) {
+  return (
+    target.kind === "plugin" &&
+    target.pluginId === "otto-visualizer" &&
+    target.panelId === "visualizer"
+  );
+}
+function closeVisualizerTabs(serverId: string, workspaceId: string) {
+  const key = `${serverId}:${workspaceId}`;
+  const store = useWorkspaceLayoutStore.getState();
+  const layout = store.layoutByWorkspace[key];
+  const tabs = layout ? collectAllTabs(layout.root) : [];
+  tabs.push(...(store.sheetsByWorkspace[key] ?? []).map((sheet) => sheet.tab));
+  for (const { tabId, target } of tabs) if (isVisualizerTab(target)) store.closeTab(key, tabId);
+}
+export async function closeVisualizerPlacement(serverId: string, workspaceId: string) {
+  await persistAppSettings({ visualizerPipOpen: false, visualizerBackgroundOpen: false });
+  closeVisualizerTabs(serverId, workspaceId);
+}
 export function activateVisualizerTab() {
   return persistAppSettings({
     visualizerPipOpen: false,
@@ -22,22 +42,9 @@ export async function openVisualizerPlacement({
     visualizerBackgroundOpen: placement === "background",
     visualizerSurface: placement,
   });
-  const workspaceKey = `${serverId}:${workspaceId}`;
-  const store = useWorkspaceLayoutStore.getState();
-  const layout = store.layoutByWorkspace[workspaceKey];
-  const tabs = layout ? collectAllTabs(layout.root) : [];
-  const sheets = store.sheetsByWorkspace[workspaceKey] ?? [];
-  tabs.push(...sheets.map((sheet) => sheet.tab));
   // Remove only this workspace's Visualizer panels. Normal tab closing restores
   // the previous chat and collapses a split that existed just for Visualizer.
-  for (const { tabId, target } of tabs) {
-    if (
-      target.kind === "plugin" &&
-      target.pluginId === "otto-visualizer" &&
-      target.panelId === "visualizer"
-    )
-      store.closeTab(workspaceKey, tabId);
-  }
+  closeVisualizerTabs(serverId, workspaceId);
 }
 export async function openVisualizerPanel(serverId: string, workspaceId: string) {
   const { pluginRegistry } = await import("@/plugins/registry");

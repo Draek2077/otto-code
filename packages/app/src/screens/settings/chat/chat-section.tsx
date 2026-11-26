@@ -11,6 +11,7 @@ import { isNative } from "@/constants/platform";
 import { useAppSettings, type AppSettings } from "@/hooks/use-settings";
 import { ActionGroupingSetting } from "@/otto/chat/settings"; // OTTO(action-groups)
 import { PromptSuggestionSetting } from "@/otto/chat/prompt-suggestion-controls"; // OTTO(prompt-suggestions)
+import { AutonomousModeSettings } from "@/otto/chat/autonomous/settings"; // OTTO(autonomous)
 
 const TOOL_CALL_DETAIL_LEVELS: readonly AppSettings["toolCallDetailLevel"][] = [
   "detailed",
@@ -64,6 +65,8 @@ export function ChatSection() {
           {/* OTTO(action-groups): retained preference, using the shared settings control. */}
           <ActionGroupingSetting />
           <PromptSuggestionSetting /> {/* OTTO(prompt-suggestions) */}
+          {settings.promptSuggestionsEnabled ? <AutonomousModeSettings /> : null}{" "}
+          {/* OTTO(autonomous) */}
           {isNative ? null : (
             <SettingsSwitch
               label={t("settings.appearance.chatOutline.title")}

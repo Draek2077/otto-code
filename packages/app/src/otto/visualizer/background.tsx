@@ -67,5 +67,5 @@ const styles = StyleSheet.create({
   background: { position: "absolute", inset: 0 },
   foreground: { flex: 1, opacity: 0.8 },
   hidden: { flex: 1, opacity: 0 },
-  control: { position: "absolute", right: 16, bottom: 8, zIndex: 2 },
+  control: { position: "absolute", right: 16, top: 8, zIndex: 2 },
 });

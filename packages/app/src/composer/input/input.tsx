@@ -158,6 +158,7 @@ export interface MessageInputProps {
   beforeVoiceContent?: React.ReactNode;
   /** Auxiliary content to render on the right side after the voice button. */
   rightContent?: React.ReactNode;
+  textAccessory?: React.ReactNode; // OTTO(autonomous): control beside the text, separate from the tools rail.
   /** Primary action to render when the agent is active and the composer has no sendable content. */
   activeActionContent?: React.ReactNode;
   voiceServerId?: string;
@@ -1112,6 +1113,7 @@ interface ResolvedMessageInputProps {
   leftContent: React.ReactNode;
   beforeVoiceContent: React.ReactNode;
   rightContent: React.ReactNode;
+  textAccessory: React.ReactNode; // OTTO(autonomous)
   activeActionContent: React.ReactNode;
   voiceServerId: string | undefined;
   voiceAgentId: string | undefined;
@@ -1159,6 +1161,7 @@ function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInpu
     leftContent: props.leftContent,
     beforeVoiceContent: props.beforeVoiceContent,
     rightContent: props.rightContent,
+    textAccessory: props.textAccessory, // OTTO(autonomous)
     activeActionContent: props.activeActionContent,
     voiceServerId: props.voiceServerId,
     voiceAgentId: props.voiceAgentId,
@@ -1236,6 +1239,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       leftContent,
       beforeVoiceContent,
       rightContent,
+      textAccessory, // OTTO(autonomous)
       activeActionContent,
       voiceServerId,
       voiceAgentId,
@@ -2221,6 +2225,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           fullscreen={isFullscreen}
           sendIconSize={buttonIconSize}
           surface={textSurface}
+          textAccessory={textAccessory} // OTTO(autonomous)
           toolbar={toolbar}
           send={sendButton}
           error={props.submissionError}

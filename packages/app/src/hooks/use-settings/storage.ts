@@ -49,6 +49,11 @@ import {
   type VisualizerPreferences,
 } from "@/otto/visualizer/preferences"; // OTTO(visualizer)
 import { APP_SETTINGS_KEY, LEGACY_SETTINGS_KEY } from "./keys";
+import {
+  recorderPreferenceDefaults,
+  recorderStoredPreferences,
+  type RecorderPreferences,
+} from "@/otto/zoom-recorder/preferences"; // OTTO(recorder-controls)
 import { migrateAppSettings } from "./migrations";
 // OTTO(storage): preserve dormant Otto preferences when supported settings change.
 import { serializeOttoPersistedState } from "@/otto/persisted-state";
@@ -97,7 +102,13 @@ export const MIN_CONTENT_MAX_WIDTH = 600;
 export const MAX_CONTENT_MAX_WIDTH = 4000;
 
 export interface AppSettings
-  extends SpeechPreferences, EditorPreferences, VisualizerPreferences, ActionGroupingPreferences {
+  extends
+    SpeechPreferences,
+    EditorPreferences,
+    VisualizerPreferences,
+    ActionGroupingPreferences,
+    RecorderPreferences {
+  // OTTO(recorder-controls)
   // OTTO(action-groups)
   // OTTO(editor): recognize retained device settings through their original keys.
   theme: ThemePreference;
@@ -163,6 +174,7 @@ export interface Settings extends AppSettings {
 export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   ...editorPreferenceDefaults, // OTTO(editor)
   ...speechPreferenceDefaults, // OTTO(speech)
+  ...recorderPreferenceDefaults, // OTTO(recorder-controls)
   ...actionGroupingDefaults, // OTTO(action-groups)
   ...visualizerPreferenceDefaults, // OTTO(visualizer)
   theme: DEFAULT_THEME_PREFERENCE,
@@ -243,6 +255,7 @@ const StoredAppSettingsSchema = z
   .looseObject({
     ...editorStoredPreferences, // OTTO(editor)
     ...speechStoredPreferences, // OTTO(speech)
+    ...recorderStoredPreferences, // OTTO(recorder-controls)
     ...actionGroupingStoredPreferences, // OTTO(action-groups)
     ...visualizerStoredPreferences, // OTTO(visualizer)
     // COMPAT(pure-black-theme): added in v0.10.0, remove after 2027-05-24.

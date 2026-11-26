@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from "react";
+import { WorkspaceSpeechMenuItems } from "@/otto/speech/header-controls"; // OTTO(header-controls)
 import { View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -271,6 +272,7 @@ export function WorkspaceHeaderMenuMobile({
         sheetTitle={t("workspace.header.actions.workspaceActions")}
       >
         {scriptsMenu.trigger}
+        <WorkspaceSpeechMenuItems serverId={normalizedServerId} />
         <DropdownMenuLabel>Visualizer</DropdownMenuLabel>
         <VisualizerWorkspaceMenuItems
           serverId={normalizedServerId}

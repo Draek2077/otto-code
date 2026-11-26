@@ -16,6 +16,7 @@ import { importLegacyConversation, restoredLegacyConfig } from "./legacy-history
 import { InstructionSource } from "./instructions.js";
 import type { CompactionPolicy } from "./compaction.js";
 import type { PreparedContext } from "./context-inspection.js";
+import type { ContextUsageReport } from "../../context-usage.js";
 import { generateToolFreeText } from "./text-generation.js";
 
 const capabilities = [
@@ -30,10 +31,12 @@ const capabilities = [
 ] as const;
 
 type ManagedConnection = ProviderConnection & {
+  inspectContextUsage(sessionId: string): ContextUsageReport | null | undefined;
   retireProfile(profileId: string): Promise<void>;
   inspectContext(sessionId: string): PreparedContext | null | undefined;
 };
 type OttoProvider = ProviderRegistration & {
+  inspectContextUsage(sessionId: string): ContextUsageReport | null;
   retireProfile(profileId: string): Promise<void>;
   inspectContext(sessionId: string): PreparedContext | null;
   generateContextText(input: { model?: string; prompt: string }): Promise<string>;
@@ -94,6 +97,13 @@ export function createOpenAiProvider(
         apiKey: await catalog.credential(profile),
         transport: options.transport,
       });
+    },
+    inspectContextUsage(sessionId) {
+      for (const value of connections) {
+        const usage = value.inspectContextUsage(sessionId);
+        if (usage !== undefined) return usage;
+      }
+      return null;
     },
     inspectContext(sessionId) {
       for (const value of connections) {
@@ -393,6 +403,9 @@ function connection({
       }
     },
     version: 1,
+    inspectContextUsage(sessionId) {
+      return sessions.get(sessionId)?.inspectContextUsage();
+    },
     inspectContext(sessionId) {
       return sessions.get(sessionId)?.inspectContext();
     },

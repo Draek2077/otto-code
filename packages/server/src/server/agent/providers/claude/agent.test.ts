@@ -1959,6 +1959,41 @@ describe("ClaudeAgentClient.listImportableSessions", () => {
 describe("ClaudeAgentSession context window usage", () => {
   const logger = createTestLogger();
 
+  test("reads breakdown only on demand and never creates a query for inspection", async () => {
+    const getContextUsage = vi.fn(async () => ({
+      totalTokens: 150,
+      maxTokens: 1000,
+      categories: [
+        { name: "Messages", tokens: 150 },
+        { name: "MCP tools", tokens: 300, isDeferred: true },
+      ],
+    }));
+    const session = await createSessionForTurns([[createInitMessage(), createSuccessResult()]], {
+      getContextUsage,
+    });
+    try {
+      expect(await session.ottoReadContextUsage?.()).toBeNull();
+      expect(getContextUsage).not.toHaveBeenCalled();
+      await session.run("hello");
+      expect(getContextUsage).not.toHaveBeenCalled();
+      expect(await session.ottoReadContextUsage?.()).toMatchObject({
+        usedTokens: 150,
+        maxTokens: 1000,
+        breakdown: {
+          source: "provider",
+          categories: [
+            { name: "Messages", tokens: 150, kind: "used" },
+            { name: "MCP tools", tokens: 300, kind: "deferred" },
+          ],
+        },
+      });
+      expect(getContextUsage).toHaveBeenCalledTimes(1);
+    } finally {
+      await session.close();
+    }
+    expect(await session.ottoReadContextUsage?.()).toBeNull();
+  });
+
   interface QueryFactoryForTurnsOptions {
     getContextUsage?: ReturnType<typeof vi.fn>;
     model?: string;

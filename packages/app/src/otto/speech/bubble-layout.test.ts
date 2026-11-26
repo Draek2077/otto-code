@@ -1,5 +1,16 @@
 import { expect, test } from "vitest";
 import { canFitAssistantProse } from "./bubble-layout";
+import { assistantDisplaySource } from "../chat/assistant-display-source";
+
+test("old Codex message decoration is removed without changing authored Markdown", () => {
+  expect(assistantDisplaySource("\n\n---\n\nA reply.\n\n---\n\nMore.", "codex")).toBe(
+    "A reply.\n\n---\n\nMore.",
+  );
+  expect(assistantDisplaySource("---\n\nAn authored rule.", "codex")).toBe(
+    "---\n\nAn authored rule.",
+  );
+  expect(assistantDisplaySource("\n\n---\n\nA reply.", "claude")).toBe("\n\n---\n\nA reply.");
+});
 
 test.each([
   "The first reply is ready to read.",

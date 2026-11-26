@@ -33,6 +33,8 @@ import { savedSession } from "./session-state.js";
 import type { SessionArchive } from "./session-store.js";
 import type { InstructionSource } from "./instructions.js";
 import type { PreparedContext } from "./context-inspection.js";
+import { requestContextUsage } from "./context-usage.js";
+import type { ContextUsageReport } from "../../context-usage.js";
 import { PreviewStartGate } from "../../preview/server/start-gate.js";
 import { preparePreviewCall, acceptPreviewCall, previewPermissionDecision } from "./preview.js";
 import type { PreviewCommandApproval } from "../../preview/server/start-gate.js";
@@ -58,6 +60,21 @@ interface OpenAiSessionOptions {
 }
 
 export class OpenAiSession {
+  private contextUsage: ContextUsageReport | null = null;
+  inspectContextUsage(): ContextUsageReport | null {
+    return this.contextUsage;
+  }
+  private refreshContextEstimate(): void {
+    const prepared = this.preparedContext;
+    this.contextUsage = prepared
+      ? requestContextUsage(
+          prepared.system,
+          JSON.parse(prepared.tools),
+          this.context.active(),
+          this.preferences.model(this.preferences.snapshot().model).contextWindowMaxTokens,
+        )
+      : null;
+  }
   private preparedContext: PreparedContext | null = null;
   private captureContext(system: string, tools: readonly unknown[]): void {
     const serialized = JSON.stringify(tools);
@@ -360,11 +377,13 @@ export class OpenAiSession {
         )
           await this.compactHistory(turnId, controller, preferences, usage, "auto");
         this.captureContext(systemPrompt, tools);
+        const activeMessages = this.context.active();
+        this.contextUsage = requestContextUsage(systemPrompt, tools, activeMessages, window);
         const result = await streamCompletion({
           ...(await this.completionSettings(preferences)),
           messages: [
             ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
-            ...(await this.images.wire(this.context.active(), signal)),
+            ...(await this.images.wire(activeMessages, signal)),
           ],
           tools,
           signal: AbortSignal.any([signal, AbortSignal.timeout(this.settings.timeoutMs)]),
@@ -373,7 +392,16 @@ export class OpenAiSession {
             this.item({ id: assistantId, type: "assistant_message", text });
           },
           onReasoning: (text) => this.item({ id: reasoningId, type: "reasoning", text }),
-          onUsage: (value) => this.addUsage(turnId, usage, value),
+          onUsage: (value) => {
+            this.contextUsage = requestContextUsage(
+              systemPrompt,
+              tools,
+              activeMessages,
+              window,
+              value,
+            );
+            this.addUsage(turnId, usage, value);
+          },
         });
         this.completeContext();
         this.messages.push({
@@ -464,6 +492,7 @@ export class OpenAiSession {
           ]),
         }),
     });
+    this.refreshContextEstimate();
     this.persist();
   }
 
@@ -497,10 +526,29 @@ export class OpenAiSession {
 
   private addUsage(turnId: string, total: ProviderUsage, next: ProviderUsage | undefined): void {
     if (!next) return;
-    for (const field of ["inputTokens", "outputTokens", "cachedInputTokens"] as const) {
+    for (const field of [
+      "inputTokens",
+      "outputTokens",
+      "cachedInputTokens",
+      "reasoningOutputTokens",
+    ] as const) {
       if (next[field] !== undefined) total[field] = (total[field] ?? 0) + next[field];
     }
-    this.emit({ type: "session.usage", sessionId: this.id, turnId, usage: { ...total } });
+    const context = this.contextUsage;
+    this.emit({
+      type: "session.usage",
+      sessionId: this.id,
+      turnId,
+      usage: {
+        ...total,
+        ...(context?.totalSource === "reported"
+          ? {
+              contextWindowUsedTokens: context.usedTokens,
+              contextWindowMaxTokens: context.maxTokens,
+            }
+          : {}),
+      },
+    });
   }
 
   private async approvedInput(
@@ -745,6 +793,7 @@ export class OpenAiSession {
       this.pendingToolImages.push(...before.images);
       throw error;
     }
+    this.refreshContextEstimate();
   }
 
   configure(changes: ProviderConfigChanges): void {
@@ -757,6 +806,7 @@ export class OpenAiSession {
       this.preferences.restore(before);
       throw error;
     }
+    if (changes.model !== undefined || changes.mode !== undefined) this.contextUsage = null;
     this.emit({ type: "session.config", sessionId: this.id, config: this.configState() });
     if (this.active)
       this.emit({

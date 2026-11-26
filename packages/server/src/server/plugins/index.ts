@@ -162,11 +162,14 @@ export class PluginService {
   }
 
   // OTTO(context-management): inspect by registered capability, including aliases and third-party providers.
-  ottoProviderOwner(providerId: string): string | undefined {
+  ottoProviderOwner(
+    providerId: string,
+    method = "context.provider.inspect.request",
+  ): string | undefined {
     for (const [pluginId, ids] of this.providerIdsByPlugin)
       if (
         ids.includes(providerId) &&
-        this.runtime.hasMethod?.(pluginId, "context.provider.inspect.request")
+        this.runtime.hasMethod?.(pluginId, method) // OTTO(context-usage): discovery includes count-only inspection.
       )
         return pluginId;
     return undefined;

@@ -110,4 +110,4 @@ const backgroundStyle: CSSProperties = {
   display: "flex",
   overflow: "hidden",
 };
-const controlsStyle: CSSProperties = { position: "absolute", right: 16, bottom: 8, zIndex: 2 };
+const controlsStyle: CSSProperties = { position: "absolute", right: 16, top: 8, zIndex: 2 };

@@ -32,13 +32,17 @@ test("restores every released light and dark palette through the appearance pick
   for (const theme of released) {
     await page.getByLabel(/^Theme: /).click();
     const item = page.getByRole("menuitem", { name: theme.label, exact: true });
-    const surface = theme.palette.surface0
+    const swatch = (
+      theme.name === "ivory" || theme.name === "obsidian"
+        ? theme.palette.surface0
+        : theme.palette.accent
+    )
       .slice(1)
       .match(/../g)!
       .map((value) => parseInt(value, 16));
     await expect(item.getByTestId(`theme-swatch-${theme.name}`)).toHaveCSS(
       "background-color",
-      `rgb(${surface.join(", ")})`,
+      `rgb(${swatch.join(", ")})`,
     );
     await item.click();
     await expect(page.getByLabel(`Theme: ${theme.label}`, { exact: true })).toBeVisible();
@@ -80,7 +84,7 @@ test("keyboard focus follows the selected theme accent", async ({ page }, info) 
   }
 });
 
-test("shows theme surface swatches and omits retired Pure black", async ({ page }, testInfo) => {
+test("shows monochrome swatches and omits retired Pure black", async ({ page }, testInfo) => {
   await page.goto("/settings");
   await expect(page.getByTestId("settings-sidebar")).toBeVisible();
   await openSettingsSection(page, "appearance");

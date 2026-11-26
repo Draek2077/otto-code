@@ -1,7 +1,37 @@
 import { test, expect, openBrainSettings } from "../support/helpers/otto-brain";
 import { gotoAppShell } from "../support/helpers/app";
+import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
+
+test("Brain moves to the header when the sidebar closes and respects its feature setting", async ({
+  page,
+  brain,
+}, info) => {
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "brain-header-",
+    title: "Brain navigation",
+  });
+  try {
+    await brain.updateConnection({ enabled: true, autoStart: false });
+    await openAgentRoute(page, agent);
+    await expect(page.getByTestId("otto-brain-sidebar").filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId("workspace-brain-button")).toHaveCount(0);
+    await page.getByTestId("menu-button").filter({ visible: true }).click();
+    const button = page.getByTestId("workspace-brain-button");
+    await expect(button).toBeVisible();
+    await page.screenshot({ path: info.outputPath("brain-header.png") });
+    await button.click();
+    await expect(page.getByRole("button", { name: "Overview", exact: true })).toBeVisible();
+    await openAgentRoute(page, agent);
+    await expect(button).toBeVisible();
+    await brain.updateConnection({ enabled: false, autoStart: false });
+    await expect(button).toHaveCount(0);
+    expect(await brain.localRunning()).toBe(false);
+  } finally {
+    await agent.cleanup();
+  }
+});
 
 for (const compact of [false, true]) {
   test(`Brain settings, icon and five operational tabs are reachable without launching a runtime (${compact ? "compact" : "wide"})`, async ({

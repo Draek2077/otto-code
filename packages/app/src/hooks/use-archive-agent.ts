@@ -1,4 +1,5 @@
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
+import { forgetAutonomousChat } from "@/otto/chat/autonomous/use-mode"; // OTTO(autonomous)
 import { useCallback, useMemo } from "react";
 import {
   useMutation,
@@ -416,6 +417,10 @@ export function useArchiveAgent() {
         agentId: input.agentId,
         archivedAt: result.archivedAt,
       });
+      // OTTO(autonomous): only a confirmed archive forgets the chat's saved toggle.
+      void forgetAutonomousChat(queryClient, input.serverId, input.agentId).catch((error) =>
+        console.warn("Failed to clear the archived chat's Autonomous mode preference", error),
+      );
     },
     onError: (_error, input, context) => {
       if (!context) {

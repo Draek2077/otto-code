@@ -11,6 +11,7 @@ async function endpointFixture(mode: "failed" | "canceled" | "completed") {
   const usage = {
     prompt_tokens: 11,
     completion_tokens: 3,
+    completion_tokens_details: { reasoning_tokens: 2 },
     prompt_tokens_details: { cached_tokens: 4 },
   };
   const server = createServer(async (request, response) => {
@@ -70,13 +71,19 @@ test.each(["failed", "canceled", "completed"] as const)(
       else
         expect(await result).toMatchObject({
           content: "Done.",
-          usage: { inputTokens: 12, outputTokens: 4, cachedInputTokens: 4 },
+          usage: {
+            inputTokens: 12,
+            outputTokens: 4,
+            cachedInputTokens: 4,
+            reasoningOutputTokens: 2,
+          },
         });
       expect(usage).toEqual([
         {
           inputTokens: mode === "completed" ? 12 : 11,
           outputTokens: mode === "completed" ? 4 : 3,
           cachedInputTokens: 4,
+          reasoningOutputTokens: 2,
         },
       ]);
     } finally {
@@ -133,8 +140,20 @@ test("failed chat and compaction turns retain endpoint usage without counting it
         .filter((event) => event.type === "session.usage")
         .map((event) => (event.type === "session.usage" ? event.usage : null)),
     ).toEqual([
-      { inputTokens: 11, outputTokens: 3, cachedInputTokens: 4 },
-      { inputTokens: 11, outputTokens: 3, cachedInputTokens: 4 },
+      {
+        inputTokens: 11,
+        outputTokens: 3,
+        cachedInputTokens: 4,
+        reasoningOutputTokens: 2,
+        contextWindowUsedTokens: 14,
+      },
+      {
+        inputTokens: 11,
+        outputTokens: 3,
+        cachedInputTokens: 4,
+        reasoningOutputTokens: 2,
+        contextWindowUsedTokens: 14,
+      },
     ]);
   } finally {
     await session.close();
@@ -153,4 +172,63 @@ test("invalid credential header values fail without echoing their contents", asy
   });
   await expect(result).rejects.toThrow("API key contains invalid characters");
   await expect(result).rejects.not.toThrow("synthetic-secret");
+});
+
+test("chat context reconciles estimated categories to the last request without adding cached or reasoning subsets", async () => {
+  const fixture = await endpointFixture("completed");
+  const events: ProviderEvent[] = [];
+  const session = new OpenAiSession({
+    id: "context-usage",
+    config: {
+      cwd: process.cwd(),
+      env: {},
+      mcpServers: {},
+      model: "fixture",
+      settings: { auto_compact: "off" },
+      systemPrompt: "System instructions",
+      persist: false,
+    },
+    settings: providerSettings.schema.parse({ baseUrl: fixture.baseUrl, model: "fixture" }),
+    models: [{ id: "fixture", label: "Fixture", contextWindowMaxTokens: 1000 }],
+    emit: (event) => events.push(event),
+  });
+  try {
+    expect(session.inspectContextUsage()).toBeNull();
+    for (const id of ["first", "second"]) {
+      session.start({
+        clientMessageId: id,
+        delivery: "auto",
+        input: {
+          type: "message",
+          content: [{ type: "text", text: "Conversation content ".repeat(20) }],
+        },
+      });
+      await expect.poll(() => session.running).toBe(false);
+      const report = session.inspectContextUsage();
+      expect(report).toMatchObject({
+        usedTokens: 16,
+        maxTokens: 1000,
+        totalSource: "reported",
+        statistics: {
+          inputTokens: 12,
+          outputTokens: 4,
+          cachedInputTokens: 4,
+          reasoningOutputTokens: 2,
+        },
+        breakdown: { source: "estimated" },
+      });
+      expect(report!.breakdown!.categories.map((row) => row.name)).toEqual([
+        "System prompt",
+        "Tools",
+        "Messages",
+      ]);
+      expect(report!.breakdown!.categories.reduce((sum, row) => sum + row.tokens, 0)).toBe(16);
+      expect(events.findLast((event) => event.type === "session.usage")).toMatchObject({
+        usage: { contextWindowUsedTokens: 16, contextWindowMaxTokens: 1000 },
+      });
+    }
+  } finally {
+    await session.close();
+    await fixture.close();
+  }
 });

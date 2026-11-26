@@ -23,6 +23,8 @@ describe("native streaming Markdown", () => {
     "    indented code\n\n    still code\n",
     "| A | B |\n| --- | --- |\n| x | y |\n",
     "```ts\nconst value = 1;\n```\n",
+    // OTTO(markdown-math): a streaming formula must stay in one parser segment.
+    "$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n",
     "<div>\nbody\n\nmore\n</div>\n",
     "[label]\n\n[label]: /target\n",
     "[label]: /target\n\n[label]\n",

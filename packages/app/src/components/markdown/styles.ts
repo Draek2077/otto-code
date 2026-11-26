@@ -97,6 +97,15 @@ export function createMarkdownStyles(
         borderColor: theme.colors.foregroundMuted,
       },
       inlineImage: { size: paragraph.lineHeight },
+      // OTTO(markdown-math): formulas follow the containing text and shared block gap.
+      math: {
+        fontSize,
+        color: theme.colors.foreground,
+        backgroundColor: "transparent",
+        padding: 0,
+        ...block,
+      },
+      inlineMath: { color: theme.colors.foreground },
       image: { ...block, height: 320, resizeMode: "contain", borderRadius: 8 },
       thematicBreak: { ...block, color: theme.colors.border, height: 1 },
     },

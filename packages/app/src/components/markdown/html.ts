@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { MARKDOWN_MATH_SYNTAX } from "@/otto/markdown/math-syntax"; // OTTO(markdown-math)
 import { decodeString } from "micromark-util-decode-string";
 import type { Nodes } from "mdast";
 
@@ -39,14 +40,23 @@ export function normalizeMarkdownHtml(source: string): string {
       htmlRanges.push({ start: node.position.start.offset!, end: node.position.end.offset! });
     } else if ("children" in node) node.children.forEach(findHtml);
   }
-  findHtml(fromMarkdown(source));
+  findHtml(fromMarkdown(source, MARKDOWN_MATH_SYNTAX));
   const codeRanges: { start: number; end: number }[] = [];
   // Disable HTML parsing so code inside <details> remains visible to the Markdown parser.
   const tree = fromMarkdown(source, {
-    extensions: [{ disable: { null: ["htmlFlow", "htmlText"] } }],
+    extensions: [
+      { disable: { null: ["htmlFlow", "htmlText"] } },
+      ...MARKDOWN_MATH_SYNTAX.extensions,
+    ],
+    mdastExtensions: MARKDOWN_MATH_SYNTAX.mdastExtensions,
   });
   function protectCode(node: Nodes) {
-    if (node.type === "code" || node.type === "inlineCode") {
+    if (
+      node.type === "code" ||
+      node.type === "inlineCode" ||
+      node.type === "math" ||
+      node.type === "inlineMath"
+    ) {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
       if (start !== undefined && end !== undefined) codeRanges.push({ start, end });

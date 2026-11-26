@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineRpc } from "../../../rpc.js";
 import type { PluginServerContext } from "../../../server/contracts.js";
 import { contextResult } from "../../context-management.js";
+import { inspectProviderContextUsage, type ContextUsageReport } from "../../context-usage.js";
 
 export const PreparedContextSchema = z.object({
   capturedAt: z.string(),
@@ -22,6 +23,7 @@ export const inspectProviderContext = defineRpc({
 export interface ContextInspectableProvider {
   id: string;
   inspectContext(sessionId: string): PreparedContext | null;
+  inspectContextUsage?(sessionId: string): ContextUsageReport | null;
   generateContextText?(input: { model?: string; prompt: string }): Promise<string>;
 }
 // OTTO(context-proposals): an explicit tool-free provider operation, never a normal agent session.
@@ -41,6 +43,10 @@ export function registerProviderContext(
   server: PluginServerContext,
   providers: readonly ContextInspectableProvider[],
 ) {
+  server.handle(inspectProviderContextUsage, ({ providerId, sessionId }) => {
+    const provider = providers.find((value) => value.id === providerId);
+    return { ok: true as const, value: provider?.inspectContextUsage?.(sessionId) ?? null };
+  });
   server.handle(
     generateProviderContextText,
     async (input): Promise<z.input<typeof generateProviderContextText.output>> => {

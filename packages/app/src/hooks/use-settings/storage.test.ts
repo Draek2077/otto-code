@@ -44,6 +44,30 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
+  // OTTO(autonomous): original device keys include explicit off choices.
+  it("round-trips Autonomous mode defaults, bounds and per-chat choices", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({
+          followPromptSuggestions: true,
+          followPromptSuggestionsLimit: "25",
+          agentFollowPromptSuggestions: { "host:on": true, "host:off": false },
+        }),
+      }),
+    });
+    const initial = await loadAppSettingsFromStorage(deps);
+    expect(initial.followPromptSuggestions).toBe(true);
+    expect(initial.followPromptSuggestionsLimit).toBe("25");
+    expect(initial.agentFollowPromptSuggestions).toEqual({ "host:on": true, "host:off": false });
+    await saveAppSettings({
+      queryClient: new QueryClient(),
+      deps,
+      updates: { followPromptSuggestionsLimit: "unlimited", contentMaxWidth: 1600 },
+    });
+    const reloaded = await loadAppSettingsFromStorage(deps);
+    expect(reloaded.followPromptSuggestionsLimit).toBe("unlimited");
+    expect(reloaded.agentFollowPromptSuggestions).toEqual(initial.agentFollowPromptSuggestions);
+  });
   // OTTO(action-groups): preserve a 0.9 opt-out and unrelated retained settings.
   it.each([true, false, undefined])(
     "restores the action grouping preference %s",

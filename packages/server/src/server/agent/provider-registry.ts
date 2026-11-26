@@ -458,6 +458,7 @@ export function wrapSessionProvider(provider: AgentProvider, inner: AgentSession
     startTurn: (prompt, options) => inner.startTurn(prompt, options),
     steerActiveTurn: inner.steerActiveTurn?.bind(inner),
     ottoStopObservedSubagent: inner.ottoStopObservedSubagent?.bind(inner), // OTTO(observed-subagents)
+    ottoReadContextUsage: inner.ottoReadContextUsage?.bind(inner), // OTTO(context-usage)
     subscribe: (callback) => inner.subscribe((event) => callback(mapStreamEvent(provider, event))),
     async *streamHistory() {
       for await (const event of inner.streamHistory()) {

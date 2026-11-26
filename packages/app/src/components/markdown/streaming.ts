@@ -1,4 +1,5 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { MARKDOWN_MATH_SYNTAX } from "@/otto/markdown/math-syntax"; // OTTO(markdown-math)
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import type { Nodes } from "mdast";
@@ -18,8 +19,8 @@ export function splitStreamingMarkdown(text: string, streaming: boolean) {
   if (!streaming) return { head: text, tail: "" };
   const completeLines = text.slice(0, text.lastIndexOf("\n") + 1);
   const tree = fromMarkdown(completeLines, {
-    extensions: [gfmTable()],
-    mdastExtensions: [gfmTableFromMarkdown()],
+    extensions: [gfmTable(), ...MARKDOWN_MATH_SYNTAX.extensions],
+    mdastExtensions: [gfmTableFromMarkdown(), ...MARKDOWN_MATH_SYNTAX.mdastExtensions],
   });
   let boundary = 0;
   for (let index = 0; index < tree.children.length - 1; index++) {

@@ -148,6 +148,11 @@
       "source": "./src/otto/context-management.ts",
       "default": "./dist/otto/context-management.js"
     },
+    "./otto/context-usage": {
+      "types": "./dist/otto/context-usage.d.ts",
+      "source": "./src/otto/context-usage.ts",
+      "default": "./dist/otto/context-usage.js"
+    },
     "./client/otto-preview": {
       "types": "./dist/client/otto-preview.d.ts",
       "source": "./src/client/otto-preview.ts",

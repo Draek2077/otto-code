@@ -398,6 +398,8 @@ const AgentCapabilityFlagsSchema: z.ZodType<AgentCapabilityFlags> = z
 const AgentUsageSchema: z.ZodType<AgentUsage> = z.object({
   inputTokens: z.number().optional(),
   cachedInputTokens: z.number().optional(),
+  cacheCreationInputTokens: z.number().optional(), // OTTO(context-usage)
+  reasoningOutputTokens: z.number().optional(), // OTTO(context-usage)
   outputTokens: z.number().optional(),
   totalCostUsd: z.number().optional(),
   contextWindowMaxTokens: z.number().optional(),
@@ -3591,6 +3593,7 @@ export const ServerInfoStatusPayloadSchema = z
         ottoWorkflows: z.boolean().optional(), // OTTO(workflows): scoped durable execution; ordinary chats remain Paseo-owned.
         scheduleTargets: z.boolean().optional(), // OTTO(schedules): scoped target review, execution, history and storage operations.
         ottoContextManagement: z.boolean().optional(), // OTTO(context-management): additive host capability.
+        ottoContextUsage: z.boolean().optional(), // OTTO(context-usage): additive read-only context breakdown.
         ottoContextStarter: z.boolean().optional(), // OTTO(context-starter): reviewed creation is separately gated.
         ottoBrowserHistory: z.boolean().optional(), // OTTO(browser-history): additive, no history payload in core framing.
         ottoPreview: z.boolean().optional(), // OTTO(preview): explicit workspace-scoped server lifecycle and browser binding.

@@ -11,8 +11,172 @@ import {
 import { InstructionSource } from "@getpaseo/plugin/server/otto-openai";
 import { ContextManagementService } from "./host.js";
 import type { ContextAgent } from "./agents.js";
+import { contextUsageHost } from "./usage.js";
+import { claudeContextUsage } from "./claude-usage.js";
+import { readChatContextUsage } from "@getpaseo/plugin/otto/context-usage";
 const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
 const fixtures: string[] = [];
+
+test("usage inspection keeps native free, reserved and deferred categories distinct", async () => {
+  const detailed = claudeContextUsage({
+    totalTokens: 400,
+    maxTokens: 1000,
+    categories: [
+      { name: "System prompt", tokens: 100 },
+      { name: "Messages", tokens: 300 },
+      { name: "Free space", tokens: 500 },
+      { name: "Autocompact buffer", tokens: 100 },
+      { name: "Deferred MCP tools", tokens: 2000, isDeferred: true },
+    ],
+  });
+  expect(detailed.breakdown?.categories.map((row) => row.kind)).toEqual([
+    "used",
+    "used",
+    "free",
+    "buffer",
+    "deferred",
+  ]);
+  const host = contextUsageHost({
+    hostId: "host",
+    agents: {
+      getAgent: () => ({
+        provider: "claude",
+        session: { id: "native", ottoReadContextUsage: async () => detailed },
+        lastUsage: {
+          inputTokens: 100,
+          cachedInputTokens: 50,
+          cacheCreationInputTokens: 20,
+          outputTokens: 30,
+          contextWindowUsedTokens: 999,
+        },
+      }),
+    },
+    providerOwner: () => {
+      throw Error("Native usage must stay on the existing query");
+    },
+    invoke: async () => {
+      throw Error("Unexpected plugin call");
+    },
+  });
+  const result = readChatContextUsage.output.parse(
+    await host(readChatContextUsage.name, { hostId: "host", agentId: "chat" }),
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      usedTokens: 400,
+      maxTokens: 1000,
+      statistics: { cachedInputTokens: 50, cacheCreationInputTokens: 20 },
+    },
+  });
+});
+
+test("usage reads use the registered alias and active connection identity, never the persistence handle", async () => {
+  const calls: unknown[] = [];
+  const host = contextUsageHost({
+    hostId: "host",
+    agents: {
+      getAgent: () => ({
+        provider: "custom-alias",
+        session: { id: "plugin:durable-handle", ottoContextSessionId: "active-connection" },
+      }),
+    },
+    providerOwner: (id, method) => {
+      calls.push([id, method]);
+      return "owning-plugin";
+    },
+    invoke: async (...args) => {
+      calls.push(args);
+      return { ok: true, value: { capturedAt: "now", usedTokens: 0, totalSource: "estimated" } };
+    },
+  });
+  expect(await host(readChatContextUsage.name, { hostId: "host", agentId: "chat" })).toEqual({
+    ok: true,
+    value: { capturedAt: "now", usedTokens: 0, totalSource: "estimated", statistics: {} },
+  });
+  expect(calls).toEqual([
+    ["custom-alias", "context.provider.usage.request"],
+    [
+      "owning-plugin",
+      "context.provider.usage.request",
+      { providerId: "custom-alias", sessionId: "active-connection" },
+    ],
+  ]);
+});
+
+test("opaque and closed sessions retain totals without inventing categories or exposing invalid counts", async () => {
+  const host = contextUsageHost({
+    hostId: "host",
+    agents: {
+      getAgent: () => ({
+        provider: "codex",
+        session: null,
+        lastUsage: {
+          inputTokens: 40,
+          cachedInputTokens: 20,
+          outputTokens: 10,
+          reasoningOutputTokens: 5,
+          contextWindowUsedTokens: 50,
+          contextWindowMaxTokens: 200,
+          cacheCreationInputTokens: -1,
+        },
+      }),
+    },
+    providerOwner: () => {
+      throw Error("Closed sessions cannot be inspected");
+    },
+    invoke: async () => {
+      throw Error("Unexpected launch");
+    },
+  });
+  expect(
+    readChatContextUsage.output.parse(
+      await host(readChatContextUsage.name, { hostId: "host", agentId: "chat" }),
+    ),
+  ).toMatchObject({
+    ok: true,
+    value: {
+      usedTokens: 50,
+      maxTokens: 200,
+      statistics: {
+        inputTokens: 40,
+        cachedInputTokens: 20,
+        outputTokens: 10,
+        reasoningOutputTokens: 5,
+      },
+    },
+  });
+  expect(
+    await host(readChatContextUsage.name, { hostId: "other-host", agentId: "chat" }),
+  ).toMatchObject({ ok: false });
+  expect(host("unrelated", {})).toBeUndefined();
+});
+
+test("failed native usage reads expose a sanitized retryable error", async () => {
+  const host = contextUsageHost({
+    hostId: "host",
+    agents: {
+      getAgent: () => ({
+        provider: "claude",
+        session: {
+          id: "live",
+          ottoReadContextUsage: async () => {
+            throw Error("private provider details");
+          },
+        },
+      }),
+    },
+    providerOwner: () => undefined,
+    invoke: async () => null,
+  });
+  expect(await host(readChatContextUsage.name, { hostId: "host", agentId: "chat" })).toEqual({
+    ok: false,
+    error: {
+      code: "unavailable",
+      message: "Unable to read context details from this chat's host. Try again.",
+    },
+  });
+});
 async function fixture() {
   await mkdir(temporary, { recursive: true });
   const directory = await mkdtemp(path.join(temporary, "context-host-"));

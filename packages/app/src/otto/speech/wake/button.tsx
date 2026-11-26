@@ -1,10 +1,12 @@
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
-import { View } from "react-native";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Ear, EarOff } from "lucide-react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { useWakePreferences } from "./use-preferences";
+import { useAppSettings } from "@/hooks/use-settings";
+import { useToast } from "@/contexts/toast-context";
+import { useQueryClient } from "@tanstack/react-query";
+import { APP_SETTINGS_QUERY_KEY } from "@/hooks/use-settings/storage";
 import { useWakeCapability } from "./use-capability";
 import { getWakeStatus, subscribeWakeStatus } from "./status";
 const ActiveIcon = withUnistyles(Ear),
@@ -21,20 +23,37 @@ const tones = {
 };
 export function WakeWordButton({ active }: { active: boolean }) {
   const capability = useWakeCapability();
-  const { settings, save } = useWakePreferences();
+  const { settings, updateSettings } = useAppSettings();
+  const toast = useToast();
+  const cache = useQueryClient();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
   const status = useSyncExternalStore(subscribeWakeStatus, getWakeStatus);
-  const toggle = useCallback(
-    () => save({ wakeWordListeningPaused: !settings.wakeWordListeningPaused }),
-    [save, settings.wakeWordListeningPaused],
-  );
+  const toggle = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      await updateSettings({ wakeWordListeningPaused: !settings.wakeWordListeningPaused });
+    } catch {
+      await cache.invalidateQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+      toast.error("Hey Otto could not be changed. Try again.");
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }, [cache, toast, updateSettings, settings.wakeWordListeningPaused]);
   if (!active || !capability.available || !settings.wakeWordEnabled) return null;
   const paused = settings.wakeWordListeningPaused;
   const label = paused ? "Resume Hey Otto listening" : `Pause Hey Otto listening (${status.state})`;
   return (
     <ToolbarButton
+      testID="workspace-wake-word-button"
+      aria-pressed={!paused}
       label={label}
       tooltip={status.error || label}
       selected={!paused}
+      disabled={pending}
       onPress={toggle}
     >
       {paused ? (
@@ -45,12 +64,3 @@ export function WakeWordButton({ active }: { active: boolean }) {
     </ToolbarButton>
   );
 }
-export function WakeWordGutter({ children }: { children: ReactNode }) {
-  return (
-    <View style={styles.gutter}>
-      <WakeWordButton active />
-      {children}
-    </View>
-  );
-}
-const styles = StyleSheet.create({ gutter: { flexDirection: "row", alignItems: "center" } });

@@ -697,7 +697,7 @@ function releasedLightOption<Name extends keyof typeof releasedLightPalettes>(na
     group: "light" as const,
     unistylesName: name,
     theme: buildLightTheme(buildLightSemanticColors(palette)),
-    swatch: palette.surface0,
+    swatch: name === "ivory" ? palette.surface0 : palette.accent, // OTTO(theme-swatch)
   };
 }
 
@@ -708,7 +708,7 @@ function releasedDarkOption<Name extends keyof typeof releasedDarkPalettes>(name
     group: "variant" as const,
     unistylesName: name,
     theme: buildDarkTheme(buildDarkSemanticColors(palette)),
-    swatch: palette.surface0,
+    swatch: name === "obsidian" ? palette.surface0 : palette.accent, // OTTO(theme-swatch)
   };
 }
 
@@ -718,14 +718,14 @@ export const THEME_OPTIONS = [
     group: "primary",
     unistylesName: "light",
     theme: lightTheme,
-    swatch: lightTheme.colors.surface0,
+    swatch: lightTheme.colors.accent, // OTTO(theme-swatch)
   },
   {
     name: "dark",
     group: "primary",
     unistylesName: "dark",
     theme: darkTheme,
-    swatch: darkTheme.colors.surface0,
+    swatch: darkTheme.colors.accent, // OTTO(theme-swatch)
   },
   { name: "auto", group: "primary" },
   releasedLightOption("daylight"),
@@ -742,28 +742,28 @@ export const THEME_OPTIONS = [
     group: "variant",
     unistylesName: "darkZinc",
     theme: darkZincTheme,
-    swatch: darkZincTheme.colors.surface0,
+    swatch: darkZincTheme.colors.accent, // OTTO(theme-swatch)
   },
   {
     name: "midnight",
     group: "variant",
     unistylesName: "darkMidnight",
     theme: darkMidnightTheme,
-    swatch: darkMidnightTheme.colors.surface0,
+    swatch: darkMidnightTheme.colors.accent, // OTTO(theme-swatch)
   },
   {
     name: "claude",
     group: "variant",
     unistylesName: "darkClaude",
     theme: darkClaudeTheme,
-    swatch: darkClaudeTheme.colors.surface0,
+    swatch: darkClaudeTheme.colors.accent, // OTTO(theme-swatch)
   },
   {
     name: "ghostty",
     group: "variant",
     unistylesName: "darkGhostty",
     theme: darkGhosttyTheme,
-    swatch: darkGhosttyTheme.colors.surface0,
+    swatch: darkGhosttyTheme.colors.accent, // OTTO(theme-swatch)
   },
   releasedDarkOption("cyberpunk"),
   releasedDarkOption("obsidian"),

@@ -1,5 +1,6 @@
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { AssistantSpeechBubble } from "@/otto/speech/assistant-bubble"; // OTTO(speech): isolated left-hand bubble and inset playback.
+import { useAssistantDisplaySource } from "@/otto/chat/use-assistant-display-source"; // OTTO(codex-boundary)
 import { getAgentAttachmentPillContent } from "@/attachments/attachment-pill-content";
 import { AssistantForkMenu, type AssistantForkTarget } from "@/components/assistant-fork-menu";
 import { AttachmentLightbox, type ImageLightboxSource } from "@/components/attachment-lightbox";
@@ -1134,7 +1135,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   ottoSpeechItemId,
   renderFullContent = false,
   occurrenceKey,
-  message,
+  message: rawMessage,
   timestamp: _timestamp,
   workspaceRoot,
   serverId,
@@ -1142,6 +1143,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   spacing = "default",
   phase,
 }: AssistantMessageProps) {
+  const message = useAssistantDisplaySource(rawMessage); // OTTO(codex-boundary): keep provider decoration out of prose bubbles.
   const { t } = useTranslation();
   const renderedMessage = useMemo(
     () =>

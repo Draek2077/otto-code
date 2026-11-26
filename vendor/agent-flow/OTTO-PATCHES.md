@@ -25,6 +25,9 @@ after a `git subtree pull` if the upstream diff conflicts with it.
 - `web/hooks/simulation/handle-tool-events.ts`: file attention follows canonical
   read/write semantics while keeping the provider's original tool name. The HUD
   and file summary display unreported token usage explicitly instead of a zero.
+- `web/components/agent-visualizer/canvas/detect-state-changes.ts`: play a terminal
+  tool sound when a live call starts and finishes between UI updates. The audio
+  hook still advances its baseline silently for hydration and review.
 - `web/lib/reported-cost.ts` and cost surfaces preserve reported zeroes, retain
   unknown-usage rows, mark mixed-provider subtotals and never infer missing
   prices or tool-token counts from activity or serialized text.

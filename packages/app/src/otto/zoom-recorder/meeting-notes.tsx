@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NotebookPen } from "lucide-react-native";
 import { Text, View } from "react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { StyleSheet } from "react-native-unistyles";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { AdaptiveRenameModal } from "@/components/rename-modal";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
@@ -12,10 +12,10 @@ import { confirmDialog } from "@/utils/confirm-dialog";
 import { copyToClipboard } from "@/utils/copy-to-clipboard";
 import type { LocalMeetingNote, ZoomRecorderBridge } from "./bridge";
 import { useZoomRecorderStatus } from "./use-status";
+import { useRecorderControl } from "./use-control";
+import { HeaderToggleIcon } from "@/otto/ui/header-toggle-icon";
 
 const SHEET_HEADER = { title: "Meeting notes" };
-const Icon = withUnistyles(NotebookPen, (theme) => ({ color: theme.colors.foregroundMuted }));
-const RECORDING_ICON = withUnistyles(NotebookPen, (theme) => ({ color: theme.colors.destructive }));
 
 function useLocalNotes(bridge: ZoomRecorderBridge) {
   const [records, setRecords] = useState<LocalMeetingNote[] | null>(null);
@@ -104,7 +104,13 @@ function MeetingNote({
   );
 }
 
-function MeetingNotes({ bridge }: { bridge: ZoomRecorderBridge }) {
+function MeetingNotes({
+  bridge,
+  control,
+}: {
+  bridge: ZoomRecorderBridge;
+  control: ReturnType<typeof useRecorderControl>;
+}) {
   const { records, setRecords, error } = useLocalNotes(bridge);
   const [selection, setSelection] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -141,13 +147,20 @@ function MeetingNotes({ bridge }: { bridge: ZoomRecorderBridge }) {
 
   return (
     <View style={styles.library}>
+      <View style={styles.actions}>
+        <Button
+          variant="secondary"
+          disabled={control.pending}
+          onPress={control.togglePaused}
+          testID="meeting-transcription-toggle"
+        >
+          {control.active ? "Pause transcription" : "Resume transcription"}
+        </Button>
+      </View>
+      {control.error ? <Alert variant="error" description={control.error} /> : null}
       {error || deleteError ? <Alert variant="error" description={error || deleteError} /> : null}
       {records === null && !error ? <Text style={styles.muted}>Loading transcripts…</Text> : null}
-      {records?.length === 0 ? (
-        <Text style={styles.muted}>
-          No meeting notes yet. Enable Zoom recording in General settings.
-        </Text>
-      ) : null}
+      {records?.length === 0 ? <Text style={styles.muted}>No meeting notes yet.</Text> : null}
       <View style={styles.actions}>
         {records?.map(({ id, title, occurredAt }) => (
           <NoteSelector
@@ -187,22 +200,25 @@ function NoteSelector({
 
 export function MeetingNotesButton() {
   const { bridge, status } = useZoomRecorderStatus();
+  const control = useRecorderControl(bridge, status);
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
   const close = useCallback(() => setOpen(false), []);
-  if (!bridge || !status?.available) return null;
-  const StatusIcon = status.state === "recording" ? RECORDING_ICON : Icon;
+  if (!bridge || !status?.available || !control.enabled) return null;
   return (
     <>
       <ToolbarButton
         label={status.state === "recording" ? "Zoom recording · Meeting notes" : "Meeting notes"}
         onPress={show}
+        selected={control.active}
+        aria-pressed={control.active}
+        testID="workspace-transcription-button"
       >
-        <StatusIcon size={16} />
+        <HeaderToggleIcon icon={NotebookPen} active={control.active} />
       </ToolbarButton>
       {open ? (
         <AdaptiveModalSheet header={SHEET_HEADER} onClose={close} visible desktopMaxWidth={900}>
-          <MeetingNotes bridge={bridge} />
+          <MeetingNotes bridge={bridge} control={control} />
         </AdaptiveModalSheet>
       ) : null}
     </>

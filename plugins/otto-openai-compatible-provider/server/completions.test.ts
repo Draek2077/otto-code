@@ -48,6 +48,7 @@ it("assembles streamed text, fragmented tool arguments and final request usage",
         usage: {
           prompt_tokens: 31,
           completion_tokens: 12,
+          completion_tokens_details: { reasoning_tokens: 5 },
           prompt_tokens_details: { cached_tokens: 7 },
         },
       },
@@ -96,7 +97,7 @@ it("assembles streamed text, fragmented tool arguments and final request usage",
         function: { name: "otto_read_file", arguments: '{"path":"README.md"}' },
       },
     ],
-    usage: { inputTokens: 31, outputTokens: 12, cachedInputTokens: 7 },
+    usage: { inputTokens: 31, outputTokens: 12, cachedInputTokens: 7, reasoningOutputTokens: 5 },
   });
 });
 

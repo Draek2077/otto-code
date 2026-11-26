@@ -103,7 +103,7 @@ function ThemeLeading({ themeValue }: ThemeLeadingProps) {
     case "auto":
       return <ThemedMonitor size={ICON_SIZE.md} uniProps={mutedColorMapping} />;
     default:
-      // OTTO(theme-swatch): show the palette's surface, including monochrome themes.
+      // OTTO(theme-swatch): colored accents and monochrome surfaces identify the palettes.
       return (
         <ThemeSwatch color={THEME_SWATCHES[themeValue]} testID={`theme-swatch-${themeValue}`} />
       );

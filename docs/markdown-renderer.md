@@ -16,9 +16,13 @@ Resolve workspace image paths over the existing session RPC, then give the libra
 
 ## Engine constraints
 
-The pinned nightly has the same React Native package and core source trees as upstream commit `73ac5085eb1fdc743973b3473d4dba65abad5261`. Compatibility was checked with React Native 0.81.5. Native dependencies must be rebuilt when changing the highlighting configuration; JavaScript refresh cannot enable compiled grammars.
+The pinned nightly has the same React Native package and core source trees as upstream commit `73ac5085eb1fdc743973b3473d4dba65abad5261`. Compatibility was checked with React Native 0.81.5. Native dependencies must be rebuilt when changing highlighting or math configuration; JavaScript refresh cannot enable compiled features. After enabling math, `npm rebuild react-native-enriched-markdown --workspace=@getpaseo/app` restores its native assets before the client rebuild.
 
-Math and video are disabled. Task lists and admonitions are enabled; task checkboxes are read-only. Source adaptation spaces adjacent empty GFM table delimiters before escaping prose spoiler delimiters and decodes entity text before the engine can discard it. Code spans and fences keep their literal source. Comment HTML is normalized to Markdown before parsing; details show their summary and body expanded.
+<!-- OTTO(markdown-math): keep restored formulas in the shared renderer. -->
+
+Inline `$...$` and display `$$...$$` formulas use the shared engine on every Markdown surface. Web uses the bundled KaTeX dependency's MathML output, without a stylesheet, font download or remote math service. Native uses the library's compiled math support. Formulas follow the surrounding theme and shared block spacing.
+
+Video is disabled. Task lists and admonitions are enabled; task checkboxes are read-only. Source adaptation spaces adjacent empty GFM table delimiters before escaping prose spoiler delimiters and decodes entity text before the engine can discard it. Code spans and fences keep their literal source. Comment HTML is normalized to Markdown before parsing; details show their summary and body expanded.
 
 Mermaid fences use the existing isolated diagram runtime and fullscreen viewer. Web dispatches them through the library’s code-block override. Native has no block-renderer hook, so the renderer extracts only Mermaid fences and places the existing WebView host between library-rendered segments. This is the only block exception; see [native selection limitations](native-text-selection.md) for diagram grouping and leading inline images. Streaming keeps the last valid diagram visible while the next revision renders.
 

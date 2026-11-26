@@ -18,6 +18,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { density } from "@/styles/density";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { useBrainHeaderPlacement } from "../header-placement";
 import { useHostFeature } from "@/runtime/host-features";
 import { BrainLifecycleProvider } from "../lifecycle";
 import { BrainHostIcon } from "../host-icon";
@@ -155,11 +157,22 @@ export function createBrainUiComponents({
   }
   const ThemedIcon = withUnistyles(Icon, iconProps);
   function SidebarContent({ openScreen, currentScreen }: PluginSidebarItemProps) {
+    const inHeader = useBrainHeaderPlacement();
     const presentation = sidebarPresentation(useBrainUiSnapshot(screen.ui));
     // Use the surface-owned navigation so compact sidebar dismissal and host
     // selection follow the same path as every Paseo plugin row.
     const openBrain = useCallback(() => openScreen({ screenId: "brain" }), [openScreen]);
     if (!presentation.visible) return null;
+    if (inHeader)
+      return (
+        <ToolbarButton
+          label={presentation.label}
+          onPress={openBrain}
+          testID="workspace-brain-button"
+        >
+          <DensityIcon icon={ThemedIcon} size="md" color="foregroundMuted" />
+        </ToolbarButton>
+      );
     return (
       <Tooltip delayDuration={300}>
         <TooltipTrigger asChild>

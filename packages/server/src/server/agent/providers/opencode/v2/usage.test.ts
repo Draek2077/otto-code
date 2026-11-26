@@ -1,3 +1,4 @@
+// OTTO(context-usage): preserve native reasoning and cache-write counters.
 import type { ModelInfo, TokenUsageInfo } from "@opencode/client";
 import { describe, expect, test } from "vitest";
 import { OpenCodeV2AgentClient } from "./agent.js";
@@ -44,8 +45,8 @@ describe("OpenCode v2 context usage", () => {
     harness.info.tokens = {
       input: 900,
       output: 90,
-      reasoning: 0,
-      cache: { read: 40, write: 0 },
+      reasoning: 12,
+      cache: { read: 40, write: 15 },
     };
     harness.info.cost = 0.5;
     // Each lookup answers faster than the one before it, so a lookup per step would
@@ -89,6 +90,8 @@ describe("OpenCode v2 context usage", () => {
         inputTokens: 900,
         outputTokens: 90,
         cachedInputTokens: 40,
+        cacheCreationInputTokens: 15,
+        reasoningOutputTokens: 12,
         totalCostUsd: 0.5,
         contextWindowUsedTokens: 1_335,
         contextWindowMaxTokens: 200_000,

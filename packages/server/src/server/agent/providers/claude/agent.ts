@@ -1,4 +1,5 @@
 import { validateProviderOptions } from "../../provider-options.js";
+import { claudeContextUsage } from "../../../otto/context-management/claude-usage.js"; // OTTO(context-usage)
 import {
   workflowClaudeOptions,
   type WorkflowLaunchPolicy,
@@ -2201,6 +2202,12 @@ class ClaudeContextUsageState {
 }
 
 class ClaudeAgentSession implements AgentSession {
+  // OTTO(context-usage): querying the live control channel must never create a query.
+  async ottoReadContextUsage() {
+    const query = this.query;
+    if (this.closed || !query) return null;
+    return claudeContextUsage(await query.getContextUsage());
+  }
   // OTTO(observed-subagents): existing query only, never resume or interrupt the parent.
   async ottoStopObservedSubagent(subagentId: string): Promise<void> {
     const query = this.query;

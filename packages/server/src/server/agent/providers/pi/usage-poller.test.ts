@@ -1,8 +1,45 @@
 import { setImmediate as waitForImmediate } from "node:timers/promises";
+// OTTO(context-usage): cache writes remain observable independently of other counters.
 import { describe, expect, test } from "vitest";
 
 import type { AgentUsage } from "../../agent-sdk-types.js";
 import type { PiSessionStats } from "./rpc-types.js";
+
+test("reports cache-write changes even when other counters stay at zero", async () => {
+  let writes = 3;
+  const updates: AgentUsage[] = [];
+  const poller = new PiUsagePoller({
+    readStats: async () => ({ tokens: { cacheWrite: writes } }),
+    onUsage: (usage) => updates.push(usage),
+    onPollError: (error) => {
+      throw error;
+    },
+  });
+  try {
+    await poller.completeTurn();
+    writes = 4;
+    await poller.completeTurn();
+    await poller.completeTurn();
+    expect(updates).toEqual([
+      {
+        inputTokens: 0,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 3,
+        outputTokens: 0,
+        totalCostUsd: 0,
+      },
+      {
+        inputTokens: 0,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 4,
+        outputTokens: 0,
+        totalCostUsd: 0,
+      },
+    ]);
+  } finally {
+    poller.close();
+  }
+});
 import { PiUsagePoller, type PiUsagePollScheduler } from "./usage-poller.js";
 
 class ManualPollScheduler implements PiUsagePollScheduler {

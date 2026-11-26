@@ -6,9 +6,157 @@ import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { readSpeech, saveSpeech, type SpeechSnapshot } from "@getpaseo/plugin/otto/speech";
 import { seedWorkspace } from "../support/helpers/seed-client";
-import { openAgentRoute } from "../support/helpers/mock-agent";
+import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import type { Page } from "@playwright/test";
 const captureAttempts = new WeakMap<Page, { count: number }>();
+
+test("header transcription keeps its opt-in when paused and recovers from a native error", async ({
+  page,
+}, info) => {
+  // The IPC adapter never captures audio or downloads a model. All renderer UI and storage are real.
+  await page.addInitScript(() => {
+    const listeners = new Map<string, Set<(payload: unknown) => void>>();
+    let enabled = sessionStorage.getItem("recorder-runtime") === "on";
+    const status = () => ({
+      available: true,
+      enabled,
+      modelReady: true,
+      modelBytes: 1,
+      state: "ready" as const,
+      detail: "Ready",
+    });
+    const set = async (value: boolean) => {
+      if (Reflect.get(window, "rejectRecorderAction")) {
+        Reflect.set(window, "rejectRecorderAction", false);
+        throw new Error("Isolated recorder action failure");
+      }
+      enabled = value;
+      sessionStorage.setItem("recorder-runtime", value ? "on" : "off");
+      for (const listener of listeners.get("zoom-recorder-status") ?? []) listener(status());
+      return status();
+    };
+    window.paseoDesktop = {
+      platform: "darwin",
+      events: {
+        on: async (event, handler) => {
+          const group = listeners.get(event) ?? new Set();
+          group.add(handler);
+          listeners.set(event, group);
+          return () => {
+            group.delete(handler);
+          };
+        },
+      },
+      zoomRecorder: {
+        status: async () => status(),
+        enable: () => set(true),
+        disable: () => set(false),
+        deleteModel: () => set(false),
+        listTranscripts: async () => [],
+        updateTranscript: async () => null,
+        deleteTranscript: async () => true,
+      },
+    };
+  });
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "transcription-header-",
+    title: "Transcription controls",
+  });
+  try {
+    await openAgentRoute(page, agent);
+    const icon = page.getByTestId("workspace-transcription-button");
+    await expect(icon).toHaveCount(0);
+    await openSettings(page);
+    await page.getByRole("switch", { name: "Record Zoom meetings", exact: true }).click();
+    await openAgentRoute(page, agent);
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await icon.click();
+    await page.getByRole("button", { name: "Pause transcription", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Resume transcription", exact: true }),
+    ).toBeEnabled();
+    await page.reload();
+    await expect(icon).toHaveAttribute("aria-pressed", "false");
+    await expect(icon.locator("svg")).toHaveCount(2);
+    await icon.click();
+    await page.evaluate(() => Reflect.set(window, "rejectRecorderAction", true));
+    await page.getByRole("button", { name: "Resume transcription", exact: true }).click();
+    await expect(
+      page.getByText("Could not change transcription. Try again.", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Resume transcription", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Pause transcription", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      page.getByText("Could not change transcription. Try again.", { exact: true }),
+    ).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("transcription-header.png") });
+    expect(captureAttempts.get(page)?.count).toBe(0);
+  } finally {
+    await agent.cleanup();
+  }
+});
+
+test("header voice cues toggle mute without disabling the configured feature", async ({ page }) => {
+  const client = await connectDaemonClient<
+    Pick<DaemonClient, "connect" | "close" | "invokePluginRpc">
+  >({ clientIdPrefix: "header-speech" });
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "cues-header-",
+    title: "Voice cue controls",
+  });
+  try {
+    const hostId = getServerId();
+    const current = readSpeech.output.parse(
+      await client.invokePluginRpc("otto-speech", readSpeech.name, { hostId }),
+    );
+    const settings = structuredClone(current.settings);
+    settings.voice.enabled = true;
+    await client.invokePluginRpc("otto-speech", saveSpeech.name, {
+      hostId,
+      expectedRevision: current.revision,
+      settings,
+      credentials: { stt: { kind: "keep" }, tts: { kind: "keep" } },
+    });
+    await openAgentRoute(page, agent);
+    const button = page.getByTestId("workspace-voice-cues-button");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      let reject = true;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "@otto:app-settings" && reject) {
+          reject = false;
+          throw new Error("Isolated settings write failure");
+        }
+        return write.call(this, key, value);
+      };
+    });
+    await button.click();
+    await expect(
+      page.getByText("Voice cues could not be changed. Try again.", { exact: true }),
+    ).toBeVisible();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(button.locator("svg")).toHaveCount(2);
+    await page.reload();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await page.evaluate(() => {
+        const preferences = JSON.parse(localStorage.getItem("@otto:app-settings")!);
+        return { enabled: preferences.agentVoiceCues, muted: preferences.agentVoiceCuesMuted };
+      }),
+    ).toEqual({ enabled: true, muted: false });
+    expect(captureAttempts.get(page)?.count).toBe(0);
+  } finally {
+    await client.close();
+    await agent.cleanup();
+  }
+});
 
 test.use({
   e2eDaemonConfig: {

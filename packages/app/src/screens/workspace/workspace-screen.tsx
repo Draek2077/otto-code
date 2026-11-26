@@ -210,6 +210,8 @@ import {
 } from "@/screens/workspace/workspace-header-menu";
 import { PluginHeaderButtons } from "@/plugins";
 import { VisualizerWorkspaceButton } from "@/otto/visualizer/workspace-button"; // OTTO(visualizer): existing header and workspace panel, no second navigation system.
+import { WorkspaceSpeechButtons } from "@/otto/speech/header-controls"; // OTTO(header-controls)
+import { WorkspaceBrainButton } from "@/otto/brain/workspace-button"; // OTTO(header-controls)
 import { MeetingNotesButton } from "@/otto/zoom-recorder/meeting-notes"; // OTTO(zoom-recorder)
 import { DevelopmentTag } from "@/otto/ui/development-tag"; // OTTO(workspace-chrome): build identity follows the workspace title.
 import {
@@ -3272,6 +3274,7 @@ function WorkspaceScreenContent({
       <View style={styles.headerRight}>
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
         <MeetingNotesButton />
+        <WorkspaceSpeechButtons serverId={normalizedServerId} />
         <VisualizerWorkspaceButton
           serverId={normalizedServerId}
           workspaceId={normalizedWorkspaceId}
@@ -3304,6 +3307,7 @@ function WorkspaceScreenContent({
               workspaceId={normalizedWorkspaceId}
               cwd={workspaceDirectory}
             />
+            <WorkspaceBrainButton serverId={normalizedServerId} />
             <WorkspaceHeaderExplorerToggle
               owner={explorerToggleOwner}
               onPress={handleToggleExplorerSidebar}
@@ -3503,6 +3507,7 @@ function WorkspaceScreenContent({
             onCopyBranchName={handleCopyBranchName}
             onOpenSetupTab={handleOpenSetupTab}
           />
+          <WorkspaceBrainButton serverId={normalizedServerId} />
         </CompactWorkspaceHeader>
       ) : null,
     [

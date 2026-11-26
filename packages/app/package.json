@@ -114,8 +114,10 @@
     "markdown-it": "^10.0.0",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm-table": "^2.0.0",
+    "mdast-util-math": "3.0.0",
     "mermaid": "^11.16.0",
     "micromark-extension-gfm-table": "^2.1.2",
+    "micromark-extension-math": "3.1.0",
     "micromark-util-decode-string": "2.0.1",
     "mnemonic-id": "^3.2.7",
     "qrcode": "^1.5.4",
@@ -178,7 +180,7 @@
     "ws": "^8.20.0"
   },
   "enriched-markdown": {
-    "enableMath": false,
+    "enableMath": true,
     "enableCodeHighlight": true,
     "codeHighlightLanguages": [
       "json",

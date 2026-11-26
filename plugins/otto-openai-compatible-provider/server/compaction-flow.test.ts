@@ -120,6 +120,10 @@ it("compacts model context without deleting transcript history and resumes the s
     test.compact();
     await expect.poll(() => test.session().running).toBe(false);
     expect(test.session().messages).toEqual(archive);
+    expect(test.session().inspectContextUsage()).toMatchObject({
+      totalSource: "estimated",
+      breakdown: { source: "estimated" },
+    });
     expect(test.summaries()).toHaveLength(1);
     expect(test.summaries()[0]!.tools).toBeUndefined();
     expect(test.events.findLast((event) => event.type === "session.usage")).toMatchObject({

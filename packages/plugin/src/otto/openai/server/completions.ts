@@ -78,6 +78,9 @@ const chunkSchema = z.object({
     .object({
       prompt_tokens: z.number().nonnegative(),
       completion_tokens: z.number().nonnegative(),
+      completion_tokens_details: z
+        .object({ reasoning_tokens: z.number().nonnegative().optional() })
+        .optional(),
       prompt_tokens_details: z
         .object({ cached_tokens: z.number().nonnegative().optional() })
         .optional(),
@@ -94,6 +97,19 @@ interface CompletionState {
   finished: boolean;
   usage?: ProviderUsage;
   calls: Map<number, ToolCall>;
+}
+
+function completionUsage(usage: NonNullable<z.infer<typeof chunkSchema>["usage"]>): ProviderUsage {
+  return {
+    inputTokens: usage.prompt_tokens,
+    outputTokens: usage.completion_tokens,
+    ...(usage.completion_tokens_details?.reasoning_tokens === undefined
+      ? {}
+      : { reasoningOutputTokens: usage.completion_tokens_details.reasoning_tokens }),
+    ...(usage.prompt_tokens_details?.cached_tokens === undefined
+      ? {}
+      : { cachedInputTokens: usage.prompt_tokens_details.cached_tokens }),
+  };
 }
 type Choice = NonNullable<z.infer<typeof chunkSchema>["choices"]>[number];
 
@@ -205,14 +221,7 @@ export async function streamCompletion(input: CompletionInput) {
     for await (const data of serverEvents(response)) {
       if (data === "[DONE]") break;
       const chunk = chunkSchema.parse(JSON.parse(data));
-      if (chunk.usage)
-        state.usage = {
-          inputTokens: chunk.usage.prompt_tokens,
-          outputTokens: chunk.usage.completion_tokens,
-          ...(chunk.usage.prompt_tokens_details?.cached_tokens === undefined
-            ? {}
-            : { cachedInputTokens: chunk.usage.prompt_tokens_details.cached_tokens }),
-        };
+      if (chunk.usage) state.usage = completionUsage(chunk.usage);
       if (chunk.error)
         throw new Error(
           input.apiKey

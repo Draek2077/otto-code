@@ -29,6 +29,7 @@ export function ComposerInputPresentation({
   fullscreen,
   sendIconSize,
   surface,
+  textAccessory, // OTTO(autonomous)
   toolbar,
   send,
   error,
@@ -44,6 +45,7 @@ export function ComposerInputPresentation({
   fullscreen: boolean;
   sendIconSize: number;
   surface: ReactNode;
+  textAccessory?: ReactNode; // OTTO(autonomous)
   toolbar: ReactNode;
   send: ReactNode;
   error: ReactNode;
@@ -106,8 +108,15 @@ export function ComposerInputPresentation({
           pointerEvents={inputPointerEvents}
         >
           {fullscreen ? null : attachmentSlot}
-          <View style={fullscreen ? styles.fullscreenTextSurface : styles.inlineTextSurface}>
+          <View
+            style={[
+              fullscreen ? styles.fullscreenTextSurface : styles.inlineTextSurface,
+              Boolean(textAccessory) && styles.withTextAccessory, // OTTO(autonomous)
+            ]}
+          >
             {surface}
+            {/* OTTO(autonomous): reserve the rail so text and fullscreen controls cannot overlap. */}
+            {textAccessory ? <View style={enterStyle}>{textAccessory}</View> : null}
             {showFullscreenButton && !fullscreen ? (
               <Button
                 variant="ghost"
@@ -116,7 +125,11 @@ export function ComposerInputPresentation({
                 leftIcon={maximizeIcon}
                 onPointerDown={keepEditorFocused}
                 onPress={onEnter}
-                style={enterStyle}
+                style={
+                  textAccessory
+                    ? [styles.enterButtonWithAccessory, { right: -6 + railOffset }]
+                    : enterStyle
+                }
                 hitSlop={8}
               >
                 {null}
@@ -140,6 +153,16 @@ export function ComposerInputPresentation({
 const styles = StyleSheet.create((theme) => ({
   inline: { flexShrink: 1, position: "relative" },
   inlineTextSurface: { flexShrink: 1, position: "relative" },
+  withTextAccessory: { paddingRight: CONTROL_SIZE + 8 }, // OTTO(autonomous)
+  enterButtonWithAccessory: {
+    position: "absolute",
+    top: CONTROL_SIZE + 4,
+    width: CONTROL_SIZE,
+    height: CONTROL_SIZE,
+    padding: 0,
+    borderWidth: 0,
+    borderRadius: theme.borderRadius.full,
+  }, // OTTO(autonomous)
   iconButton: {
     width: CONTROL_SIZE,
     height: CONTROL_SIZE,
