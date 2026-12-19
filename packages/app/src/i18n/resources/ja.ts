@@ -165,6 +165,12 @@ export const ja: TranslationResources = {
       dropFilesHere: "ここにファイルをドロップ",
       editQueuedMessage: "キューに入れたメッセージを編集",
       sendQueuedMessageNow: "キューに入れたメッセージを今すぐ送信",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "すべて送信",
+      moveQueuedMessageUp: "キューのメッセージを前へ移動",
+      moveQueuedMessageDown: "キューのメッセージを後ろへ移動",
+      queuedAttachments_one: "添付 {{count}} 件",
+      queuedAttachments_other: "添付 {{count}} 件",
       openImage: "画像添付ファイルを開く",
       removeImage: "画像添付ファイルを削除",
       removeFile: "ファイル添付ファイルを削除",
@@ -2090,6 +2096,7 @@ export const ja: TranslationResources = {
     sections: {
       general: "一般",
       chat: "チャット",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "外観",
       sidebar: "サイドバー",
       terminal: "ターミナル",

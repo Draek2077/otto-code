@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { Fragment, useCallback, useContext, useMemo } from "react";
 import { Text, View } from "react-native";
 import {
   Focus,
@@ -13,7 +13,11 @@ import {
   Square,
 } from "lucide-react-native";
 import { withUnistyles } from "react-native-unistyles";
-import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import {
+  PaneContentToolbar,
+  ToolbarButton,
+  ToolbarControls,
+} from "@/components/ui/pane-content-toolbar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SelectField } from "@/components/ui/select-field";
 import type { Theme } from "@/styles/theme";
@@ -25,6 +29,7 @@ import {
 } from "./preferences";
 import { ALL_VISUALIZER_CHATS } from "./projection";
 import { visualizerStyles as styles } from "./styles";
+import { RedockVisualizer } from "./pip-types";
 const iconColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const FocusIcon = withUnistyles(Focus),
   PinIcon = withUnistyles(Pin),
@@ -104,6 +109,7 @@ export function VisualizerToolbar(props: VisualizerToolbarProps) {
   );
   const pip = useCallback(() => changePlacement("pip"), [changePlacement]);
   const useChatBackground = useCallback(() => changePlacement("background"), [changePlacement]);
+  const Group = compact ? ToolbarControls : Fragment;
   return (
     <PaneContentToolbar style={styles.toolbar} testID="visualizer-toolbar">
       {!compact ? (
@@ -119,84 +125,91 @@ export function VisualizerToolbar(props: VisualizerToolbarProps) {
           size="sm"
         />
       ) : (
-        <Text style={styles.text}>Visualizer</Text>
+        <Text style={styles.pipTitle} numberOfLines={1}>
+          Visualizer
+        </Text>
       )}
-      <View style={styles.spacer} />
-      <ToolbarButton
-        label={props.follow ? "Pin current chat" : "Follow focused chat"}
-        selected={!props.follow}
-        onPress={props.pin}
-      >
-        <PinIcon size={14} uniProps={iconColor} />
-      </ToolbarButton>
-      <ToolbarButton label="Zoom to fit" onPress={props.fit}>
-        <FocusIcon size={14} uniProps={iconColor} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={preferences.visualizerSoundMuted ? "Unmute graph effects" : "Mute graph effects"}
-        onPress={mute}
-      >
-        {preferences.visualizerSoundMuted ? (
-          <MutedIcon size={14} uniProps={iconColor} />
-        ) : (
-          <SoundIcon size={14} uniProps={iconColor} />
-        )}
-      </ToolbarButton>
-      {!compact ? (
-        <ToolbarButton label="Picture in picture" disabled={props.opening} onPress={pip}>
-          <PipIcon size={14} uniProps={iconColor} />
+      {!compact ? <View style={styles.spacer} /> : null}
+      <Group>
+        <ToolbarButton
+          label={props.follow ? "Pin current chat" : "Follow focused chat"}
+          selected={!props.follow}
+          onPress={props.pin}
+        >
+          <PinIcon size={14} uniProps={iconColor} />
         </ToolbarButton>
-      ) : null}
-      {props.canDemo || props.demo ? (
-        <ToolbarButton label={props.demo ? "Stop demo" : "Start demo"} onPress={props.toggleDemo}>
-          {props.demo ? (
-            <StopIcon size={14} uniProps={iconColor} />
+        <ToolbarButton label="Zoom to fit" onPress={props.fit}>
+          <FocusIcon size={14} uniProps={iconColor} />
+        </ToolbarButton>
+        <ToolbarButton
+          label={preferences.visualizerSoundMuted ? "Unmute graph effects" : "Mute graph effects"}
+          onPress={mute}
+        >
+          {preferences.visualizerSoundMuted ? (
+            <MutedIcon size={14} uniProps={iconColor} />
           ) : (
-            <PlayIcon size={14} uniProps={iconColor} />
+            <SoundIcon size={14} uniProps={iconColor} />
           )}
         </ToolbarButton>
-      ) : null}
-      {compact ? (
-        <PipOptions save={save} />
-      ) : (
-        <DropdownMenu>
-          <ToolbarButton kind="menu" label="Visualizer options">
-            <MoreIcon size={14} uniProps={iconColor} />
+        {!compact ? (
+          <ToolbarButton label="Picture in picture" disabled={props.opening} onPress={pip}>
+            <PipIcon size={14} uniProps={iconColor} />
           </ToolbarButton>
-          <DropdownMenuContent>
-            <DropdownMenuItem disabled={props.opening} onSelect={useChatBackground}>
-              Chat background
-            </DropdownMenuItem>
-            {toggles.map((item) => (
-              <ToggleItem
-                key={item.key}
-                field={item.key}
-                label={item.label}
-                preferences={preferences}
-                save={save}
-              />
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      {props.expand ? (
-        <ToolbarButton
-          label={props.opening ? "Opening Visualizer…" : "Open Visualizer tab"}
-          disabled={props.opening}
-          onPress={props.expand}
-        >
-          <ExpandIcon size={14} uniProps={iconColor} />
-        </ToolbarButton>
-      ) : null}
-      {props.close ? (
-        <ToolbarButton label="Close Visualizer" onPress={props.close}>
-          <CloseIcon size={14} uniProps={iconColor} />
-        </ToolbarButton>
-      ) : null}
+        ) : null}
+        {props.canDemo || props.demo ? (
+          <ToolbarButton label={props.demo ? "Stop demo" : "Start demo"} onPress={props.toggleDemo}>
+            {props.demo ? (
+              <StopIcon size={14} uniProps={iconColor} />
+            ) : (
+              <PlayIcon size={14} uniProps={iconColor} />
+            )}
+          </ToolbarButton>
+        ) : null}
+      </Group>
+      <Group>
+        {compact ? (
+          <PipOptions save={save} />
+        ) : (
+          <DropdownMenu>
+            <ToolbarButton kind="menu" label="Visualizer options">
+              <MoreIcon size={14} uniProps={iconColor} />
+            </ToolbarButton>
+            <DropdownMenuContent>
+              <DropdownMenuItem disabled={props.opening} onSelect={useChatBackground}>
+                Chat background
+              </DropdownMenuItem>
+              {toggles.map((item) => (
+                <ToggleItem
+                  key={item.key}
+                  field={item.key}
+                  label={item.label}
+                  preferences={preferences}
+                  save={save}
+                />
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {props.expand ? (
+          <ToolbarButton
+            label={props.opening ? "Opening Visualizer…" : "Open Visualizer tab"}
+            disabled={props.opening}
+            onPress={props.expand}
+          >
+            <ExpandIcon size={14} uniProps={iconColor} />
+          </ToolbarButton>
+        ) : null}
+        {props.close ? (
+          <ToolbarButton label="Close Visualizer" onPress={props.close}>
+            <CloseIcon size={14} uniProps={iconColor} />
+          </ToolbarButton>
+        ) : null}
+      </Group>
     </PaneContentToolbar>
   );
 }
 function PipOptions({ save }: { save: VisualizerToolbarProps["save"] }) {
+  const redock = useContext(RedockVisualizer);
   const small = useCallback(() => save({ visualizerPipSize: "small" }), [save]);
   const medium = useCallback(() => save({ visualizerPipSize: "medium" }), [save]);
   return (
@@ -205,6 +218,7 @@ function PipOptions({ save }: { save: VisualizerToolbarProps["save"] }) {
         <MoreIcon size={14} uniProps={iconColor} />
       </ToolbarButton>
       <DropdownMenuContent>
+        {redock ? <DropdownMenuItem onSelect={redock}>Dock in chat</DropdownMenuItem> : null}
         <DropdownMenuItem onSelect={small}>Small Visualizer</DropdownMenuItem>
         <DropdownMenuItem onSelect={medium}>Medium Visualizer</DropdownMenuItem>
       </DropdownMenuContent>

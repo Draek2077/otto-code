@@ -1,18 +1,73 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import {
   createArtifact,
+  createArtifactWithEffort,
   type ArtifactScope,
   type ArtifactSummary,
 } from "@getpaseo/plugin/otto/artifacts";
 import { Button } from "@/components/ui/button";
+import { SelectField, type SelectFieldOption } from "@/components/ui/select-field";
+import { formatThinkingOptionLabel } from "@/agent-controls/labels";
+import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
+import { useHostFeature } from "@/runtime/host-features";
+import { filterSelectableModels, findModelByReference } from "@/provider-selection/model-catalog";
 import { Alert } from "@/components/ui/alert";
 import { ArtifactTextField } from "./detail";
 import { artifactCreateDraftFor, discardArtifactCreateDraft } from "./model";
 import { ReviewModelPicker } from "../knowledge/review-model-picker";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { styles } from "./styles";
+function CreationEffort({
+  supported,
+  options,
+  selected,
+  value,
+  disabled,
+  onChange,
+}: {
+  supported: boolean;
+  options: SelectFieldOption<string>[];
+  selected: SelectFieldOption<string> | undefined;
+  value?: string;
+  disabled: boolean;
+  onChange(value: string): void;
+}) {
+  const reset = useCallback(() => onChange(""), [onChange]);
+  if (!supported) {
+    if (!value) return <Text style={styles.muted}>Update the host to choose artifact effort.</Text>;
+    return (
+      <>
+        <Text style={styles.muted}>
+          {`Update the host to use the draft’s effort (${selected?.label ?? value}) or choose the provider default.`}
+        </Text>
+        <Button variant="outline" size="sm" disabled={disabled} onPress={reset}>
+          Use provider default
+        </Button>
+      </>
+    );
+  }
+  return (
+    <SelectField
+      label="Effort"
+      value={value ?? ""}
+      selectedDisplay={selected ?? null}
+      options={options}
+      onChange={onChange}
+      placeholder="Select effort"
+      emptyText="No effort options found"
+      desktopPlacement="top-start"
+      disabled={disabled}
+      error={
+        selected
+          ? null
+          : "The selected effort is unavailable. Choose another effort or the provider default."
+      }
+    />
+  );
+}
+
 export function ArtifactCreate({
   scope,
   active,
@@ -25,7 +80,11 @@ export function ArtifactCreate({
   close(): void;
 }) {
   const owner = usePaseo(),
-    create = useRpc(createArtifact);
+    create = useRpc(createArtifact),
+    createWithEffort = useRpc(createArtifactWithEffort);
+  // COMPAT(ottoArtifactCreationEffort): added on Paseo v0.12.0. Remove after
+  // 2027-06-16 once all supported Artifacts hosts handle explicit effort.
+  const supportsEffort = useHostFeature(scope.hostId, "ottoArtifactCreationEffort");
   const [model] = useState(() => artifactCreateDraftFor(owner, scope));
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   useEffect(() => {
@@ -36,9 +95,46 @@ export function ArtifactCreate({
     (value: string) => model.edit("description", value),
     [model],
   );
+  const { entries } = useProvidersSnapshot(scope.hostId, { enabled: active });
+  const efforts = useMemo(() => {
+    const selected = state.selection;
+    if (!selected || selected.profileId) return [];
+    const provider = entries?.find(
+      (entry) => entry.provider === selected.provider && entry.enabled && entry.status === "ready",
+    );
+    const models = filterSelectableModels(provider?.models ?? null);
+    const options = findModelByReference(models, selected.model)?.thinkingOptions ?? [];
+    const defaultOption = options.find((option) => option.id === "default");
+    return [
+      {
+        id: "default",
+        value: "",
+        label: defaultOption ? formatThinkingOptionLabel(defaultOption) : "Provider default",
+      },
+      ...options
+        .filter((option) => option.id !== "default")
+        .map((option) => ({
+          id: option.id,
+          value: option.id,
+          label: formatThinkingOptionLabel(option),
+          description: option.description,
+        })),
+    ];
+  }, [entries, state.selection]);
+  const effort = efforts.find((option) => option.value === (state.thinkingOptionId ?? ""));
+  const unavailable = !!state.thinkingOptionId && (!supportsEffort || !effort);
+  const disabled = !active || state.busy || state.blocked;
+  const changeEffort = useCallback((value: string) => model.selectEffort(value), [model]);
   const submit = useCallback(async () => {
+    if (unavailable) return;
     const accepted = await model.submit(async (input) => {
-      const result = await create(input);
+      const { selection } = input;
+      const result = selection?.thinkingOptionId
+        ? await createWithEffort({
+            ...input,
+            selection: { ...selection, thinkingOptionId: selection.thinkingOptionId },
+          })
+        : await create(input);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
     });
@@ -46,7 +142,7 @@ export function ArtifactCreate({
       discardArtifactCreateDraft(owner, scope);
       created(accepted);
     }
-  }, [model, create, owner, scope, created]);
+  }, [model, create, createWithEffort, owner, scope, created, unavailable]);
   const discard = useCallback(async () => {
     if (
       await confirmDialog({
@@ -78,6 +174,16 @@ export function ArtifactCreate({
         disabled={state.busy}
       />
       <ReviewModelPicker artificer="create" model={model} hostId={scope.hostId} active={active} />
+      {efforts.length > 1 || unavailable ? (
+        <CreationEffort
+          supported={supportsEffort}
+          options={efforts}
+          selected={effort}
+          value={state.thinkingOptionId}
+          disabled={disabled}
+          onChange={changeEffort}
+        />
+      ) : null}
       {state.error ? <Alert variant="error" description={state.error} /> : null}
       {state.created ? (
         <Text
@@ -85,11 +191,7 @@ export function ArtifactCreate({
         >{`Created artifact: ${state.created.id}. Find it in the library.`}</Text>
       ) : null}
       <View style={styles.actions}>
-        <Button
-          disabled={state.busy || state.blocked || !active}
-          loading={state.busy}
-          onPress={submit}
-        >
+        <Button disabled={disabled || unavailable} loading={state.busy} onPress={submit}>
           Create artifact
         </Button>
         <Button variant="outline" disabled={state.busy} onPress={close}>

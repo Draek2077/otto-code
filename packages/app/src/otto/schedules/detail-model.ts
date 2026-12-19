@@ -98,7 +98,7 @@ export class ScheduleDetailModel {
       apply: (result) =>
         this.publish({
           document: result.entry ?? document,
-          deleted: result.deleted === true,
+          deleted: command.type === "delete" && result.deleted === true,
           acceptedRunId: result.acceptedRunId ?? this.state.acceptedRunId,
         }),
       message:

@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { describeProjectOffline } from "./otto/project-recovery/availability.js"; // OTTO(project-recovery)
 import type pino from "pino";
 import type {
   AgentSnapshotPayload,
@@ -59,6 +60,7 @@ type FetchWorkspacesResponsePayload = Extract<
 >["payload"];
 type FetchWorkspacesResponseEntry = FetchWorkspacesResponsePayload["entries"][number];
 type FetchWorkspacesResponsePageInfo = FetchWorkspacesResponsePayload["pageInfo"];
+
 type WorkspaceProjectDescriptor = FetchWorkspacesResponsePayload["emptyProjects"][number];
 
 export type WorkspaceUpdatesFilter = FetchWorkspacesRequestFilter;
@@ -573,19 +575,23 @@ export class WorkspaceDirectory {
         )
         .map((workspace) => workspace.projectId),
     );
-    return persistedProjects
-      .filter(
-        (project) => !project.archivedAt && !projectIdsWithActiveWorkspaces.has(project.projectId),
-      )
-      .map((project) => ({
-        projectId: project.projectId,
-        projectKey: project.projectKey ?? undefined,
-        projectDisplayName: resolveProjectDisplayName(project),
-        projectCustomName: project.customName ?? null,
-        projectCustomIconRevision: project.customIconRevision ?? null,
-        projectRootPath: project.rootPath,
-        projectKind: project.kind,
-      }));
+    return Promise.all(
+      persistedProjects
+        .filter(
+          (project) =>
+            !project.archivedAt && !projectIdsWithActiveWorkspaces.has(project.projectId),
+        )
+        .map(async (project) => ({
+          projectId: project.projectId,
+          projectOffline: await describeProjectOffline(project), // OTTO(project-recovery)
+          projectKey: project.projectKey ?? undefined,
+          projectDisplayName: resolveProjectDisplayName(project),
+          projectCustomName: project.customName ?? null,
+          projectCustomIconRevision: project.customIconRevision ?? null,
+          projectRootPath: project.rootPath,
+          projectKind: project.kind,
+        })),
+    );
   }
 
   async listObservationTargets(): Promise<

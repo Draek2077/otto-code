@@ -141,8 +141,8 @@ async function begin(page: Page, surface: Locator, name: string, kind: string) {
   return editor;
 }
 async function reviewAndSave(editor: Locator) {
-  await editor.getByRole("button", { name: "Preview next runs", exact: true }).click();
-  await expect(editor.getByText("Next runs · UTC", { exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Preview cadence", exact: true }).click();
+  await expect(editor.getByText("Cadence preview · UTC", { exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "Review target", exact: true }).click();
   await expect(editor.getByTestId("schedule-approve-target")).toBeVisible();
   await expect(editor.getByTestId("schedule-form-submit")).toBeDisabled();
@@ -359,7 +359,7 @@ for (const compact of [false, true]) {
   });
 }
 async function reviewAndSaveAttempt(editor: Locator) {
-  await editor.getByRole("button", { name: "Preview next runs", exact: true }).click();
+  await editor.getByRole("button", { name: "Preview cadence", exact: true }).click();
   await editor.getByRole("button", { name: "Review target", exact: true }).click();
   await editor.getByTestId("schedule-approve-target").click();
   await editor.getByTestId("schedule-form-submit").click();

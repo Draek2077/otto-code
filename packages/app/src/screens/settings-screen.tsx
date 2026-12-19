@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OttoCodeSettings } from "@/otto/editor/settings/page"; // OTTO(editor)
 import { VisualizerAttribution } from "@/otto/visualizer/attribution"; // OTTO(visualizer): attribution stays in About, outside product identity.
+import { VisualizerSettings } from "@/otto/visualizer/bridge"; // OTTO(visualizer)
 import type { ComponentType, ReactNode } from "react";
 import {
   Alert,
@@ -42,6 +43,7 @@ import {
   Globe,
   PanelLeft,
   MessageSquare,
+  Waypoints, // OTTO(visualizer)
   ChevronRight,
 } from "lucide-react-native";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
@@ -74,7 +76,14 @@ import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
 import { WindowChromeRegion, WindowChromeSafeArea } from "@/utils/desktop-window";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { BackHeader } from "@/components/headers/back-header";
-import { PageLayout } from "@/components/page-layout";
+// OTTO(settings-search): the sidebar and the canonical page share one search request.
+import {
+  SettingsSearchMenu,
+  SettingsPage,
+  useSettingsSearch,
+  type SettingsSearchState,
+} from "@/otto/settings/search";
+import { SettingsLabel } from "@/otto/settings/search-target";
 import { AddHostMethodModal } from "@/components/add-host-method-modal";
 import { AddHostModal } from "@/components/add-host-modal";
 import { AddRemoteSshHostModal } from "@/components/add-remote-ssh-host-modal";
@@ -170,6 +179,13 @@ const SIDEBAR_SECTION_ITEMS: SidebarSectionItem[] = [
     Content: SidebarNavSection,
   },
   { id: "chat", labelKey: "settings.sections.chat", icon: MessageSquare, Content: ChatSection },
+  // OTTO(visualizer): share the built-in's device screen with its plugin route.
+  {
+    id: "visualizer",
+    labelKey: "settings.sections.visualizer",
+    icon: Waypoints,
+    Content: VisualizerSettings,
+  },
   {
     id: "terminal",
     labelKey: "settings.sections.terminal",
@@ -363,7 +379,9 @@ function GeneralSection({ settings, handleLanguageChange }: GeneralSectionProps)
         <View style={settingsStyles.card}>
           <View style={settingsStyles.row}>
             <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>{t("settings.general.language.label")}</Text>
+              <SettingsLabel style={settingsStyles.rowTitle}>
+                {t("settings.general.language.label")}
+              </SettingsLabel>
               <Text style={settingsStyles.rowHint}>
                 {t("settings.general.language.description")}
               </Text>
@@ -423,9 +441,9 @@ function DiagnosticsSection({
         {isNative ? (
           <View style={settingsStyles.row} testID="legacy-terminal-renderer-row">
             <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>
+              <SettingsLabel style={settingsStyles.rowTitle}>
                 {t("settings.diagnostics.legacyTerminalRenderer.label")}
-              </Text>
+              </SettingsLabel>
               <Text style={settingsStyles.rowHint}>
                 {t("settings.diagnostics.legacyTerminalRenderer.description")}
               </Text>
@@ -442,7 +460,9 @@ function DiagnosticsSection({
         ) : null}
         <View style={settingsStyles.row} testID="app-diagnostic-row">
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("settings.diagnostics.app.rowTitle")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>
+              {t("settings.diagnostics.app.rowTitle")}
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>{t("settings.diagnostics.app.rowHint")}</Text>
           </View>
           <Button variant="secondary" size="sm" onPress={openAppDiagnostic}>
@@ -451,7 +471,9 @@ function DiagnosticsSection({
         </View>
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("settings.diagnostics.testAudio")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>
+              {t("settings.diagnostics.testAudio")}
+            </SettingsLabel>
             {playbackTestResult ? (
               <Text style={settingsStyles.rowHint}>{playbackTestResult}</Text>
             ) : null}
@@ -486,7 +508,9 @@ function AboutSection({ appVersion, appVersionText, isDesktopApp }: AboutSection
         <View style={settingsStyles.card}>
           <View style={settingsStyles.row}>
             <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>{t("settings.about.appVersion")}</Text>
+              <SettingsLabel style={settingsStyles.rowTitle}>
+                {t("settings.about.appVersion")}
+              </SettingsLabel>
               <Text style={settingsStyles.rowHint}>{t("settings.about.thisDevice")}</Text>
             </View>
             <Text style={styles.aboutValue}>{appVersionText}</Text>
@@ -518,7 +542,7 @@ function WhatsNewRow() {
       {({ hovered }: PressableStateCallbackType & { hovered?: boolean }) => (
         <>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("changelog.title")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>{t("changelog.title")}</SettingsLabel>
             <Text style={settingsStyles.rowHint}>{t("settings.about.whatsNewHint")}</Text>
           </View>
           <ChevronRight
@@ -710,7 +734,9 @@ function DesktopAppUpdateRow() {
     <>
       <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>{t("settings.about.releaseChannel.label")}</Text>
+          <SettingsLabel style={settingsStyles.rowTitle}>
+            {t("settings.about.releaseChannel.label")}
+          </SettingsLabel>
           <Text style={settingsStyles.rowHint}>
             {t("settings.about.releaseChannel.description")}
           </Text>
@@ -724,7 +750,9 @@ function DesktopAppUpdateRow() {
       </View>
       <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>{t("settings.about.updates.label")}</Text>
+          <SettingsLabel style={settingsStyles.rowTitle}>
+            {t("settings.about.updates.label")}
+          </SettingsLabel>
           <Text style={settingsStyles.rowHint}>{statusText}</Text>
           {readyUpdateVersion ? (
             <Text style={settingsStyles.rowHint}>
@@ -953,6 +981,7 @@ function SidebarGroup({ label, children }: { label?: string; children: ReactNode
 }
 
 interface SettingsSidebarProps {
+  search: SettingsSearchState; // OTTO(settings-search)
   view: SettingsView;
   onSelectSection: (section: SettingsSectionSlug) => void;
   onSelectHostSection: (section: HostSectionSlug) => void;
@@ -964,6 +993,7 @@ interface SettingsSidebarProps {
 }
 
 function SettingsSidebar({
+  search, // OTTO(settings-search)
   view,
   onSelectSection,
   onSelectHostSection,
@@ -1073,6 +1103,17 @@ function SettingsSidebar({
     </>
   );
 
+  // OTTO(settings-search): keep the editor mounted while the navigation list changes.
+  const menu = (
+    <SettingsSearchMenu
+      search={search}
+      wide={isDesktop}
+      hostName={hosts.find((host) => host.serverId === activeHostServerId)?.label}
+      addHost={onAddHost}
+    >
+      {sidebarBody}
+    </SettingsSearchMenu>
+  );
   return (
     <View
       accessibilityLabel={t("settings.title")}
@@ -1092,16 +1133,10 @@ function SettingsSidebar({
               testID="settings-back-to-workspace"
             />
           </View>
-          <ScrollView
-            style={sidebarStyles.scrollBody}
-            showsVerticalScrollIndicator={false}
-            testID="settings-sidebar-scroll-body"
-          >
-            {sidebarBody}
-          </ScrollView>
+          {menu}
         </View>
       ) : (
-        sidebarBody
+        menu
       )}
     </View>
   );
@@ -1343,6 +1378,22 @@ export default function SettingsScreen({ view, openAddHostIntent = null }: Setti
   }, []);
 
   const installedPlugins = useInstalledPlugins();
+  // OTTO(settings-search): use the same visible categories and resolved host as the sidebar.
+  const sections = useMemo(
+    () => [
+      ...SIDEBAR_SECTION_ITEMS.filter((item) => isSectionAvailable(item, isDesktopApp)),
+      ...HOST_SECTION_ITEMS,
+    ],
+    [isDesktopApp],
+  );
+  const search = useSettingsSearch({
+    sections,
+    plugins: installedPlugins,
+    view,
+    serverId: activeHostServerId,
+    desktop: isDesktopApp,
+    settings,
+  });
   const detailTitle = ((): string | undefined => {
     if (view.kind === "plugin") {
       // OTTO(provider-settings): keep the internal plugin ID out of the screen title.
@@ -1474,8 +1525,13 @@ export default function SettingsScreen({ view, openAddHostIntent = null }: Setti
     return (
       <View style={styles.container}>
         <BackHeader title={t("settings.title")} onBack={handleBackToWorkspace} />
-        <ScrollView style={styles.scrollView} contentContainerStyle={insetBottomStyle}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={insetBottomStyle}
+          keyboardShouldPersistTaps="handled"
+        >
           <SettingsSidebar
+            search={search}
             view={view}
             onSelectSection={handleSelectSection}
             onSelectHostSection={handleSelectHostSection}
@@ -1494,9 +1550,9 @@ export default function SettingsScreen({ view, openAddHostIntent = null }: Setti
   if (isCompactLayout) {
     return (
       <View style={styles.container}>
-        <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
+        <SettingsPage item={search.target} title={detailTitle} onBack={handleBackFromDetail}>
           {content}
-        </PageLayout>
+        </SettingsPage>
         {addHostModals}
       </View>
     );
@@ -1510,6 +1566,7 @@ export default function SettingsScreen({ view, openAddHostIntent = null }: Setti
       <View style={desktopStyles.row}>
         <WindowChromeRegion corners="top-left">
           <SettingsSidebar
+            search={search}
             view={view}
             onSelectSection={handleSelectSection}
             onSelectHostSection={handleSelectHostSection}
@@ -1522,9 +1579,13 @@ export default function SettingsScreen({ view, openAddHostIntent = null }: Setti
         </WindowChromeRegion>
         <WindowChromeRegion corners="top-right">
           <View style={desktopStyles.contentPane} testID="settings-detail-pane">
-            <PageLayout title={detailTitle} titleTestID="settings-detail-header-title">
+            <SettingsPage
+              item={search.target}
+              title={detailTitle}
+              titleTestID="settings-detail-header-title"
+            >
               {content}
-            </PageLayout>
+            </SettingsPage>
           </View>
         </WindowChromeRegion>
       </View>
@@ -1603,9 +1664,6 @@ const sidebarStyles = StyleSheet.create((theme) => ({
     borderRightWidth: 1,
     borderRightColor: theme.colors.border,
     backgroundColor: theme.colors.surfaceSidebar,
-  },
-  scrollBody: {
-    flex: 1,
   },
   sidebarDragArea: {
     position: "relative",

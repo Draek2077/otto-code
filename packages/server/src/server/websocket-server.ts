@@ -5,7 +5,7 @@ import { editorAvailable } from "./otto/editor/capabilities.js"; // OTTO(editor)
 import { stat } from "node:fs/promises";
 import { speechAvailable } from "./otto/speech/capabilities.js"; // OTTO(speech)
 import { ottoBrowserCapabilities } from "./otto/browser/capabilities.js"; // OTTO(browser-history)
-import { ottoArtifactsAvailable } from "./otto/artifacts/capabilities.js"; // OTTO(artifacts)
+import { ottoArtifactCapabilities } from "./otto/artifacts/capabilities.js"; // OTTO(artifacts)
 import { architecturalViewsAvailable } from "./otto/architectural-views/capabilities.js"; // OTTO(architectural-views)
 import { ottoWorkflowsAvailable } from "./otto/workflows/capabilities.js"; // OTTO(workflows)
 import { scheduleTargetsAvailable } from "./otto/schedules/capabilities.js"; // OTTO(schedules)
@@ -1835,12 +1835,13 @@ export class VoiceAssistantWebSocketServer {
         ottoTerminal: terminalAvailable(this.pluginRuntime), // OTTO(terminal)
         ottoGitFetch: gitFetchAvailable(this.pluginRuntime), // OTTO(git-fetch)
         ottoWorkspaceLifecycle: gitFetchAvailable(this.pluginRuntime), // OTTO(workspace-lifecycle)
+        ottoProjectRecovery: gitFetchAvailable(this.pluginRuntime), // OTTO(project-recovery)
         ottoGitDiffBase: gitFetchAvailable(this.pluginRuntime), // OTTO(diff-base)
         ottoManualCommit: true, // OTTO(manual-commit): selected-file operation is implemented by this daemon.
         ottoEditor: editorAvailable(this.pluginRuntime), // OTTO(editor)
         ottoSpeech: speechAvailable(this.pluginRuntime), // OTTO(speech)
         ottoKnowledge: knowledgeAvailable, // OTTO(knowledge)
-        ottoArtifacts: ottoArtifactsAvailable(this.pluginRuntime), // OTTO(artifacts)
+        ...ottoArtifactCapabilities(this.pluginRuntime), // OTTO(artifacts)
         ottoArchitecturalViews: architecturalViewsAvailable(this.pluginRuntime), // OTTO(architectural-views): composed owner includes renderer assets.
         ottoWorkflows: ottoWorkflowsAvailable(this.pluginRuntime), // OTTO(workflows)
         scheduleTargets: scheduleTargetsAvailable(this.pluginRuntime), // OTTO(schedules): one target, history and storage API shared by app/CLI/MCP.

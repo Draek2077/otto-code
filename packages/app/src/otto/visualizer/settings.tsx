@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/data/query-client";
-import { useAppSettings } from "@/hooks/use-settings";
+import { useAppSettings, type AppSettingsUpdate } from "@/hooks/use-settings";
 import {
   SettingsSection,
   SettingsCard,
@@ -11,6 +11,7 @@ import {
 } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
 import {
+  visualizerEnabled,
   visualizerSwitchEnabled,
   visualizerSwitchPatch,
   type VisualizerPreferences,
@@ -24,13 +25,12 @@ const panels: Array<{ key: VisualizerSwitchKey; label: string }> = [
   { key: "visualizerPanelStats", label: "Node statistics" },
 ];
 const rendering: Array<{ key: VisualizerSwitchKey; label: string }> = [
-  { key: "visualizerRenderBloom", label: "Bloom" },
+  { key: "visualizerShowFps", label: "FPS meter" },
   { key: "visualizerRenderNodeGlow", label: "Node glow" },
-  { key: "visualizerRenderStars", label: "Stars" },
+  { key: "visualizerRenderBloom", label: "Bloom" },
+  { key: "visualizerRenderStars", label: "Background stars" },
   { key: "visualizerRenderBackdrop", label: "Backdrop" },
-  { key: "visualizerShowFps", label: "Frame-rate meter" },
   { key: "visualizerHudHidden", label: "Hide graph controls" },
-  { key: "visualizerSoundMuted", label: "Mute graph effects" },
 ];
 const qualityOptions = ["performance", "balanced", "sharp", "native"].map((value) => ({
   value,
@@ -70,10 +70,10 @@ function PreferenceSwitch({
   return <SettingsSwitch label={label} value={value} onValueChange={change} />;
 }
 function Fields() {
-  const { settings, updateSettings } = useAppSettings();
+  const { settings, updateSettings, isLoading } = useAppSettings();
   const [error, setError] = useState("");
   const save = useCallback(
-    (patch: Partial<VisualizerPreferences>) => {
+    (patch: AppSettingsUpdate) => {
       setError("");
       void updateSettings(patch).catch(() =>
         setError("The Visualizer preference could not be saved. Try the selection again."),
@@ -81,6 +81,39 @@ function Fields() {
     },
     [updateSettings],
   );
+  const changeEnabled = useCallback(
+    (value: boolean) =>
+      save((current) => ({
+        featureEnabled: { ...current.featureEnabled, visualizer: value },
+      })),
+    [save],
+  );
+  if (isLoading) return null;
+  const enabled = visualizerEnabled(settings);
+  return (
+    <>
+      <SettingsSection title="Availability">
+        <SettingsCard>
+          <SettingsSwitch
+            label="Enable Visualizer"
+            hint="Turning this off hides graph actions and pauses the graph on this device. Your tabs and preferences are kept."
+            value={enabled}
+            onValueChange={changeEnabled}
+          />
+        </SettingsCard>
+      </SettingsSection>
+      {error ? <Alert variant="error" description={error} /> : null}
+      {enabled ? <GraphFields settings={settings} save={save} /> : null}
+    </>
+  );
+}
+function GraphFields({
+  settings,
+  save,
+}: {
+  settings: VisualizerPreferences;
+  save(patch: Partial<VisualizerPreferences>): void;
+}) {
   const quality = useCallback(
     (value: string) => {
       if (
@@ -119,39 +152,49 @@ function Fields() {
   return (
     <>
       <SettingsSection
-        title="Visualizer"
+        title="Rendering"
         info="Device preferences for the session graph, picture in picture and chat background."
       >
         <SettingsCard>
           <SettingsSelect
-            label="Rendering quality"
+            label="Sharpness"
             hint="Higher quality uses a larger canvas. Performance limits display density to 1×."
             value={settings.visualizerRenderQuality}
             options={qualityOptions}
             onValueChange={quality}
           />
           <SettingsSelect
-            label="Agent shape"
+            label="Node shape"
             value={settings.visualizerNodeShape}
             options={shapes}
             onValueChange={shape}
           />
           <SettingsSelect
-            label="Context occupancy"
+            label="Context readout"
+            hint="Show context usage around the main node as a ring or below it as a bar."
             value={settings.visualizerContextDisplay}
             options={context}
             onValueChange={occupancy}
           />
+          {rendering.map((item) => (
+            <PreferenceSwitch
+              key={item.key}
+              field={item.key}
+              label={item.label}
+              value={settings[item.key]}
+              save={save}
+            />
+          ))}
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title="Panels">
+        <SettingsCard>
           <SettingsSelect
             label="Picture-in-picture size"
             value={settings.visualizerPipSize}
             options={pipSizes}
             onValueChange={pipSize}
           />
-        </SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Panels">
-        <SettingsCard>
           {panels.map((item) => (
             <PreferenceSwitch
               key={item.key}
@@ -163,17 +206,14 @@ function Fields() {
           ))}
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Rendering and sound">
+      <SettingsSection title="Sound">
         <SettingsCard>
-          {rendering.map((item) => (
-            <PreferenceSwitch
-              key={item.key}
-              field={item.key}
-              label={item.label}
-              value={settings[item.key]}
-              save={save}
-            />
-          ))}
+          <PreferenceSwitch
+            field="visualizerSoundMuted"
+            label="Mute graph effects"
+            value={settings.visualizerSoundMuted}
+            save={save}
+          />
           <SettingsSelect
             label="Graph effects volume"
             value={String(settings.visualizerSoundVolume)}
@@ -186,7 +226,6 @@ function Fields() {
           />
         </SettingsCard>
       </SettingsSection>
-      {error ? <Alert variant="error" description={error} /> : null}
     </>
   );
 }

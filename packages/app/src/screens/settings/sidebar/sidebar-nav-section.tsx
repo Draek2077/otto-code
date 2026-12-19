@@ -1,5 +1,6 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useMemo, type ReactElement } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -108,9 +109,9 @@ function SidebarNavRow({
     <View style={rowStyle} testID={`sidebar-nav-item-${item.key}`}>
       <View style={styles.rowMain}>
         <ThemedNavIcon Icon={navItemIcon(item)} uniProps={mutedColorMapping} />
-        <Text style={settingsStyles.rowTitle} numberOfLines={1}>
+        <SettingsLabel searchKey={item.key} style={settingsStyles.rowTitle} numberOfLines={1}>
           {label}
-        </Text>
+        </SettingsLabel>
         <NavItemShortcut item={item} />
       </View>
       <View style={styles.rowActions}>

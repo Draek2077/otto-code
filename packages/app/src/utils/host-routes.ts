@@ -494,6 +494,7 @@ export const SETTINGS_SECTION_SLUGS = [
   "appearance",
   "sidebar",
   "chat",
+  "visualizer", // OTTO(visualizer): device preferences are independent of the host.
   "terminal",
   "browser",
   "editor",

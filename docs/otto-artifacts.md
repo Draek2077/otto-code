@@ -7,6 +7,11 @@ Artifacts storage override. The library follows Paseo's host filter and page gut
 wide layouts keep the list beside the selected content, while compact layouts stack
 them without a second navigation hierarchy.
 
+Status filters require `ottoArtifactStatusFilter`. The host applies the filter to the
+same summaries it displays, after project and text matching and before pagination.
+An older host would silently drop a status field on an ordinary list request, so
+filtered pages use a separate RPC. All and text search remain available on older hosts.
+
 ## Ownership and storage
 
 The daemon resolves a workspace through its canonical project registry. A client
@@ -128,7 +133,10 @@ regeneration, repair, deletion, moves and storage preferences. Commands connect 
 the selected daemon and require `--workspace`; revision-pinned writes require
 `--revision`. Destructive actions require `--yes`. The CLI never opens a browser or
 starts a model itself. The host capability `server_info.features.ottoArtifacts` gates
-the entire feature once; an older host asks the user to update.
+the library. Manual effort on creation also requires `ottoArtifactCreationEffort`.
+Older hosts can accept a creation request while dropping an unknown selection field.
+An explicit effort therefore uses a distinct RPC, even if a reconnect changes the
+receiving host after the user submits. Never retry it as ordinary creation.
 
 ## Verification boundary
 

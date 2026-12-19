@@ -5,9 +5,12 @@ import { z } from "zod";
 import { workflowArtifactSource } from "@getpaseo/plugin/otto/workflows";
 import {
   listArtifacts,
+  filterArtifacts,
+  type ArtifactSummary,
   readArtifact,
   readArtifactSource,
   createArtifact,
+  createArtifactWithEffort,
   changeArtifact,
   setArtifactStorage,
   artifactHostDefaults,
@@ -18,7 +21,7 @@ import {
   type ArtifactRef,
   type ArtifactCommand,
   ArtifactSource,
-  type ArtifactSelection,
+  type ArtifactCreateInput,
   type ArtifactDocument,
   type ArtifactSourceDetails,
 } from "@getpaseo/plugin/otto/artifacts";
@@ -64,6 +67,11 @@ interface GenerationJob {
 function withArtifactSource(record: StoredArtifact, source?: z.infer<typeof ArtifactSource>) {
   return source ? { ...record, source: ArtifactSource.parse(source) } : record;
 }
+function libraryPage(items: ArtifactSummary[], offset = 0, status?: ArtifactSummary["status"]) {
+  const matches = status ? items.filter((item) => item.status === status) : items;
+  return { items: matches.slice(offset, offset + 100), total: matches.length };
+}
+
 export interface ArtifactPorts {
   home: string;
   hostId: string;
@@ -264,18 +272,20 @@ export class ArtifactDaemonService {
       .sort((a, b) => artifactOrder(a.summary, b.summary));
     return {
       items: matching.map((entry) => this.summary(entry)),
-      total: matching.length,
       diagnostics: diagnostics.slice(0, 50),
       projectId: stores[0].project.projectId,
       selectedLocation: selected.location as "repository" | "host",
       settingsRevision: stores[0].project.revision,
     };
   }
-  async list(input: z.infer<typeof listArtifacts.input>) {
+  async list(input: z.infer<typeof listArtifacts.input>, status?: ArtifactSummary["status"]) {
     const library = await this.collect(input);
-    return { ...library, items: library.items.slice(input.offset ?? 0, (input.offset ?? 0) + 100) };
+    return { ...library, ...libraryPage(library.items, input.offset, status) };
   }
-  private async aggregate(input: z.infer<typeof aggregateArtifacts.input>) {
+  private async aggregate(
+    input: z.infer<typeof aggregateArtifacts.input>,
+    status?: ArtifactSummary["status"],
+  ) {
     this.host(input.hostId);
     const projects = (await this.ports.projects()).filter((project) => !project.archivedAt);
     if (projects.length > 256)
@@ -306,8 +316,7 @@ export class ArtifactDaemonService {
     }
     items.sort(artifactOrder);
     return {
-      items: items.slice(input.offset ?? 0, (input.offset ?? 0) + 100),
-      total: items.length,
+      ...libraryPage(items, input.offset, status),
       diagnostics: diagnostics.slice(0, 50),
       projectId: "*",
       selectedLocation: "repository" as const,
@@ -516,7 +525,7 @@ export class ArtifactDaemonService {
   private generate(
     entry: ArtifactEntry,
     instruction: string,
-    selection?: z.infer<typeof ArtifactSelection>,
+    selection?: ArtifactCreateInput["selection"],
   ) {
     if (this.closed)
       throw new ArtifactError(
@@ -565,7 +574,7 @@ export class ArtifactDaemonService {
   private async completeGeneration(
     entry: ArtifactEntry,
     instruction: string,
-    selection: z.infer<typeof ArtifactSelection> | undefined,
+    selection: ArtifactCreateInput["selection"],
     token: string,
     signal: AbortSignal,
   ) {
@@ -858,12 +867,21 @@ export class ArtifactDaemonService {
         return this.guard(() => this.list(listArtifacts.input.parse(value)));
       case aggregateArtifacts.name:
         return this.guard(() => this.aggregate(aggregateArtifacts.input.parse(value)));
+      case filterArtifacts.name:
+        return this.guard(() => {
+          const input = filterArtifacts.input.parse(value);
+          return "scope" in input
+            ? this.list(input, input.status)
+            : this.aggregate(input, input.status);
+        });
       case readArtifact.name:
         return this.guard(() => this.read(readArtifact.input.parse(value)));
       case readArtifactSource.name:
         return this.guard(() => this.readSource(readArtifactSource.input.parse(value)));
       case createArtifact.name:
         return this.guard(() => this.create(createArtifact.input.parse(value)));
+      case createArtifactWithEffort.name:
+        return this.guard(() => this.create(createArtifactWithEffort.input.parse(value)));
       case changeArtifact.name:
         return this.guard(() => this.change(changeArtifact.input.parse(value)));
       case setArtifactStorage.name:

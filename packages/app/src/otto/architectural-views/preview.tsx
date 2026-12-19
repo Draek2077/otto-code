@@ -1,5 +1,5 @@
-import { View, Text } from "react-native";
-import { useCallback } from "react";
+import { ScrollView, View, Text } from "react-native";
+import { useCallback, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import type {
@@ -17,10 +17,31 @@ interface ViewPreviewProps {
   revision: string;
   active: boolean;
 }
-/** Unmount the HTML query observer on hide: disabling it alone neither cancels
- * an in-flight transfer nor allows its bounded inactive cache lifetime to start. */
-export function ViewPreview(props: ViewPreviewProps) {
-  return props.active ? <ActiveViewPreview {...props} /> : <View style={styles.page} />;
+/** The header scrolls independently of the guest. Collapsible rows supply
+ * their own standard inset, shared by the heading and the renderer below. */
+export function ViewDetailShell({
+  heading,
+  children,
+  testID,
+  ...props
+}: ViewPreviewProps & { heading: ReactNode; children: ReactNode; testID?: string }) {
+  return (
+    <View style={styles.page} testID={testID}>
+      <ScrollView style={styles.detailHeader} testID="architectural-view-header">
+        <View
+          style={[styles.detailInset, styles.detailHeading]}
+          testID="architectural-view-heading"
+        >
+          {heading}
+        </View>
+        {children}
+      </ScrollView>
+      <View style={[styles.page, styles.detailInset]} testID="architectural-view-renderer">
+        {/* Hiding must unmount the HTML query observer to release the transfer and cache. */}
+        {props.active ? <ActiveViewPreview {...props} /> : null}
+      </View>
+    </View>
+  );
 }
 function ActiveViewPreview({ scope, identity, selection, revision, active }: ViewPreviewProps) {
   const content = useViewContent(scope, identity, selection, revision, active);
@@ -29,7 +50,7 @@ function ActiveViewPreview({ scope, identity, selection, revision, active }: Vie
   }, [content]);
   if (content.error)
     return (
-      <View style={styles.content}>
+      <View style={styles.detailMessage}>
         <Alert variant="error" description={content.error.message} />
         <Button variant="outline" onPress={refresh} disabled={!active || content.isFetching}>
           Render current View
@@ -38,7 +59,7 @@ function ActiveViewPreview({ scope, identity, selection, revision, active }: Vie
     );
   if (!content.data)
     return (
-      <View style={styles.content}>
+      <View style={styles.detailMessage}>
         <Text style={styles.muted}>Rendering View...</Text>
       </View>
     );

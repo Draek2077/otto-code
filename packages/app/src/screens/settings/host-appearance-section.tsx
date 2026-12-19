@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useMemo, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -114,7 +115,9 @@ function ColorRow({ color, onChange }: { color: HostColor; onChange: (color: Hos
   return (
     <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{t("settings.host.appearance.color.label")}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>
+          {t("settings.host.appearance.color.label")}
+        </SettingsLabel>
       </View>
       <DropdownMenu>
         <DropdownTrigger
@@ -153,7 +156,9 @@ function BadgeDisplayRow({
   return (
     <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{t("settings.host.appearance.badge.label")}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>
+          {t("settings.host.appearance.badge.label")}
+        </SettingsLabel>
       </View>
       <DropdownMenu>
         <DropdownTrigger
@@ -278,7 +283,9 @@ export function HostAppearanceSection({ host }: { host: HostProfile }) {
       <View style={settingsStyles.card}>
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("settings.host.appearance.name.label")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>
+              {t("settings.host.appearance.name.label")}
+            </SettingsLabel>
           </View>
           <View style={styles.nameValue}>
             <Text style={styles.nameText} numberOfLines={1}>

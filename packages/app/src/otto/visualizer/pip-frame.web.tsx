@@ -15,9 +15,12 @@ import {
   visualizerPipSize,
   type VisualizerAnchor,
 } from "./geometry";
-import type { VisualizerPipFrameProps } from "./pip-types";
+import { RedockVisualizer, type VisualizerPipFrameProps } from "./pip-types";
+import { usePipDock } from "./pip-dock.web";
 const currentWindow = () => ({ width: window.innerWidth, height: window.innerHeight });
 export function VisualizerPipFrame({
+  serverId,
+  workspaceId,
   preferences,
   save,
   children,
@@ -25,6 +28,7 @@ export function VisualizerPipFrame({
 }: VisualizerPipFrameProps) {
   const [viewport, setViewport] = useState(currentWindow);
   const size = visualizerPipSize(preferences.visualizerPipSize, viewport);
+  const { box, float, redock } = usePipDock({ serverId, workspaceId }, size, shown);
   const initial = useRef<VisualizerAnchor | null>(null);
   initial.current ??= visualizerAnchor(
     {
@@ -37,7 +41,8 @@ export function VisualizerPipFrame({
   const [anchor, setAnchor] = useState(initial.current);
   const drag = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
-  const placed = position ?? resolveVisualizerAnchor(anchor, viewport, size);
+  const placed = position ?? box ?? resolveVisualizerAnchor(anchor, viewport, size);
+  const { width, height } = !position && box ? box : size;
   useEffect(() => {
     const resize = () => {
       drag.current = null;
@@ -78,6 +83,7 @@ export function VisualizerPipFrame({
     (event: PointerEvent<HTMLDivElement>) => {
       const active = drag.current;
       if (!active || active.id !== event.pointerId) return;
+      if (!position && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return;
       const next = visualizerAnchor(
         { x: active.left + event.clientX - active.x, y: active.top + event.clientY - active.y },
         viewport,
@@ -85,31 +91,32 @@ export function VisualizerPipFrame({
       );
       setPosition(resolveVisualizerAnchor(next, viewport, size));
     },
-    [viewport, size],
+    [viewport, size, position],
   );
   const up = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       if (!drag.current || drag.current.id !== event.pointerId) return;
       drag.current = null;
-      const next = visualizerAnchor(placed, viewport, size);
-      setAnchor(next);
       setPosition(null);
       if (event.currentTarget.hasPointerCapture(event.pointerId))
         event.currentTarget.releasePointerCapture(event.pointerId);
+      if (!position || event.type !== "pointerup") return;
+      float();
+      setAnchor(visualizerAnchor(position, viewport, size));
       save({
-        visualizerPipX: placed.x / Math.max(1, viewport.width - size.width),
-        visualizerPipY: placed.y / Math.max(1, viewport.height - size.height),
+        visualizerPipX: position.x / Math.max(1, viewport.width - size.width),
+        visualizerPipY: position.y / Math.max(1, viewport.height - size.height),
       });
     },
-    [placed, viewport, size, save],
+    [position, viewport, size, save, float],
   );
   const style = useMemo<CSSProperties>(
     () => ({
       position: "fixed",
       left: placed.x,
       top: placed.y,
-      width: size.width,
-      height: size.height,
+      width,
+      height,
       display: shown ? "flex" : "none",
       flexDirection: "column",
       pointerEvents: "auto",
@@ -121,7 +128,7 @@ export function VisualizerPipFrame({
       overflow: "hidden",
       boxShadow: "0 6px 24px #0005",
     }),
-    [placed.x, placed.y, size.width, size.height, shown, position],
+    [placed.x, placed.y, width, height, shown, position],
   );
   return createPortal(
     <div
@@ -134,7 +141,9 @@ export function VisualizerPipFrame({
       onLostPointerCapture={up}
     >
       <style>{pipHoverStyles}</style>
-      <div style={contentStyle}>{children}</div>
+      <div style={contentStyle}>
+        <RedockVisualizer.Provider value={redock}>{children}</RedockVisualizer.Provider>
+      </div>
     </div>,
     getOverlayRoot(),
   );

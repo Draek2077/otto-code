@@ -5,21 +5,47 @@ import {
   getStructuredAgentResponse,
   type StructuredGenerationProvider,
 } from "../../agent/agent-response-loop.js";
-import type { ArtifactSelection } from "@getpaseo/plugin/otto/artifacts";
+import type { ArtifactCreateInput } from "@getpaseo/plugin/otto/artifacts";
 import { cleanupArtifactOperation, ArtifactError } from "./files.js";
 
 export interface ArtifactCompletionRequest {
   cwd: string;
   prompt: string;
-  selection?: z.infer<typeof ArtifactSelection>;
+  selection?: ArtifactCreateInput["selection"];
   signal: AbortSignal;
 }
 export interface ArtifactCompletionPorts {
-  providers: Pick<ProviderSnapshotManager, "getAgentManagerProviderState" | "resolveCreateConfig">;
+  providers: Pick<
+    ProviderSnapshotManager,
+    "getAgentManagerProviderState" | "resolveCreateConfig" | "listModels"
+  >;
   resolveRole?: import("../agent-profiles/role-selection.js").ResolveRole;
   profileBrief?(id: string, cwd: string): Promise<string | null>;
   candidates(cwd: string): Promise<readonly StructuredGenerationProvider[]>;
 }
+// Profiles and host-selected candidates already resolve their own effort.
+async function validateCreationEffort(
+  ports: ArtifactCompletionPorts,
+  request: ArtifactCompletionRequest,
+) {
+  const selected = request.selection;
+  if (!selected?.thinkingOptionId || selected.profileId) return;
+  const models = await ports.providers.listModels({
+    provider: selected.provider,
+    cwd: request.cwd,
+    wait: true,
+  });
+  request.signal.throwIfAborted();
+  const model =
+    models.find((item) => item.id === selected.model) ??
+    models.find((item) => item.aliases?.includes(selected.model));
+  if (!model?.thinkingOptions?.some((option) => option.id === selected.thinkingOptionId))
+    throw new ArtifactError(
+      "unavailable",
+      "This model does not offer the selected effort. Choose an available effort or the provider default.",
+    );
+}
+
 interface CompletionFormat<T> {
   schema: z.ZodType<T>;
   schemaName: string;
@@ -52,6 +78,7 @@ export function createArtifactCompletion<T>(
       request.signal.throwIfAborted();
       const client = ports.providers.getAgentManagerProviderState().clients[candidate.provider];
       if (!client) continue;
+      if (selected?.thinkingOptionId) await validateCreationEffort(ports, request);
       const resolved = await ports.providers.resolveCreateConfig({
         cwd: request.cwd,
         provider: candidate.provider,
@@ -69,9 +96,7 @@ export function createArtifactCompletion<T>(
         internal: true,
         mcpServers: {},
         title: format.title,
-        thinkingOptionId:
-          seat?.profile.thinkingOptionId ??
-          ("thinkingOptionId" in candidate ? candidate.thinkingOptionId : undefined),
+        thinkingOptionId: seat ? seat.profile.thinkingOptionId : candidate.thinkingOptionId,
         systemPrompt: [seat?.binding.prompt, profileBrief, format.systemPrompt]
           .filter(Boolean)
           .join("\n\n"),

@@ -14,7 +14,12 @@ export const visualizerStyles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[2],
     gap: theme.spacing[1],
   },
-  text: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
+  pipTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+  },
   caption: {
     padding: theme.spacing[2],
     fontSize: theme.fontSize.sm,

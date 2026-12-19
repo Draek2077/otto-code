@@ -205,7 +205,10 @@ export class WorkspaceReconciliationService {
     }
     await this.reconcileGitMetadataForProjects(
       projects.filter(
-        (project) => !project.archivedAt && this.inspectDirectory(project.rootPath) === "directory",
+        (project) =>
+          !project.archivedAt &&
+          !project.offline &&
+          this.inspectDirectory(project.rootPath) === "directory", // OTTO(project-recovery)
       ),
       workspacesByProject,
       changes,
@@ -221,7 +224,7 @@ export class WorkspaceReconciliationService {
     const allProjects = await this.projectRegistry.list();
     const allWorkspaces = await this.workspaceRegistry.list();
 
-    const activeProjects = allProjects.filter((p) => !p.archivedAt);
+    const activeProjects = allProjects.filter((p) => !p.archivedAt && !p.offline); // OTTO(project-recovery)
     const activeWorkspaces = allWorkspaces.filter((w) => !w.archivedAt);
     const workspaceDirectoryStates = activeWorkspaces.map((workspace) => ({
       workspace,
@@ -377,11 +380,19 @@ export class WorkspaceReconciliationService {
 
     if (Object.keys(projectUpdates).length > 0) {
       const timestamp = new Date().toISOString();
-      await this.projectRegistry.upsert({
-        ...project,
-        ...projectUpdates,
-        updatedAt: timestamp,
-      });
+      // OTTO(project-recovery): a checkout read can finish after a move.
+      const updated = await this.projectRegistry.update(project.projectId, (current) =>
+        current.rootPath !== project.rootPath || current.archivedAt || current.offline
+          ? current
+          : { ...current, ...projectUpdates, updatedAt: timestamp },
+      );
+      if (
+        !updated ||
+        updated.rootPath !== project.rootPath ||
+        updated.archivedAt ||
+        updated.offline
+      )
+        return;
       changes.push({
         kind: "project_updated",
         projectId: project.projectId,
@@ -400,12 +411,13 @@ export class WorkspaceReconciliationService {
         });
         if (!update) return;
 
-        const updated = await this.workspaceRegistry.update(workspace.workspaceId, (current) => ({
-          ...current,
-          ...update.fields,
-          updatedAt: timestamp,
-        }));
-        if (!updated) return;
+        // OTTO(project-recovery): ignore placement facts read under an old root.
+        const updated = await this.workspaceRegistry.update(workspace.workspaceId, (current) =>
+          current.cwd !== workspace.cwd
+            ? current
+            : { ...current, ...update.fields, updatedAt: timestamp },
+        );
+        if (!updated || updated.cwd !== workspace.cwd) return;
         changes.push({
           kind: "workspace_updated",
           workspaceId: workspace.workspaceId,
@@ -420,7 +432,7 @@ export class WorkspaceReconciliationService {
     if (this.disposed) return;
     const projects = await this.projectRegistry.list();
     if (this.disposed) return;
-    const activeProjects = projects.filter((project) => !project.archivedAt);
+    const activeProjects = projects.filter((project) => !project.archivedAt && !project.offline); // OTTO(project-recovery)
 
     for (let index = this.watchers.length - 1; index >= 0; index -= 1) {
       const target = this.watchers[index]!;

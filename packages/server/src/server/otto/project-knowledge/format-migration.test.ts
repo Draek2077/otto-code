@@ -157,6 +157,29 @@ it.each(["repository", "host"] as const)(
   },
 );
 
+it("excludes a readable 0.9 timeline from conversion alongside an older sectioned page", async () => {
+  const f = await fixture();
+  const legacy = await f.writeMarkdown();
+  const file = path.join(path.dirname(legacy.file), "retained.md");
+  const page = createDraftPage({
+    id: "retained",
+    kind: "requirement",
+    title: "Retained",
+    statement: "Keep this page",
+    tags: [],
+    now: oldTime,
+  });
+  const evidence =
+    '- time: "2026-01-03T00:00:00Z"\n  kind: "evidence"\n  summary: "See samples/\\*.txt"\n';
+  const raw = (page + evidence).replaceAll("\n", "\r\n");
+  await writeFile(file, raw);
+  const plan = await inspectKnowledgeFormat(await f.context());
+  expect(plan.changes).toMatchObject([{ id: "old-page", action: "convert-markdown" }]);
+  expect(await readFile(file, "utf8")).toBe(raw);
+  expect(await f.apply(plan.revision)).toMatchObject({ converted: 1 });
+  expect(await readFile(file, "utf8")).toBe(raw);
+});
+
 it("does not initialize an empty project on inspection or change host-default resolution", async () => {
   const f = await fixture("host");
   expect(await inspectKnowledgeFormat(await f.context())).toMatchObject({ required: false });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ScrollView, View, Text } from "react-native";
-import type { ScheduleDocument } from "@getpaseo/plugin/otto/schedules";
+import { ScheduleDraft, type ScheduleDocument } from "@getpaseo/plugin/otto/schedules";
 import { CadenceEditor } from "@/components/schedules/cadence-editor";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -100,6 +100,55 @@ function EditorFields({ model }: { model: ScheduleEditorModel }) {
     </View>
   );
 }
+function previewLimit(maxRuns: number | null, document: ScheduleDocument | null, size: number) {
+  if (maxRuns === null) return { count: size, hint: "No run limit is set." };
+  if (!ScheduleDraft.shape.maxRuns.safeParse(maxRuns).success) {
+    return { count: 0, hint: "Enter a positive whole number for Max runs or leave it blank." };
+  }
+  // COMPAT(scheduleFinishedCount): added in v0.10.0. Review after 2027-06-01.
+  // Older documents expose only the archived prefix, a lower bound on finished attempts.
+  const finished = document ? document.finishedRunCount : 0;
+  const used = finished ?? document?.schedule.otto?.history?.count ?? 0;
+  if (used >= maxRuns) {
+    return { count: 0, hint: "Run limit reached. No automatic runs remain at this limit." };
+  }
+  const limit = `Automatic runs stop after ${maxRuns} ${maxRuns === 1 ? "attempt" : "attempts"} in total.`;
+  const history =
+    finished === undefined
+      ? "The full attempt count is unavailable. Fewer runs may remain."
+      : `${finished} finished so far.`;
+  return {
+    count: Math.min(size, maxRuns - used),
+    hint: document ? `${limit} ${history}` : limit,
+  };
+}
+function CadencePreview({ state }: { state: ReturnType<ScheduleEditorModel["getSnapshot"]> }) {
+  if (!state.preview) return null;
+  const { next, timezone } = state.preview;
+  const { count, hint } = previewLimit(state.fields.maxRuns, state.document, next.length);
+  // Run on create takes the first slot, before the first recurring occurrence.
+  const afterSaving = !state.document && state.fields.runOnCreate && count > 0;
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>{`Cadence preview · ${timezone}`}</Text>
+      <Text style={styles.text}>{hint}</Text>
+      {state.fields.maxRuns !== null ? (
+        <Text style={styles.muted}>Failures and manual runs count toward Max runs.</Text>
+      ) : null}
+      {count > 0 ? (
+        <Text style={styles.muted}>
+          Examples only. Schedule status and expiry can prevent runs.
+        </Text>
+      ) : null}
+      {afterSaving ? <Text style={styles.text}>After saving</Text> : null}
+      {next.slice(0, afterSaving ? count - 1 : count).map((time) => (
+        <Text key={time} style={styles.text}>
+          {new Date(time).toLocaleString(undefined, { timeZone: timezone })}
+        </Text>
+      ))}
+    </View>
+  );
+}
 function EditorReview({ model }: { model: ScheduleEditorModel }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const preview = useCallback(() => {
@@ -125,7 +174,7 @@ function EditorReview({ model }: { model: ScheduleEditorModel }) {
     <View style={styles.contentGap}>
       <View style={styles.actions}>
         <Button variant="outline" onPress={preview} disabled={state.busy || state.blocked}>
-          Preview next runs
+          Preview cadence
         </Button>
         <Button
           variant="outline"
@@ -135,16 +184,7 @@ function EditorReview({ model }: { model: ScheduleEditorModel }) {
           Review target
         </Button>
       </View>
-      {state.preview ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>{`Next runs · ${state.preview.timezone}`}</Text>
-          {state.preview.next.map((time) => (
-            <Text key={time} style={styles.text}>
-              {new Date(time).toLocaleString(undefined, { timeZone: state.preview?.timezone })}
-            </Text>
-          ))}
-        </View>
-      ) : null}
+      <CadencePreview state={state} />
       {state.review ? (
         <View style={styles.card}>
           <Text style={styles.text}>{state.review.summary}</Text>

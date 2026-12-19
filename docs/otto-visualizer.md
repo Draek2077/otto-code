@@ -87,12 +87,17 @@ An unsent draft follows the focused workspace root until its own canonical agent
 exists. The tab identity carries the deliberate conversation visibility choice
 through that normal Paseo handoff.
 
-On web/Electron PIP uses the full window overlay, above resident browser guests,
-below transient sidebars, menus and dialogs. Root web menu sheets join the shared
-modal overlay plane; pane-scoped sheets keep their measured host and native
-sheets keep their original presenter. Its two sizes clamp to the current
-window. Dragging persists position fractions; resizing keeps the nearest-edge
-inset. The toolbar appears on hover/focus and stays available on touch layouts.
+On web and Electron, PIP stays in the window overlay above resident browser
+guests and below transient sidebars, menus and dialogs. A visible main chat
+reserves space beside the transcript or above it in narrow panes. The window
+positions the same live guest over that space, so resizing or opening Explorer
+doesn't reload the simulation. Dragging floats the graph freely in the window.
+Choose **Dock in chat** in its options to return it to the reserved space.
+With no visible main chat, PIP uses its floating position. Dragging saves
+position fractions and resizing preserves the nearest-edge inset while floating.
+The toolbar appears on hover or focus and stays available on touch layouts.
+Root web menu sheets join the shared modal overlay plane. Pane-scoped sheets
+keep their measured host and native sheets keep their original presenter.
 PIP shows the live graph without passing pointer or keyboard input into the
 guest. Drag anywhere on the graph to move it; there is no separate drag bar.
 Host controls keep their own input, even over Electron's separate webview.

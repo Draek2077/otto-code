@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as rpc from "@getpaseo/plugin/otto/architectural-views";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { useViewClient, unwrapView } from "./data";
 import { ViewRequestError } from "./errors";
 import { viewDraftModel, forgetViewDraft } from "./drafts";
 import type { DraftDocument } from "./draft-model";
-import { ViewPreview } from "./preview";
+import { ViewDetailShell } from "./preview";
 import { ViewTextField } from "./fields";
 import { ViewAuthoringForm } from "./authoring-form";
 import { styles } from "./styles";
@@ -230,9 +230,15 @@ export function ViewDraftEditor({
     [model],
   );
   return (
-    <View style={styles.page} testID="architectural-view-draft">
-      <ScrollView style={draftStyles.header}>
-        <View style={styles.content}>
+    <ViewDetailShell
+      testID="architectural-view-draft"
+      scope={scope}
+      identity={identity}
+      selection={selection}
+      revision={document.draft.revision}
+      active={active}
+      heading={
+        <>
           <Text style={styles.title}>{`${document.draft.title} · Draft`}</Text>
           {state.error ? <Alert variant="error" description={state.error} /> : null}
           {inspection ? <Alert description={inspection} /> : null}
@@ -259,41 +265,34 @@ export function ViewDraftEditor({
             reload={reload}
             inspect={inspect}
           />
-          <SourceActions
-            state={state}
-            active={active}
-            title={title}
-            text={text}
-            save={save}
-            reviewBase={reviewBase}
-            detach={detach}
-          />
-          {authoring ? (
-            <ViewAuthoringForm
-              key={`${state.draft.revision}/${state.epoch}`}
-              scope={scope}
-              identity={identity}
-              draft={state.draft}
-              active={active}
-              disabled={state.busy || state.blocked || state.dirty || state.peerChanged}
-              workspaceId={workspaceId}
-              workspaces={workspaces}
-              accepted={accepted}
-            />
-          ) : null}
-        </View>
-      </ScrollView>
-      <ViewPreview
-        scope={scope}
-        identity={identity}
-        selection={selection}
-        revision={document.draft.revision}
+        </>
+      }
+    >
+      <SourceActions
+        state={state}
         active={active}
+        title={title}
+        text={text}
+        save={save}
+        reviewBase={reviewBase}
+        detach={detach}
       />
-    </View>
+      {authoring ? (
+        <ViewAuthoringForm
+          key={`${state.draft.revision}/${state.epoch}`}
+          scope={scope}
+          identity={identity}
+          draft={state.draft}
+          active={active}
+          disabled={state.busy || state.blocked || state.dirty || state.peerChanged}
+          workspaceId={workspaceId}
+          workspaces={workspaces}
+          accepted={accepted}
+        />
+      ) : null}
+    </ViewDetailShell>
   );
 }
-const draftStyles = { header: { flexGrow: 0, maxHeight: "50%" as const } };
 
 function DraftButtons({
   state,

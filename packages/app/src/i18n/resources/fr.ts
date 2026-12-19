@@ -166,6 +166,12 @@ export const fr: TranslationResources = {
       dropFilesHere: "Déposez des fichiers ici",
       editQueuedMessage: "Modifier le message en file d’attente",
       sendQueuedMessageNow: "Envoyer maintenant le message en file d’attente",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "Tout envoyer",
+      moveQueuedMessageUp: "Déplacer le message en file d'attente plus tôt",
+      moveQueuedMessageDown: "Déplacer le message en file d'attente plus tard",
+      queuedAttachments_one: "{{count}} pièce jointe",
+      queuedAttachments_other: "{{count}} pièces jointes",
       openImage: "Ouvrir l’image jointe",
       removeImage: "Retirer l’image jointe",
       removeFile: "Retirer le fichier joint",
@@ -2116,6 +2122,7 @@ export const fr: TranslationResources = {
     sections: {
       general: "Général",
       chat: "Discussion",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "Apparence",
       sidebar: "Barre latérale",
       terminal: "Terminal",

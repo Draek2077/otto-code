@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
+import { ScheduleDocument } from "@getpaseo/plugin/otto/schedules";
 import type { ScheduleRuntimeHooks, StoredSchedule } from "./types.js";
+import { scheduleDocument } from "./projection.js";
 import {
   recoverScheduleTarget,
   settleScheduleTarget,
@@ -44,6 +46,28 @@ function record(): StoredSchedule {
     ],
   };
 }
+test("editor count includes archived and recent terminal attempts but excludes a running claim", () => {
+  const schedule = record();
+  if (!schedule.otto) throw new Error("Missing fixture origin");
+  schedule.otto.history = { root: "a".repeat(64), count: 3, height: 0 };
+  const running = schedule.runs[0];
+  schedule.runs.unshift(
+    { ...running, id: "success", status: "succeeded", endedAt: "before" },
+    { ...running, id: "failure", status: "failed", endedAt: "before" },
+  );
+  const { scope, location, storeKey } = schedule.otto;
+  const document = ScheduleDocument.parse(
+    scheduleDocument({
+      ref: { id: schedule.id, scope, location, storeKey },
+      revision: "b".repeat(64),
+      schedule,
+    }),
+  );
+  expect(document.finishedRunCount).toBe(5);
+  expect(document.schedule).not.toHaveProperty("runs");
+  expect(schedule).not.toHaveProperty("finishedRunCount");
+});
+
 function hooks(): ScheduleRuntimeHooks {
   return {
     requested: (schedule) => ({ requestedTarget: schedule.target }),

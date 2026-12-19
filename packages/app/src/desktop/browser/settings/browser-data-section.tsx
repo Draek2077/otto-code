@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -57,9 +58,9 @@ export function BrowserDataSection() {
       <View style={settingsStyles.card}>
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <SettingsLabel style={settingsStyles.rowTitle}>
               {t("settings.general.browserData.siteData")}
-            </Text>
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>
               {t("settings.general.browserData.description")}
             </Text>

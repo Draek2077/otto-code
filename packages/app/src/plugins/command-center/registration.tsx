@@ -10,7 +10,7 @@ import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
 import { createPluginClientStateSource } from "../client-state/source";
 import { hostIdFromPathname } from "../routes";
-import { useInstalledPlugins } from "../registry";
+import { useLaunchablePlugins } from "@/otto/ui/use-launchable-plugins"; // OTTO(visualizer)
 import { buildPluginCommandCenterContributions } from "./contributions";
 import { getFocusedAgentId } from "./context";
 import { createPluginNavigation } from "../navigation";
@@ -38,7 +38,7 @@ export function PluginCommandCenterActions() {
     );
   });
   const client = useHostRuntimeClient(serverId ?? "");
-  const installed = useInstalledPlugins();
+  const installed = useLaunchablePlugins(); // OTTO(visualizer)
   const plugins = useMemo(
     () => installed.filter((plugin) => plugin.serverId === serverId),
     [installed, serverId],

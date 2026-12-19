@@ -2,10 +2,25 @@ import {
   workflowRefKey,
   type WorkflowScope,
   type WorkflowEntry,
+  type WorkflowRef,
   type WorkflowAuthoredDocument,
 } from "@getpaseo/plugin/otto/workflows";
 import { WorkflowDraft } from "./draft";
 const owners = new WeakMap<object, Map<string, { surface: string; model: WorkflowDraft }>>();
+// A local document's ID is editable. Match the source used when opening the
+// editor, never the current text in the Document ID field.
+export function workflowDraftKey(
+  scope: WorkflowScope,
+  surface: string,
+  source: WorkflowRef | WorkflowAuthoredDocument,
+) {
+  return JSON.stringify([
+    scope.hostId,
+    scope.projectId,
+    surface,
+    "scope" in source ? workflowRefKey(source) : [source.kind, source.value.id],
+  ]);
+}
 export function draftFor(
   owner: object,
   scope: WorkflowScope,
@@ -18,12 +33,7 @@ export function draftFor(
     store = new Map();
     owners.set(owner, store);
   }
-  const key = JSON.stringify([
-    scope.hostId,
-    scope.projectId,
-    surface,
-    origin ? workflowRefKey(origin.ref) : [document.kind, document.value.id],
-  ]);
+  const key = workflowDraftKey(scope, surface, origin?.ref ?? document);
   const found = store.get(key);
   if (found) return found.model;
   if (store.size >= 16) {
@@ -51,13 +61,18 @@ export function workflowDrafts(owner: object, scope: WorkflowScope, surface: str
     )
     .map((item) => item.model);
 }
-export function discardWorkflowDraft(owner: object, model: WorkflowDraft) {
+export function discardWorkflowDraft(
+  owner: object,
+  model: WorkflowDraft,
+  discarded?: (key: string) => void,
+) {
   if (model.getSnapshot().busy) return false;
   const store = owners.get(owner);
   if (!store) return false;
   for (const [key, item] of store)
     if (item.model === model) {
       store.delete(key);
+      discarded?.(key);
       return true;
     }
   return false;

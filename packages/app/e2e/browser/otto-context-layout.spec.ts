@@ -6,6 +6,8 @@ import { test, expect, type Page } from "../support/fixtures";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { gotoAppShell } from "../support/helpers/app";
 import { openWorkspaceContextMenu } from "../support/helpers/sidebar";
+import { getServerId } from "../support/helpers/server-id";
+import { buildPluginSurfaceRoute } from "../../src/plugins/routes";
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
 
 async function drag(page: Page, handle: Locator, delta: { x: number; y: number }) {
@@ -24,6 +26,61 @@ async function saved(page: Page) {
     await page.evaluate(() => JSON.parse(localStorage.getItem("otto-context-layout") ?? "null")),
   );
 }
+test("standalone Context keeps the warning and actions above the summary divider", async ({
+  page,
+}) => {
+  const workspace = await seedWorkspace({
+    repoPrefix: "otto-context-standalone-",
+    title: "Reading controls fixture",
+    git: false,
+  });
+  try {
+    await writeFile(path.join(workspace.repoPath, "AGENTS.md"), "READING_CONTROLS_FIXTURE\n");
+    await page.setViewportSize({ width: 1488, height: 962 });
+    await gotoAppShell(page);
+    // A short saved summary forces the split to account for the rendered controls.
+    const preference = { version: 1, width: 320, summaryRatio: 0.2 };
+    await page.evaluate(
+      (value) => localStorage.setItem("otto-context-layout", JSON.stringify(value)),
+      preference,
+    );
+    await page.goto(
+      buildPluginSurfaceRoute(
+        getServerId(),
+        "otto-project-knowledge",
+        { kind: "surface", id: "context-management" },
+        { workspaceId: workspace.workspaceId },
+      ),
+    );
+    const surface = page.getByTestId("otto-context-management-screen").filter({ visible: true });
+    const hint = surface.getByText(/Dismissals last eight hours/);
+    const divider = surface.getByTestId("context-summary-splitter");
+    const sidebar = surface.getByTestId("context-reading-sidebar");
+    await expect(surface.getByRole("button", { name: "Profile: Everyone" })).toBeVisible();
+    await expect(divider).toBeVisible();
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(400);
+    await expect
+      .poll(async () => {
+        const warning = await hint.boundingBox();
+        const action = await surface.getByRole("button", { name: "Compact with AI" }).boundingBox();
+        const handle = await divider.boundingBox();
+        return (
+          !!warning &&
+          !!action &&
+          !!handle &&
+          Math.max(warning.y + warning.height, action.y + action.height) <= handle.y
+        );
+      })
+      .toBe(true);
+    await page.setViewportSize({ width: 1024, height: 662 });
+    await expect(divider).toHaveCount(0);
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    await expect(surface.getByRole("button", { name: "Compact with AI" })).toBeVisible();
+    expect(await saved(page)).toEqual(preference);
+  } finally {
+    await workspace.cleanup();
+  }
+});
 test("Context reading width and pane height persist; compact geometry does not reset them", async ({
   page,
 }, testInfo) => {

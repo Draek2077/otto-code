@@ -27,6 +27,9 @@ export interface SearchFieldProps {
   clearAccessibilityLabel: string;
   testID?: string;
   clearTestID?: string;
+  autoFocus?: boolean; // OTTO(settings-search): focus the Settings entry field.
+  fullWidth?: boolean; // OTTO(settings-search): align the input with compact category rows.
+  focusOnClear?: boolean; // OTTO(settings-search)
 }
 
 /**
@@ -44,6 +47,9 @@ export function SearchField({
   clearAccessibilityLabel,
   testID,
   clearTestID,
+  autoFocus, // OTTO(settings-search)
+  fullWidth, // OTTO(settings-search)
+  focusOnClear, // OTTO(settings-search)
 }: SearchFieldProps): ReactElement {
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<EditingTextInputHandle>(null);
@@ -52,15 +58,17 @@ export function SearchField({
   const handleClear = useCallback(() => {
     inputRef.current?.replaceText("");
     onChangeText("");
-  }, [onChangeText]);
+    if (focusOnClear) inputRef.current?.focus(); // OTTO(settings-search)
+  }, [focusOnClear, onChangeText]);
 
   return (
-    <View style={[styles.field, isFocused && styles.fieldFocused]}>
+    <View style={[styles.field, fullWidth && styles.fullWidth, isFocused && styles.fieldFocused]}>
       <ThemedSearch size={14} uniProps={mutedColorMapping} />
       <ThemedTextInput
         testID={testID}
         ref={inputRef}
         initialValue={value}
+        autoFocus={autoFocus} // OTTO(settings-search)
         onChangeText={onChangeText}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -103,6 +111,7 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
   },
+  fullWidth: { maxWidth: "100%" }, // OTTO(settings-search)
   fieldFocused: {
     borderColor: theme.colors.borderAccent,
     backgroundColor: theme.colors.surface2,

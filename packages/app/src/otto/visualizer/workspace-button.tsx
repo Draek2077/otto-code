@@ -10,8 +10,10 @@ import { HeaderToggleIcon } from "@/otto/ui/header-toggle-icon";
 import { useInstalledPlugin } from "@/plugins/registry";
 import { useQueryClient } from "@tanstack/react-query";
 import { APP_SETTINGS_QUERY_KEY } from "@/hooks/use-settings/storage";
+import { visualizerEnabled } from "./preferences";
 function useOpenVisualizer(serverId: string, workspaceId: string) {
-  const { settings } = useAppSettings();
+  const { settings, isLoading } = useAppSettings();
+  const plugin = useInstalledPlugin(serverId, "otto-visualizer");
   const cache = useQueryClient();
   const toast = useToast();
   const busy = useRef(false);
@@ -45,6 +47,7 @@ function useOpenVisualizer(serverId: string, workspaceId: string) {
       setPending(false);
     }
   }, [cache, serverId, workspaceId, settings.visualizerSurface, showing, toast]);
+  if (!plugin || isLoading || !visualizerEnabled(settings)) return null;
   return { showing, toggle, pending };
 }
 /** Compact navigation opens the same preferred surface. Placement stays inside Visualizer. */
@@ -55,9 +58,9 @@ export function VisualizerWorkspaceMenuItems({
   serverId: string;
   workspaceId: string;
 }) {
-  const { showing, toggle, pending } = useOpenVisualizer(serverId, workspaceId);
-  const plugin = useInstalledPlugin(serverId, "otto-visualizer");
-  if (!plugin) return null;
+  const action = useOpenVisualizer(serverId, workspaceId);
+  if (!action) return null;
+  const { showing, toggle, pending } = action;
   return (
     <DropdownMenuItem onSelect={toggle} disabled={pending}>
       {showing ? "Close Visualizer" : "Open Visualizer"}
@@ -71,9 +74,9 @@ export function VisualizerWorkspaceButton({
   serverId: string;
   workspaceId: string;
 }) {
-  const { showing, toggle, pending } = useOpenVisualizer(serverId, workspaceId);
-  const plugin = useInstalledPlugin(serverId, "otto-visualizer");
-  if (!plugin) return null;
+  const action = useOpenVisualizer(serverId, workspaceId);
+  if (!action) return null;
+  const { showing, toggle, pending } = action;
   return (
     <ToolbarButton
       label={showing ? "Close Visualizer" : "Open Visualizer"}

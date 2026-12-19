@@ -1,6 +1,11 @@
 /** Keep the Paseo handshake seam declarative and advertise only a composed owner. */
-export function ottoArtifactsAvailable(
+export function ottoArtifactCapabilities(
   runtime: { supportsBuiltinRpc?(id: string): boolean } | undefined,
 ) {
-  return runtime?.supportsBuiltinRpc?.("otto-artifacts") === true;
+  const available = runtime?.supportsBuiltinRpc?.("otto-artifacts") === true;
+  return {
+    ottoArtifacts: available,
+    ottoArtifactCreationEffort: available,
+    ottoArtifactStatusFilter: available,
+  };
 }

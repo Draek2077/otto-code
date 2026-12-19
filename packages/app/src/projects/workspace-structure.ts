@@ -2,6 +2,7 @@ import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-st
 import { projectDisplayNameFromProjectId } from "@/utils/project-display-name";
 
 export interface WorkspaceStructureHostPlacement {
+  projectOffline?: boolean; // OTTO(project-recovery): scoped to this host, never the whole group.
   serverId: string;
   projectId: string;
   iconWorkingDir: string;
@@ -159,6 +160,7 @@ function addProjectToView(input: {
     serverId,
     projectId: project.projectId,
     iconWorkingDir: project.projectRootPath,
+    ...(project.projectOffline ? { projectOffline: true } : {}), // OTTO(project-recovery)
     worktreeSupport: project.projectKind === "git" ? "supported" : "unsupported",
     customIconRevision: project.projectCustomIconRevision,
     iconRevision: project.projectIconRevision,

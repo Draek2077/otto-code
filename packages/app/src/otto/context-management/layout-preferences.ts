@@ -1,12 +1,34 @@
 export const CONTEXT_LAYOUT_KEY = "otto-context-layout";
 export const DEFAULT_CONTEXT_WIDTH = 320;
+// Both panes include a gutter. Only constrain the displayed split, so a
+// compact or hidden panel never migrates an existing width preference.
+const MIN_READING_PANE = 360;
+export const MIN_CONTEXT_SPLIT_WIDTH = 2 * MIN_READING_PANE + 1;
 export interface ContextReadingLayout {
   width: number;
   summaryRatio: number;
 }
 export function contextReadingWidth(width: number, available: number): number {
-  const maximum = Math.max(0, Math.min(720, available - Math.min(360, available / 2)));
-  return Math.min(maximum, Math.max(Math.min(240, maximum), width));
+  const minimum = Math.max(0, Math.min(MIN_READING_PANE, available / 2));
+  const maximum = Math.max(0, Math.min(720, available - minimum));
+  return Math.min(maximum, Math.max(minimum, width));
+}
+// Use spare reading space for the default and old undersized widths. A deliberate
+// splitter drag still has the full range and is the only way to save a new width.
+export function contextRestoredWidth(width: number, available: number): number {
+  const preferred = width < MIN_READING_PANE ? Math.min(520, Math.round(available * 0.45)) : width;
+  return contextReadingWidth(preferred, available);
+}
+
+// The toolbar, profile selector and warning can reflow independently of the
+// window. Keep the whole group above the handle and leave room for the tree.
+export function contextSummarySplit(height: number, controlsHeight: number, ratio: number) {
+  if (height < 640 || controlsHeight <= 0) return null;
+  const available = height - 1;
+  const minimum = controlsHeight / available;
+  const maximum = Math.min(0.8, (available - 200) / available);
+  if (minimum > maximum) return null;
+  return Math.min(maximum, Math.max(minimum, contextSummaryRatio(ratio)));
 }
 export function contextSummaryRatio(value: number): number {
   return Math.max(0.2, Math.min(0.8, value));

@@ -403,7 +403,11 @@ function ScheduleDirectory({
         key: `new-${Date.now()}`,
       });
   }, [projectChoice, guard]);
-  const close = useCallback(() => setSelection(null), []);
+  // A late completion belongs only to the selection that started it, even
+  // when another host or store has a Schedule with the same ID.
+  const close = useCallback(() => {
+    setSelection((current) => (current === selection ? null : current));
+  }, [selection]);
   const closeSelection = useCallback(async () => {
     if (await guard()) setSelection(null);
   }, [guard]);
@@ -615,6 +619,7 @@ function SelectedContent({
         <ScheduleDetail
           api={binding.api}
           reference={selection.ref}
+          onDeleted={close}
           edit={edit}
           transferred={transferred}
           refreshSignal={refreshSignal}

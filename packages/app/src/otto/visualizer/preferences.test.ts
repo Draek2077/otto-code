@@ -9,6 +9,32 @@ import {
 } from "./preferences";
 import { visualizerConfig } from "./config";
 const stored = z.object(visualizerStoredPreferences);
+it.each(["tab", "pip", "background"] as const)(
+  "honors the 0.9 device switch without clearing the saved %s placement",
+  (placement) => {
+    const preferences = {
+      visualizerSurface: placement,
+      visualizerPipOpen: placement === "pip",
+      visualizerBackgroundOpen: placement === "background",
+    };
+    expect(visualizerPlacement(stored.parse(preferences))).toBe(placement);
+    const disabled = stored.parse({ ...preferences, featureEnabled: { visualizer: false } });
+    expect(visualizerPlacement(disabled)).toBeNull();
+    expect(disabled).toMatchObject(preferences);
+    expect(
+      visualizerPlacement(stored.parse({ ...disabled, featureEnabled: { visualizer: true } })),
+    ).toBe(placement);
+  },
+);
+
+it("keeps the graph available for a missing or malformed feature switch", () => {
+  for (const featureEnabled of [undefined, null, { visualizer: "false" }, { other: false }]) {
+    expect(visualizerPlacement(stored.parse({ featureEnabled, visualizerPipOpen: true }))).toBe(
+      "pip",
+    );
+  }
+});
+
 it("retains 0.9 device identities, false choices, zero volume and exact placement fractions", () => {
   const input = {
     ...visualizerPreferenceDefaults,

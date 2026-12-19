@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as rpc from "@getpaseo/plugin/otto/architectural-views";
 import { useFetchQuery } from "@/data/query";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsExpander } from "@/otto/plugin-settings-ui";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { ViewDraftEditor } from "./draft-editor";
-import { ViewPreview } from "./preview";
+import { ViewDetailShell } from "./preview";
 import { findViewDraftModel } from "./drafts";
 import { LocalViewDraftRecovery } from "./draft-recovery";
 import { useViewClient, useViewDocument, unwrapView } from "./data";
@@ -204,13 +204,20 @@ function PublishedView({
     [document.kind, document.view.revision],
   );
   return (
-    <View style={styles.page}>
-      <ScrollView style={readerStyles.header}>
-        <View style={styles.content}>
-          <Text style={styles.title}>{document.view.title}</Text>
-          <Text
-            style={styles.muted}
-          >{`${document.view.diagramType} · ${document.kind === "revision" ? "Previous revision" : document.view.origin.location}`}</Text>
+    <ViewDetailShell
+      scope={scope}
+      identity={identity}
+      selection={selection}
+      revision={document.view.revision}
+      active={active}
+      heading={
+        <>
+          <View style={styles.row}>
+            <Text style={styles.title}>{document.view.title}</Text>
+            <Text
+              style={styles.muted}
+            >{`${document.view.diagramType} · ${document.kind === "revision" ? "Previous revision" : document.view.origin.location}`}</Text>
+          </View>
           {document.view.sourceStatus !== "current" ? (
             <Alert
               variant="warning"
@@ -224,27 +231,26 @@ function PublishedView({
           {error ? <Alert variant="error" description={error} /> : null}
           {document.kind === "published" && document.view.state === "published" ? (
             <View style={styles.row}>
-              <Button onPress={update} disabled={!active || busy || blocked}>
+              <Button size="sm" onPress={update} disabled={!active || busy || blocked}>
                 Update View
               </Button>
-              <Button variant="outline" onPress={remove} disabled={!active || busy || blocked}>
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={remove}
+                disabled={!active || busy || blocked}
+              >
                 Remove
               </Button>
             </View>
           ) : null}
-          <SettingsExpander label="Revisions">
-            <ViewHistory scope={scope} identity={identity} active={active} select={select} />
-          </SettingsExpander>
-        </View>
-      </ScrollView>
-      <ViewPreview
-        scope={scope}
-        identity={identity}
-        selection={selection}
-        revision={document.view.revision}
-        active={active}
-      />
-    </View>
+        </>
+      }
+    >
+      <SettingsExpander label="Revisions">
+        <ViewHistory scope={scope} identity={identity} active={active} select={select} />
+      </SettingsExpander>
+    </ViewDetailShell>
   );
 }
 export function ViewDetail({
@@ -327,4 +333,3 @@ export function ViewDetail({
     />
   );
 }
-const readerStyles = { header: { flexGrow: 0, maxHeight: "40%" as const } };

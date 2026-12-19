@@ -146,6 +146,16 @@ export const aggregateArtifacts = defineRpc({
   }),
   output: library,
 });
+// Older library parsers strip unknown fields. Keep a filtered read distinct even
+// when a queued request reaches a different host after the capability check.
+export const filterArtifacts = defineRpc({
+  name: "artifacts.library.filter.request",
+  input: z.union([
+    listArtifacts.input.extend({ status: ArtifactSummary.shape.status }).strict(),
+    aggregateArtifacts.input.extend({ status: ArtifactSummary.shape.status }).strict(),
+  ]),
+  output: library,
+});
 export const readArtifact = defineRpc({
   name: "artifacts.document.read.request",
   input: ArtifactRef,
@@ -176,15 +186,29 @@ export const readArtifactSource = defineRpc({
   input: ArtifactRef,
   output: result(ArtifactSourceDetails),
 });
+const creationEffort = z.string().min(1).max(256);
 export const createArtifact = defineRpc({
   name: "artifacts.document.create.request",
   input: z.object({
     scope: ArtifactScope,
     name: z.string().min(1).max(200),
     description: z.string().min(1).max(12000),
-    selection: ArtifactSelection.optional(),
+    selection: ArtifactSelection.extend({
+      thinkingOptionId: creationEffort.optional(),
+    }).optional(),
   }),
   output: result(ArtifactSummary),
+});
+export type ArtifactCreateInput = z.infer<typeof createArtifact.input>;
+
+// A queued write can reach a different host build after reconnect. An old host
+// must reject this method instead of parsing away the explicit choice.
+export const createArtifactWithEffort = defineRpc({
+  name: "artifacts.document.create_with_effort.request",
+  input: createArtifact.input.extend({
+    selection: ArtifactSelection.extend({ thinkingOptionId: creationEffort }),
+  }),
+  output: createArtifact.output,
 });
 export const changeArtifact = defineRpc({
   name: "artifacts.document.change.request",

@@ -165,6 +165,12 @@ export const ptBR: TranslationResources = {
       dropFilesHere: "Solte arquivos aqui",
       editQueuedMessage: "Editar mensagem na fila",
       sendQueuedMessageNow: "Enviar mensagem da fila agora",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "Enviar tudo",
+      moveQueuedMessageUp: "Mover mensagem da fila para antes",
+      moveQueuedMessageDown: "Mover mensagem da fila para depois",
+      queuedAttachments_one: "{{count}} anexo",
+      queuedAttachments_other: "{{count}} anexos",
       openImage: "Abrir anexo de imagem",
       removeImage: "Remover anexo de imagem",
       removeFile: "Remover anexo de arquivo",
@@ -2102,6 +2108,7 @@ export const ptBR: TranslationResources = {
     sections: {
       general: "Geral",
       chat: "Chat",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "Aparência",
       sidebar: "Barra lateral",
       terminal: "Terminal",

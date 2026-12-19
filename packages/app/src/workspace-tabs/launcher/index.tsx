@@ -12,7 +12,7 @@ import { Globe, SquarePen, SquareTerminal } from "lucide-react-native";
 import invariant from "tiny-invariant";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { resolvePluginIcon } from "@/plugins/icons";
-import { useInstalledPlugins } from "@/plugins/registry";
+import { useLaunchablePlugins } from "@/otto/ui/use-launchable-plugins"; // OTTO(visualizer)
 import { pluginPanelSupportsLocation } from "@/plugins/workspace-panels/locations";
 import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
 import type { NewTabSelection } from "@/workspace-tabs/new-tab";
@@ -107,7 +107,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
   const launcher = useContext(NewTabLauncherContext);
   invariant(launcher, "NewTabLauncherProvider is required");
   const { config } = useDaemonConfig(serverId);
-  const plugins = useInstalledPlugins();
+  const plugins = useLaunchablePlugins(); // OTTO(visualizer)
   ensurePanelsRegistered();
 
   const launchSelection = useCallback(

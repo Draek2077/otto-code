@@ -164,6 +164,12 @@ export const ar: TranslationResources = {
       dropFilesHere: "Drop files here",
       editQueuedMessage: "تحرير الرسالة في قائمة الانتظار",
       sendQueuedMessageNow: "إرسال رسالة في قائمة الانتظار الآن",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "إرسال الكل",
+      moveQueuedMessageUp: "نقل الرسالة في قائمة الانتظار إلى الأعلى",
+      moveQueuedMessageDown: "نقل الرسالة في قائمة الانتظار إلى الأسفل",
+      queuedAttachments_one: "{{count}} مرفق",
+      queuedAttachments_other: "{{count}} مرفقات",
       openImage: "فتح مرفق الصورة",
       removeImage: "إزالة مرفق الصورة",
       removeFile: "Remove file attachment",
@@ -2068,6 +2074,7 @@ export const ar: TranslationResources = {
     sections: {
       general: "عام",
       chat: "الدردشة",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "مظهر",
       sidebar: "الشريط الجانبي",
       terminal: "الطرفية",

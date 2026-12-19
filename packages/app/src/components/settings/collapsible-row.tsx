@@ -1,5 +1,14 @@
 import { ChevronRight } from "lucide-react-native";
-import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from "react";
+import { useRequestedSettingsGroup } from "@/otto/settings/search-target"; // OTTO(settings-search)
+import {
+  Children,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { mutedIconColorMapping } from "@/components/ui/icon-color";
@@ -29,7 +38,12 @@ export function SettingsCollapsibleRow({
   testID,
   children,
 }: SettingsCollapsibleRowProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  // OTTO(settings-search): a search destination can reveal a group without activating a control.
+  const requested = useRequestedSettingsGroup(label);
+  const [expanded, setExpanded] = useState(defaultExpanded || !!requested);
+  useEffect(() => {
+    if (requested) setExpanded(true);
+  }, [requested]);
   const toggle = useCallback(() => setExpanded((value) => !value), []);
   const accessibilityState = useMemo(() => ({ expanded }), [expanded]);
   // React Native Web does not map `accessibilityState.expanded` to `aria-expanded`.

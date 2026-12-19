@@ -3,6 +3,8 @@ import {
   CONTEXT_LAYOUT_KEY,
   ContextLayoutPreferences,
   contextReadingWidth,
+  contextRestoredWidth,
+  contextSummarySplit,
 } from "./layout-preferences";
 function fixture(initial: [string, string][] = []) {
   const values = new Map(initial);
@@ -92,4 +94,31 @@ test("narrow and hidden geometry is bounded without changing the saved desktop p
   expect(contextReadingWidth(720, 1000)).toBe(640);
   expect(f.model.getSnapshot().width).toBe(720);
   expect(f.writes).toEqual([]);
+});
+test("a narrow saved sidebar leaves room for controls and a readable preview without a write", async () => {
+  const raw = JSON.stringify({ version: 1, width: 240, summaryRatio: 0.35 });
+  const f = fixture([[CONTEXT_LAYOUT_KEY, raw]]);
+  await f.model.load();
+  const { width } = f.model.getSnapshot();
+  // A 1024px window with a 256px app sidebar, two 16px gutters and a 1px divider.
+  const available = 1024 - 256 - 32 - 1;
+  expect(contextRestoredWidth(width, available)).toBe(360);
+  expect(contextRestoredWidth(width, 1000)).toBe(450);
+  expect(contextRestoredWidth(width, 1240)).toBe(520);
+  expect(contextRestoredWidth(410, 1240)).toBe(410);
+  expect(contextRestoredWidth(360, 1240)).toBe(360);
+  expect(available - contextReadingWidth(720, available)).toBe(360);
+  expect(contextReadingWidth(450, 1100)).toBe(450);
+  expect(f.model.getSnapshot()).toMatchObject({ width: 240, summaryRatio: 0.35 });
+  expect(f.values.get(CONTEXT_LAYOUT_KEY)).toBe(raw);
+  expect(f.writes).toEqual([]);
+});
+test("a summary split waits for the controls and reserves space for both scroll regions", () => {
+  expect(contextSummarySplit(761, 0, 0.5)).toBeNull();
+  expect(contextSummarySplit(761, 420, 0.2)).toBeCloseTo(420 / 760);
+  expect(contextSummarySplit(761, 420, 0.8)).toBeCloseTo(560 / 760);
+  expect(contextSummarySplit(761, 560, 0.5)).toBeCloseTo(560 / 760);
+  expect(contextSummarySplit(761, 561, 0.5)).toBeNull();
+  expect(contextSummarySplit(615, 200, 0.5)).toBeNull();
+  expect(contextSummarySplit(901, 390, 0.65)).toBe(0.65);
 });

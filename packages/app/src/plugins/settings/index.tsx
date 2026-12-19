@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import type { PluginHostProps } from "@getpaseo/plugin/client";
 import { Button } from "@/components/ui/button";
+import { useRetainedPanelActive } from "@/components/retained-panel"; // OTTO(plugin-activity)
+import { useAppVisible } from "@/hooks/use-app-visible"; // OTTO(plugin-activity)
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useHostFeature } from "@/runtime/host-features";
@@ -75,6 +77,8 @@ function SettingsContent({
   const plugin = useInstalledPlugin(serverId, pluginId);
   const client = useHostRuntimeClient(serverId);
   const connected = useHostRuntimeIsConnected(serverId);
+  const retained = useRetainedPanelActive(); // OTTO(plugin-activity)
+  const visible = useAppVisible(); // OTTO(plugin-activity)
   const supported = useHostFeature(serverId, "pluginSettings");
   const compact = useIsCompactFormFactor();
   const hosts = useHosts();
@@ -120,7 +124,7 @@ function SettingsContent({
         renderError={renderError}
       >
         <PluginInstallationProvider plugin={plugin}>
-          <Component theme={theme} layout={layout} host={host} />
+          <Component theme={theme} layout={layout} host={host} active={retained && visible} />
         </PluginInstallationProvider>
       </SurfaceErrorBoundary>
     </View>

@@ -149,8 +149,12 @@ unassigned legacy transfers require an explicitly selected project on the same h
 The editor reuses Paseo's native target controls and cadence editor. Saved AI/Graph
 Workflows and project/workspace Artifacts come from their existing libraries. Workflow
 execution requires an explicit workspace and model seats. Target review captures
-authority fingerprints; a separate approval control accepts that review. Cadence preview
-uses the daemon's existing cron/time-zone implementation and displays three next fires.
+authority fingerprints; a separate approval control accepts that review. The host previews
+three cadence matches using its clock and time zone rules. The editor shows up to three
+examples within Max runs, counting an immediate attempt after saving as the first example.
+Expiry and schedule status can still prevent execution. The saved revision's finished count
+includes archived, failed and manual attempts. Older hosts may report only the archived
+prefix, so the editor can show only an upper bound in that case.
 Workflow human gates still wait for the user. Failed attempts wait for the next scheduled
 time, without automatic retries between fires. Uncertain outcomes pause for inspection.
 

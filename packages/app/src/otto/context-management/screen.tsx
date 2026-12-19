@@ -7,7 +7,7 @@ import {
 import { ProfileMemoryPane, ProfileMemorySelector } from "../agent-profiles/memory-pane";
 import { useHostFeature } from "@/runtime/host-features";
 import { Button } from "@/components/ui/button";
-import { ContextLayout } from "./layout";
+import { ContextLayout, useContextLayout } from "./layout";
 import React, {
   useCallback,
   useEffect,
@@ -34,7 +34,6 @@ import { SettingsRow } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
-import { useIsCompactFormFactor } from "@/constants/layout";
 import { ContextTree } from "./tree";
 import { styles } from "./styles";
 import { FeatureScopeSelect, featureBrowserStyles } from "../ui/feature-browser";
@@ -90,7 +89,7 @@ function ContextReportBody({
     [active, selection, writeState.busy, writeState.blocked],
   );
   useLayoutEffect(() => (active ? writeModel.activate() : undefined), [active, writeModel]);
-  const compact = useIsCompactFormFactor();
+  const { compact, measure } = useContextLayout();
   const scope = useMemo<ContextSelection>(
     () => ({
       hostId,
@@ -197,8 +196,8 @@ function ContextReportBody({
   }, []);
   const back = useCallback(() => setSelection(null), []);
   const contentVisible = report.status === "success";
-  const controls = (
-    <>
+  const overview = {
+    header: (
       <ContextControls
         active={active}
         agentId={agentId}
@@ -213,15 +212,19 @@ function ContextReportBody({
         busy={writeState.busy}
         compaction={compaction}
       />
-      <ContextReadStatus
-        notice={notice}
-        agentError={agents.error}
-        error={report.error}
-        loading={report.isLoading}
-      />
-      {contentVisible && report.data ? <ContextSummary report={report.data} /> : null}
-    </>
-  );
+    ),
+    summary: (
+      <>
+        <ContextReadStatus
+          notice={notice}
+          agentError={agents.error}
+          error={report.error}
+          loading={report.isLoading}
+        />
+        {contentVisible && report.data ? <ContextSummary report={report.data} /> : null}
+      </>
+    ),
+  };
   const tree =
     contentVisible && report.data ? (
       <ContextTree
@@ -265,13 +268,13 @@ function ContextReportBody({
   const layout = (
     <ContextLayout
       compact={compact}
-      header={controls}
+      {...overview}
       tree={!compact || !selection ? tree : null}
       detail={!compact || selection || needsContextStarter(report.data) ? detail : null}
     />
   );
   return (
-    <View style={styles.page}>
+    <View style={styles.page} onLayout={measure} testID="context-report-frame">
       <ContextWriteFeedback state={writeState} />
       <ContextCompactionGate
         scope={scope}

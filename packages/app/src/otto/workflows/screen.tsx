@@ -29,7 +29,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useWorkflowApi, WorkflowApiProvider } from "./api";
 import { workflowQueryRoot, useWorkflowObservation } from "./data";
 import { WorkflowEditor } from "./editor";
-import { draftFor } from "./draft-store";
+import { draftFor, workflowDraftKey } from "./draft-store";
 import type { WorkflowDraft } from "./draft";
 import { WorkflowDraftSurface, WorkflowDraftList } from "./draft-surface";
 import { WorkflowRun } from "./run";
@@ -46,11 +46,22 @@ type Selection =
   | { kind: "entry"; ref: WorkflowRef }
   | { kind: "draft"; document: WorkflowAuthoredDocument; key: string }
   | null;
-const kinds = [
+type LibraryKind = "definition" | "run" | "template";
+const kinds: { value: LibraryKind; label: string }[] = [
   { value: "definition", label: "AI and Graph definitions" },
   { value: "run", label: "Run history" },
   { value: "template", label: "Prompt templates" },
 ];
+function libraryKind(kind: WorkflowKind): LibraryKind {
+  return kind === "ai" || kind === "graph" ? "definition" : kind;
+}
+function selectionPrompt(kind: LibraryKind, hasItems: boolean) {
+  if (kind !== "run")
+    return "Select a saved Workflow, or create an AI Workflow, Graph or prompt template.";
+  return hasItems
+    ? "Select a run to inspect its status and results."
+    : "Runs appear here when a Workflow starts.";
+}
 function newDocument(kind: "ai" | "graph" | "template"): WorkflowAuthoredDocument {
   const id = `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     now = new Date().toISOString();
@@ -296,7 +307,7 @@ function WorkflowLibrary({
     api = useWorkflowApi(),
     compact = useIsCompactFormFactor(),
     refresh = useWorkflowObservation(scope, active);
-  const [kind, setKind] = useState("definition"),
+  const [kind, setKind] = useState<LibraryKind>(initial ? libraryKind(initial.kind) : "definition"),
     [offset, setOffset] = useState(0),
     [selection, setSelection] = useState<Selection>(
       initial ? { kind: "entry", ref: initial } : null,
@@ -308,43 +319,67 @@ function WorkflowLibrary({
     [drafts, setDrafts] = useState(false);
   const surface = workspaceId ? `workspace:${workspaceId}` : "library";
   const showDrafts = useCallback(() => setDrafts((value) => !value), []);
-  const openDraft = useCallback((model: WorkflowDraft) => {
-    setSelection({ kind: "retained", model });
-    setLaunch(null);
-    setImporting(false);
-    setGallery(false);
-    setDrafts(false);
-  }, []);
+  const discarded = useCallback(
+    (model: WorkflowDraft, key: string) => {
+      setSelection((current) => {
+        if (!current) return null;
+        if (current.kind === "retained") return current.model === model ? null : current;
+        const source = current.kind === "entry" ? current.ref : current.document;
+        return workflowDraftKey(scope, surface, source) === key ? null : current;
+      });
+    },
+    [scope, surface],
+  );
+  // Navigation changes the visible detail. Drafts remain owned by the surface's draft store.
+  const showLibrary = useCallback(
+    (target: LibraryKind, item: Selection) => {
+      if (target === kind && !item) return;
+      if (target !== kind) {
+        setKind(target);
+        setOffset(0);
+      }
+      setSelection(item);
+      setLaunch(null);
+      if (item) {
+        setImporting(false);
+        setGallery(false);
+      }
+    },
+    [kind],
+  );
+  const changeKind = useCallback((value: LibraryKind) => showLibrary(value, null), [showLibrary]);
+  const openDraft = useCallback(
+    (model: WorkflowDraft) => {
+      showLibrary(libraryKind(model.getSnapshot().document.kind), { kind: "retained", model });
+      setDrafts(false);
+    },
+    [showLibrary],
+  );
   const library = useFetchQuery({
       dataShape: "value",
       staleTimeMs: 1000,
       queryKey: [...workflowQueryRoot(scope), "library", kind, offset],
       enabled: active,
       retry: false,
-      queryFn: () =>
-        api.list({ scope, kind: kind as WorkflowKind | "definition", offset, includeLegacy: true }),
+      queryFn: () => api.list({ scope, kind, offset, includeLegacy: true }),
     }),
     templates = useTemplates(scope, active);
-  const select = useCallback((ref: WorkflowRef) => {
-    setSelection({ kind: "entry", ref });
-    setLaunch(null);
-    setImporting(false);
-    setGallery(false);
-  }, []);
-  const copy = useCallback((document: WorkflowAuthoredDocument) => {
-    setSelection({ kind: "draft", document, key: document.value.id });
-    setLaunch(null);
-    setImporting(false);
-    setGallery(false);
-  }, []);
+  const select = useCallback(
+    (ref: WorkflowRef) => {
+      showLibrary(libraryKind(ref.kind), { kind: "entry", ref });
+    },
+    [showLibrary],
+  );
+  const copy = useCallback(
+    (document: WorkflowAuthoredDocument) => {
+      showLibrary(libraryKind(document.kind), { kind: "draft", document, key: document.value.id });
+    },
+    [showLibrary],
+  );
   const ai = useCallback(() => copy(newDocument("ai")), [copy]),
     graph = useCallback(() => copy(newDocument("graph")), [copy]),
     template = useCallback(() => copy(newDocument("template")), [copy]);
-  const changeKind = useCallback((value: string) => {
-      setKind(value);
-      setOffset(0);
-    }, []),
-    next = useCallback(() => {
+  const next = useCallback(() => {
       if (library.data?.nextOffset !== null && library.data?.nextOffset !== undefined)
         setOffset(library.data.nextOffset);
     }, [library.data?.nextOffset]),
@@ -355,7 +390,6 @@ function WorkflowLibrary({
   const started = useCallback(
     (entry: WorkflowEntry) => {
       select(entry.ref);
-      setKind("run");
       void refresh();
     },
     [select, refresh],
@@ -374,9 +408,11 @@ function WorkflowLibrary({
       setSelection(null);
       setLaunch(null);
     }, []);
+  const emptyMessage = selectionPrompt(kind, !!library.data?.items.length);
   const detail = useMemo(
     () => (
       <LibraryDetail
+        emptyMessage={emptyMessage}
         launch={launch}
         selection={selection}
         owner={owner}
@@ -394,6 +430,7 @@ function WorkflowLibrary({
       />
     ),
     [
+      emptyMessage,
       launch,
       selection,
       owner,
@@ -417,7 +454,9 @@ function WorkflowLibrary({
           <Alert key={message} variant="warning" description={message} />
         ))}
         {library.data?.items.length === 0 ? (
-          <Text style={styles.muted}>No saved items in this scope.</Text>
+          <Text style={styles.muted}>
+            {kind === "run" ? "No Workflow runs in this scope." : "No saved items in this scope."}
+          </Text>
         ) : null}
         {library.data?.items.map((item) => (
           <LibraryRow
@@ -440,7 +479,7 @@ function WorkflowLibrary({
         </View>
       </View>
     ),
-    [library.error, library.data, select, selection, offset, previous, next],
+    [kind, library.error, library.data, select, selection, offset, previous, next],
   );
   return (
     <WorkflowDraftSurface.Provider value={surface}>
@@ -476,7 +515,14 @@ function WorkflowLibrary({
         </View>
         {storage ? <WorkflowProjectStorage scope={scope} active={active} /> : null}
         {drafts ? (
-          <WorkflowDraftList owner={owner} scope={scope} surface={surface} open={openDraft} />
+          <WorkflowDraftList
+            owner={owner}
+            scope={scope}
+            surface={surface}
+            active={active}
+            open={openDraft}
+            discarded={discarded}
+          />
         ) : null}
         <LibraryBody
           importing={importing}
@@ -612,6 +658,7 @@ export function WorkflowsWorkspace(props: PluginWorkspacePanelProps) {
 }
 
 function LibraryDetail({
+  emptyMessage,
   launch,
   selection,
   owner,
@@ -627,6 +674,7 @@ function LibraryDetail({
   copy,
   navigation,
 }: {
+  emptyMessage: string;
   launch: WorkflowEntry | null;
   selection: Selection;
   owner: object;
@@ -696,9 +744,7 @@ function LibraryDetail({
     );
   return (
     <View style={styles.content}>
-      <Text style={styles.muted}>
-        Select a saved Workflow, or create an AI Workflow, Graph or prompt template.
-      </Text>
+      <Text style={styles.muted}>{emptyMessage}</Text>
     </View>
   );
 }

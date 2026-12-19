@@ -1,3 +1,4 @@
+import { describeProjectOffline } from "./otto/project-recovery/availability.js"; // OTTO(project-recovery)
 import { authorProfile, metadataRoster } from "./otto/agent-profiles/author.js"; // OTTO(profile-authoring)
 import { AgentDirectory } from "./agent/directory.js";
 import { searchTimeline } from "./agent/chat-search/index.js";
@@ -5960,6 +5961,7 @@ export class Session {
     const icon = await this.projectIcons.snapshot(project);
     return {
       projectId: project.projectId,
+      projectOffline: await describeProjectOffline(project), // OTTO(project-recovery)
       ...(project.projectKey ? { projectKey: project.projectKey } : {}),
       projectDisplayName: resolveProjectDisplayName(project),
       projectCustomName: project.customName ?? null,

@@ -1,13 +1,14 @@
 import { useCallback, useContext, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useVisualizerRendererVisible } from "./use-renderer-visible";
-import { usePaneContext } from "@/panels/pane-context";
+import { usePaneContext, usePaneFocus } from "@/panels/pane-context";
 import { VisualizerBackgroundControls } from "./background-controls";
 import { VisualizerGuest } from "./guest";
 import type { VisualizerBackgroundProps } from "./background-types";
 import { useChatBackgroundPointer } from "./background-pointer.web";
 import { useVisualizerBackgroundState } from "./background-state";
 import { VisualizerBackdropPeek } from "./chat-backdrop";
+import { useChatPipInset } from "./pip-dock.web";
 const ignoreState = () => {};
 export function VisualizerBackground({
   serverId,
@@ -18,12 +19,19 @@ export function VisualizerBackground({
 }: VisualizerBackgroundProps) {
   const active = useRetainedPanelActive(),
     visible = useVisualizerRendererVisible(),
-    { tabId } = usePaneContext();
+    { tabId, host } = usePaneContext(),
+    { isWorkspaceFocused, isPaneFocused } = usePaneFocus();
   const key = `${serverId}:${workspaceId}:${tabId}`;
   const hidden = useVisualizerBackgroundState((state) => state.hidden[key] === true);
   const setHidden = useVisualizerBackgroundState((state) => state.setHidden);
   const root = useRef<HTMLDivElement | null>(null),
     foreground = useRef<HTMLDivElement | null>(null);
+  const inset = useChatPipInset(
+    root,
+    { serverId, workspaceId },
+    active && visible && isWorkspaceFocused && host === "main" && !enabled,
+    isPaneFocused,
+  );
   const [peek, setPeek] = useState(false);
   const setBackdropPeek = useContext(VisualizerBackdropPeek);
   const updatePeek = useCallback(
@@ -51,11 +59,13 @@ export function VisualizerBackground({
       minHeight: 0,
       minWidth: 0,
       position: "relative",
+      marginTop: inset?.marginTop ?? 0,
+      marginRight: inset?.marginRight ?? 0,
       zIndex: 1,
       opacity: opacity(enabled, hidden, peek),
       pointerEvents: enabled && hidden ? "none" : "auto",
     }),
-    [enabled, hidden, peek],
+    [enabled, hidden, peek, inset],
   );
   return (
     <div ref={root} style={rootStyle} data-testid="chat-visualizer-viewport">

@@ -171,6 +171,7 @@ export function normalizeWorkspaceDescriptor(
 
 export interface ProjectDescriptor {
   projectId: string;
+  projectOffline?: boolean; // OTTO(project-recovery)
   projectKey?: string | null;
   projectDisplayName: string;
   projectCustomName: string | null;
@@ -185,6 +186,7 @@ export function normalizeProjectDescriptor(
 ): ProjectDescriptor {
   return {
     projectId: payload.projectId,
+    ...(payload.projectOffline ? { projectOffline: true } : {}), // OTTO(project-recovery)
     projectKey: payload.projectKey ?? null,
     projectDisplayName: payload.projectDisplayName,
     projectCustomName: payload.projectCustomName ?? null,

@@ -40,7 +40,7 @@ export function VisualizerSurface({
   placement,
   active,
 }: VisualizerSurfaceProps) {
-  const { settings, updateSettings } = useAppSettings();
+  const { settings, updateSettings, isLoading } = useAppSettings();
   const visible = useVisualizerRendererVisible(),
     retained = useRetainedPanelActive(),
     identity = useId();
@@ -48,7 +48,8 @@ export function VisualizerSurface({
     visualizerWindowOwner.subscribe,
     visualizerWindowOwner.getSnapshot,
   );
-  const allowed = active && visible && retained && visualizerPlacement(settings) === placement;
+  const currentPlacement = isLoading ? null : visualizerPlacement(settings);
+  const allowed = active && visible && retained && currentPlacement === placement;
   useEffect(() => {
     if (allowed) return visualizerWindowOwner.retain(identity, placement === "pip" ? 100 : 10);
   }, [allowed, identity, placement]);
@@ -122,6 +123,12 @@ export function VisualizerSurface({
       setDemo(false);
     }
   }, [demo, state.openChats, state.sessions.length]);
+  if (isLoading) return null;
+  if (!currentPlacement) {
+    return (
+      <Text style={styles.caption}>Visualizer is off. Enable it in Settings → Visualizer.</Text>
+    );
+  }
   return (
     <View style={styles.root} testID={`visualizer-${placement}`}>
       <View style={placement === "pip" ? styles.pipToolbar : undefined}>

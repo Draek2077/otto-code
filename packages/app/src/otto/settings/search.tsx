@@ -1,0 +1,285 @@
+import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ScrollView, Text, View, type PressableStateCallbackType } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
+import { useTranslation } from "react-i18next";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { PageLayout } from "@/components/page-layout";
+import { SearchTarget, useSettingsTarget } from "./search-target";
+import { PressHighlight } from "@/components/ui/press-highlight";
+import { SearchField } from "@/components/ui/search-field";
+import type { AppSettings } from "@/hooks/use-settings";
+import type { SettingsView } from "@/navigation/settings-navigation";
+import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
+import type { HostFeatureName } from "@/runtime/host-features";
+import { useSessionStore } from "@/stores/session-store";
+import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import { visualizerEnabled } from "../visualizer/preferences";
+import {
+  matchingSettings,
+  settingsCatalog,
+  settingDestination,
+  settingTarget,
+  type SearchSection,
+  type SettingResult,
+} from "./search-catalog";
+
+export function useSettingsSearch({
+  sections,
+  plugins,
+  view,
+  serverId,
+  desktop,
+  settings,
+}: {
+  sections: readonly SearchSection[];
+  plugins: Parameters<typeof settingsCatalog>[0]["plugins"];
+  view: SettingsView;
+  serverId: string | null;
+  desktop: boolean;
+  settings: AppSettings;
+}) {
+  const { t } = useTranslation();
+  const { setting, addHost } = useLocalSearchParams<{ setting?: string; addHost?: string }>();
+  const flags = useSessionStore((state) =>
+    serverId ? state.sessions[serverId]?.serverInfo?.features : undefined,
+  );
+  const { items: header } = useSidebarNavItems("header");
+  const { items: footer } = useSidebarNavItems("footer");
+  const visualizer = visualizerEnabled(settings);
+  const { promptSuggestionsEnabled: suggestions, vimKeybindings: vim } = settings;
+  const rows = useMemo(() => {
+    const features = new Set<HostFeatureName>();
+    for (const [name, value] of Object.entries(flags ?? {})) {
+      if (value === true) features.add(name as HostFeatureName);
+    }
+    return settingsCatalog({
+      t,
+      sidebar: [...header, ...footer],
+      sections,
+      plugins,
+      desktop,
+      serverId,
+      features,
+      visualizer,
+      suggestions,
+      vim,
+    });
+  }, [
+    t,
+    header,
+    footer,
+    sections,
+    plugins,
+    desktop,
+    serverId,
+    flags,
+    visualizer,
+    suggestions,
+    vim,
+  ]);
+  const target = settingTarget(rows, view, setting);
+  const autoFocus =
+    !setting &&
+    !addHost &&
+    (view.kind === "root" || (view.kind === "section" && view.section === "general"));
+  return { rows, target, serverId, autoFocus };
+}
+export type SettingsSearchState = ReturnType<typeof useSettingsSearch>;
+
+export function SettingsPage({
+  item,
+  ...props
+}: ComponentProps<typeof PageLayout> & { item?: SettingResult }) {
+  const target = useSettingsTarget(item);
+  return (
+    <SearchTarget.Provider value={target}>
+      <PageLayout {...props} viewport={target ?? undefined} />
+    </SearchTarget.Provider>
+  );
+}
+
+function resultStyle({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) {
+  return [styles.result, Boolean(hovered) && styles.hovered, pressed && styles.pressed];
+}
+
+function Result({
+  row,
+  select,
+  offline,
+}: {
+  row: SettingResult;
+  select(row: SettingResult): void;
+  offline: boolean;
+}) {
+  // Host appearance belongs to the app. The remaining host rows need a live page.
+  const needsHost = row.plugin || (row.label && row.section !== "host");
+  const disabled = Boolean(row.unavailable || (offline && needsHost));
+  const press = useCallback(() => select(row), [row, select]);
+  const state = useMemo(() => ({ disabled }), [disabled]);
+  const hint = [row.description, row.unavailable, offline ? "Host disconnected" : null]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={[row.title, row.scope, row.category, row.reveal]
+        .filter(Boolean)
+        .join(", ")}
+      accessibilityHint={hint}
+      accessibilityState={state}
+      testID={"settings-search-result-" + row.id}
+      disabled={disabled}
+      onPress={press}
+      style={disabled ? styles.result : resultStyle}
+      highlightStyle={styles.pressed}
+    >
+      <Text style={[styles.title, disabled && styles.unavailable]}>{row.title}</Text>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {row.reveal ? <Text style={styles.hint}>{row.reveal}</Text> : null}
+    </PressHighlight>
+  );
+}
+
+export function SettingsSearchMenu({
+  search,
+  wide,
+  hostName,
+  addHost,
+  children,
+}: {
+  search: SettingsSearchState;
+  wide: boolean;
+  hostName?: string;
+  addHost(): void;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const scroll = useRef<ScrollView>(null);
+  const { rows, serverId, autoFocus } = search;
+  const connected = useHostRuntimeIsConnected(serverId ?? "");
+  const groups = useMemo(() => {
+    const grouped = new Map<string, SettingResult[]>();
+    for (const item of matchingSettings(rows, query)) {
+      let scope: string = item.scope;
+      if (item.scope === "Host")
+        scope = [t("settings.groups.host"), hostName].filter(Boolean).join(" · ");
+      if (item.scope === "App") scope = t("settings.groups.app");
+      const key = scope + " · " + item.category;
+      const group = grouped.get(key) ?? [];
+      group.push(item);
+      grouped.set(key, group);
+    }
+    return grouped;
+  }, [query, rows, t, hostName]);
+  const change = useCallback((text: string) => {
+    setQuery(text);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, []);
+  const select = useCallback(
+    (item: SettingResult) => {
+      const destination = settingDestination(item, serverId);
+      if (!destination) {
+        if (!serverId && item.scope === "Host" && !item.unavailable) addHost();
+        return;
+      }
+      if (wide) router.replace(destination);
+      else router.push(destination);
+    },
+    [addHost, serverId, router, wide],
+  );
+  let body = children;
+  if (query.trim()) {
+    body = (
+      <View style={styles.results} testID="settings-search-results">
+        {groups.size === 0 ? (
+          <Text accessibilityLiveRegion="polite" style={styles.hint}>
+            No settings found
+          </Text>
+        ) : null}
+        {Array.from(groups, ([key, items]) => (
+          <View key={key} style={styles.group}>
+            <Text accessibilityRole="header" style={styles.groupTitle}>
+              {key}
+            </Text>
+            {items.map((item) => (
+              <Result
+                key={item.id}
+                row={item}
+                offline={(item.scope === "Host" || !!item.plugin) && !!serverId && !connected}
+                select={select}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <>
+      <View style={styles.field}>
+        <SearchField
+          value={query}
+          onChangeText={change}
+          testID="settings-search-input"
+          clearTestID="settings-search-clear"
+          fullWidth
+          autoFocus={autoFocus}
+          focusOnClear
+          placeholder="Search settings..."
+          accessibilityLabel="Search settings"
+          clearAccessibilityLabel="Clear search"
+        />
+      </View>
+      {wide ? (
+        <ScrollView
+          ref={scroll}
+          style={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          testID="settings-sidebar-scroll-body"
+        >
+          {body}
+        </ScrollView>
+      ) : (
+        body
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create((theme) => ({
+  field: {
+    flexDirection: "row",
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[2],
+  },
+  scroll: { flex: 1 },
+  results: { padding: theme.spacing[2], gap: theme.spacing[4] },
+  group: { gap: theme.spacing[1] },
+  groupTitle: {
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[1],
+    fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  result: {
+    minHeight: { xs: 44, md: 36 },
+    justifyContent: "center",
+    padding: theme.spacing[2],
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.surface1,
+    gap: theme.spacing[1],
+  },
+  hovered: { backgroundColor: theme.colors.surface2 },
+  unavailable: { color: theme.colors.foregroundMuted },
+  pressed: { backgroundColor: theme.colors.interactionHighlight },
+  title: {
+    fontSize: theme.fontSize.base,
+    color: theme.colors.foreground,
+    fontWeight: theme.fontWeight.medium,
+  },
+  hint: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
+}));

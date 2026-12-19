@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -56,9 +57,9 @@ export function IntegrationsSection() {
           <View style={settingsStyles.rowContent}>
             <View style={styles.rowTitleRow}>
               <Terminal size={theme.iconSize.md} color={theme.colors.foreground} />
-              <Text style={settingsStyles.rowTitle}>
+              <SettingsLabel style={settingsStyles.rowTitle}>
                 {t("settings.integrations.commandLine.title")}
-              </Text>
+              </SettingsLabel>
             </View>
             <Text style={settingsStyles.rowHint}>
               {t("settings.integrations.commandLine.description")}

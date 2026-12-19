@@ -120,8 +120,67 @@ html[data-otto-view] body {
   background-image: none;
   transition: none;
 }
+/* Otto already insets the frame. Archify's standalone page also reserves
+   space under the SVG for a navigation bar that the host toolbar replaces. */
+html[data-otto-view][data-theme] body {
+  margin: 0;
+  padding: 0;
+}
+html[data-otto-view][data-theme] .diagram-container {
+  padding: ${theme.spacing[2]}px;
+}
 html[data-otto-view] .diagram-container svg {
   font-family: ${cssFontFamily(theme.fontFamily.mono)};
+}
+html[data-otto-view] .guided-view-meta {
+  flex-wrap: wrap;
+  row-gap: 0.15rem;
+}
+html[data-otto-view] #guided-view-count {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+html[data-otto-view] .guided-view-progress {
+  flex: 1 1 1rem;
+  max-width: 3.5rem;
+}
+html[data-otto-view] .guided-view-chapters {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+html[data-otto-view] .guided-view-chapters::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+html[data-otto-view] .guided-view-chapter:focus-visible { outline-offset: -2px; }
+html[data-otto-view] #guided-view-label,
+html[data-otto-view] .guided-view-chapter-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+/* The viewport here is the embedded diagram pane. Keep Archify's scrolling
+   chapter strip and give the stop count or selection delta its own row. */
+@media (max-width: 1024px) {
+  html[data-otto-view] .guided-view-chapters li {
+    /* Let three cards share a medium pane. Scroll instead of squeezing
+       the title below a readable width in smaller panes or longer guides. */
+    flex: 1 0 min(100%, clamp(7.5rem, 30%, 9rem));
+    min-width: 0;
+  }
+  html[data-otto-view] .guided-view-chapter {
+    grid-template-columns: 1.55rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+  html[data-otto-view] .guided-view-chapter-index { grid-row: 1 / 3; }
+  html[data-otto-view] .guided-view-chapter-title { align-self: start; }
+  html[data-otto-view] .guided-view-chapter-count,
+  html[data-otto-view] .guided-view-chapter-delta {
+    grid-column: 2;
+    grid-row: 2;
+    margin-left: 0;
+  }
 }
 html[data-otto-view] ::selection { background: ${tint(colors.accent, 30)}; }
 html[data-otto-view] ::-webkit-scrollbar { width: 10px; height: 10px; }

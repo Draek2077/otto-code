@@ -6,6 +6,7 @@ import type {
   ScheduleTargetSummary,
 } from "@getpaseo/plugin/otto/schedules";
 import type { ScheduleRun, ScheduleTarget } from "./types.js";
+import { countCompletedRuns } from "./lifecycle.js";
 
 /** Display projection only. Native execution config, JSON payloads and saved prompts
  * are loaded on explicit detail reads, never multiplied across a list/history page. */
@@ -56,7 +57,12 @@ export function scheduleRunSummary(run: ScheduleRun): ScheduleRunSummary {
 }
 export function scheduleDocument(entry: ScheduleEntry): ScheduleDocument {
   const { runs: _history, ...head } = entry.schedule;
-  return { ref: entry.ref, revision: entry.revision, schedule: head };
+  return {
+    ref: entry.ref,
+    revision: entry.revision,
+    schedule: head,
+    finishedRunCount: countCompletedRuns(entry.schedule),
+  };
 }
 export function scheduleListItem(
   entry: ScheduleEntry & { ambiguous: boolean },

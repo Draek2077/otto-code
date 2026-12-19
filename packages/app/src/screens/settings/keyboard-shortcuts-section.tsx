@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View, Text, type PressableStateCallbackType } from "react-native";
@@ -279,7 +280,9 @@ function ShortcutRow({
 
   return (
     <View style={rowStyle}>
-      <Text style={styles.rowLabel}>{t(row.labelKey)}</Text>
+      <SettingsLabel searchKey={row.id} style={styles.rowLabel}>
+        {t(row.labelKey)}
+      </SettingsLabel>
       <View style={styles.rowActions}>
         <View style={styles.rowKeys}>
           <ShortcutRowKeys

@@ -160,6 +160,12 @@ export const en = {
       dropFilesHere: "Drop files here",
       editQueuedMessage: "Edit queued message",
       sendQueuedMessageNow: "Send queued message now",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "Send all",
+      moveQueuedMessageUp: "Move queued message earlier",
+      moveQueuedMessageDown: "Move queued message later",
+      queuedAttachments_one: "{{count}} attachment",
+      queuedAttachments_other: "{{count}} attachments",
       openImage: "Open image attachment",
       removeImage: "Remove image attachment",
       removeFile: "Remove file attachment",
@@ -2094,6 +2100,7 @@ export const en = {
     sections: {
       general: "General",
       chat: "Chat",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "Appearance",
       sidebar: "Sidebar",
       editor: "Editor",

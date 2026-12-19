@@ -1,5 +1,5 @@
-import { useHostFeature } from "@/runtime/host-features"; // OTTO(workspace-lifecycle)
-import { openWorkspaceLifecyclePicker } from "@/otto/workspace-git/lifecycle-picker"; // OTTO(workspace-lifecycle)
+import { ReopenWorktreeMenuItem } from "@/otto/workspace-git/reopen-menu"; // OTTO(workspace-lifecycle)
+import { SidebarProjectRecovery } from "@/otto/project-recovery/action"; // OTTO(project-recovery)
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import {
   View,
@@ -550,11 +550,6 @@ function ProjectMenuItems({
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
   }, [settingsTarget]);
-  // COMPAT(ottoWorkspaceLifecycle): added v0.10.0; remove after 2027-05-20.
-  const canReopen = useHostFeature(settingsTarget?.serverId, "ottoWorkspaceLifecycle");
-  const reopen = useCallback(() => {
-    if (settingsTarget) openWorkspaceLifecyclePicker({ kind: "reopen", ...settingsTarget });
-  }, [settingsTarget]);
   const canOpenInNewWindow = getIsElectron() && projectPath.trim().length > 0;
   const handleOpenInNewWindow = useCallback(() => {
     const trimmedPath = projectPath.trim();
@@ -579,16 +574,12 @@ function ProjectMenuItems({
           {t("sidebar.project.actions.openSettings")}
         </ProjectMenuItem>
       ) : null}
-      {canReopen ? (
-        <ProjectMenuItem
-          surface={surface}
-          testID={`sidebar-project-menu-reopen-${projectViewKey}`}
-          onSelect={reopen}
-        >
-          Reopen worktree…
-        </ProjectMenuItem>
-      ) : null}
       {/* OTTO(workspace-lifecycle) */}
+      <ReopenWorktreeMenuItem
+        surface={surface}
+        settingsTarget={settingsTarget}
+        testID={`sidebar-project-menu-reopen-${projectViewKey}`}
+      />
       {canOpenInNewWindow ? (
         <ProjectMenuItem
           surface={surface}
@@ -1848,6 +1839,8 @@ function ProjectBlock({
         dragHandleProps={dragHandleProps}
       />
 
+      {/* OTTO(project-recovery): keep recovery accessible even in a collapsed or empty group. */}
+      <SidebarProjectRecovery hosts={project.hosts} badges={hostBadgeByServerId} />
       {projectChildren}
     </View>
   );

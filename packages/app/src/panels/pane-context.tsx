@@ -1,4 +1,5 @@
-import React, { createContext, useContext, type ReactNode } from "react";
+import React, { useContext, type ReactNode } from "react";
+import { PaneContext, PaneFocusContext } from "@/otto/dev-pane-contexts"; // OTTO(visualizer): keep retained panel consumers paired with reloaded web dev providers.
 import invariant from "tiny-invariant";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
@@ -31,8 +32,6 @@ export interface PaneFocusContextValue {
   focusPane: () => void;
 }
 
-const PaneContext = createContext<PaneContextValue | null>(null);
-const PaneFocusContext = createContext<PaneFocusContextValue | null>(null);
 const noopFocusPane = () => {};
 
 export function createPaneFocusContextValue(input: {

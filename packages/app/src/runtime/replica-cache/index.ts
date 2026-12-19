@@ -328,6 +328,7 @@ const StoredWorkspaceSchema = z.strictObject({
 
 const StoredProjectSchema = z.strictObject({
   projectId: z.string(),
+  projectOffline: z.boolean().optional(), // OTTO(project-recovery)
   projectKey: z.string().optional(),
   projectDisplayName: z.string(),
   projectCustomName: z.string().nullable(),
@@ -732,6 +733,7 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
 function serializeProject(project: ProjectDescriptor): StoredProject {
   return {
     projectId: project.projectId,
+    ...(project.projectOffline ? { projectOffline: true } : {}), // OTTO(project-recovery)
     ...(project.projectKey ? { projectKey: project.projectKey } : {}),
     projectDisplayName: project.projectDisplayName,
     projectCustomName: project.projectCustomName,

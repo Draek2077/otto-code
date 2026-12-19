@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Text, View } from "react-native";
 import { usePaseo, useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
@@ -7,6 +15,7 @@ import {
   type ArtifactRef,
   type ArtifactCommand,
   type ArtifactDocument,
+  type ArtifactSummary,
 } from "@getpaseo/plugin/otto/artifacts";
 import { useFetchQuery } from "@/data/query";
 import { Field, FormTextInput } from "@/components/ui/form-field";
@@ -106,6 +115,8 @@ function consent(command: ArtifactCommand) {
 }
 interface DetailProps {
   reference: ArtifactRef;
+  listedRevision?: string;
+  onSummary?(summary: ArtifactSummary): void;
   draftSurface: string;
   projectLabel?: string;
   active: boolean;
@@ -113,18 +124,23 @@ interface DetailProps {
   closed(): void;
   navigation: PluginSurfaceProps["navigation"];
 }
+export function artifactDocumentKey(reference: ArtifactRef) {
+  return [
+    "ottoArtifacts",
+    reference.scope.hostId,
+    "document",
+    reference.scope.target.kind,
+    reference.scope.target.id,
+    reference.location,
+    reference.id,
+  ] as const;
+}
 export function ArtifactDetail(props: DetailProps) {
   const read = useRpc(readArtifact);
   const query = useFetchQuery({
     dataShape: "value",
     staleTimeMs: 1000,
-    queryKey: [
-      "ottoArtifacts",
-      props.reference.scope.hostId,
-      props.reference.scope.target.id,
-      props.reference.location,
-      props.reference.id,
-    ],
+    queryKey: artifactDocumentKey(props.reference),
     enabled: props.active,
     retry: false,
     refetchInterval: props.active ? 5000 : false,
@@ -134,9 +150,25 @@ export function ArtifactDetail(props: DetailProps) {
       return result.value;
     },
   });
+  // A library poll can see a completed run before the document poll. Read the
+  // full document once per changed listing, never infer runs or HTML from a card.
+  const listed = useRef(props.listedRevision);
+  const { data, isFetching, refetch } = query;
+  useEffect(() => {
+    if (!props.active || isFetching || listed.current === props.listedRevision) return;
+    listed.current = props.listedRevision;
+    if (props.listedRevision && props.listedRevision !== data?.artifact.revision) void refetch();
+  }, [props.active, props.listedRevision, isFetching, data, refetch]);
   if (query.error) return <Alert variant="error" description={query.error.message} />;
-  if (!query.data) return <Text style={styles.muted}>Loading artifact...</Text>;
-  return <ArtifactDetailBody {...props} document={query.data} />;
+  // A previous selection's cached document may predate the card we just opened.
+  if (
+    !data ||
+    (!query.isFetchedAfterMount &&
+      props.listedRevision &&
+      data.artifact.revision !== props.listedRevision)
+  )
+    return <Text style={styles.muted}>Loading artifact...</Text>;
+  return <ArtifactDetailBody {...props} document={data} />;
 }
 function useArtifactActions(props: DetailProps & { document: ArtifactDocument }) {
   const owner = usePaseo(),
@@ -148,10 +180,16 @@ function useArtifactActions(props: DetailProps & { document: ArtifactDocument })
     [owner, key, props.document],
   );
   const state = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (props.active) return draft.activate();
   }, [draft, props.active]);
-  useEffect(() => draft.external(props.document), [draft, props.document]);
+  useLayoutEffect(() => draft.external(props.document), [draft, props.document]);
+  const { onSummary } = props;
+  // A retained draft can still hold the previous run on mount. Publish the
+  // saved snapshot after applying the read, without rebasing unsaved fields.
+  useLayoutEffect(() => {
+    onSummary?.(draft.getSnapshot().latest.artifact);
+  }, [draft, state.latest, onSummary]);
   const refreshRead = useCallback(async () => {
     const result = await read(props.reference);
     if (!result.ok) throw new Error(result.error.message);
@@ -260,6 +298,9 @@ function ArtifactDetailBody(props: DetailProps & { document: ArtifactDocument })
   const [feedback, setFeedback] = useState("");
   const saved = state.latest,
     artifact = saved.artifact;
+  // A missing file is expected during generation. Rejected output carries a host warning.
+  const previewPending =
+    artifact.status === "generating" && !artifact.previewAvailable && artifact.error === null;
   const disabled = state.busy || state.blocked || !props.active;
   const save = useCallback(
     () =>
@@ -407,7 +448,11 @@ function ArtifactDetailBody(props: DetailProps & { document: ArtifactDocument })
           <ArtifactHtmlView key={state.epoch} html={saved.html} />
         </View>
       ) : (
-        <Text style={styles.muted}>No safe preview is available.</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.muted}>
+          {previewPending
+            ? "Generating artifact. No preview yet."
+            : "No safe preview is available."}
+        </Text>
       )}
       <DraftField draft={draft} field="name" label="Artifact name" />
       <DraftField draft={draft} field="description" label="Description" multiline />

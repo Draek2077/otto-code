@@ -9,6 +9,7 @@ import {
   createPersistedWorkspaceRecord,
 } from "../../workspace-registry.js";
 import { KnowledgeDaemonService } from "./host.js";
+import { digest } from "./markdown-page.js";
 import { createKnowledgeTools } from "./tools.js";
 import {
   mutateKnowledge,
@@ -31,6 +32,117 @@ import {
 
 const parent = fileURLToPath(new URL("../../../../../../.tmp/knowledge-host/", import.meta.url));
 const roots: string[] = [];
+
+const firstEvent = `- time: "2026-01-01T00:00:00Z"
+  kind: "decision"
+  summary: "Initial observation"
+`;
+const globEvent = String.raw`- time: "2026-01-02T00:00:00Z"
+  kind: "evidence"
+  summary: "Checked \"fixtures/\*.json\" and logs/\*.txt"
+  future_field: [retained]
+`;
+
+async function findingFixture(timeline: string) {
+  const f = await fixture();
+  const directory = path.join(f.repo, ".otto", "knowledge", "findings");
+  await mkdir(directory, { recursive: true });
+  const file = path.join(directory, "sample.md");
+  const raw = `---
+id: "sample"
+kind: "finding"
+title: "Sample finding"
+status: "proposed"
+tags: []
+created_at: "2026-01-01T00:00:00Z"
+updated_at: "2026-01-02T00:00:00Z"
+---
+
+# Sample finding
+
+<!-- compiled_truth -->
+
+Original statement
+
+## Timeline
+
+${timeline}`;
+  await writeFile(file, raw);
+  return { ...f, file, raw };
+}
+
+it.each([
+  ["Markdown escapes in a quoted summary", firstEvent + globEvent],
+  [
+    "a repeated history prefix",
+    firstEvent + "\n## Timeline\n\n" + firstEvent + globEvent.replaceAll("\\*", "*"),
+  ],
+])("reads a 0.9 finding with %s without conversion or loss of history", async (_, timeline) => {
+  const f = await findingFixture(timeline);
+  const target = { kind: "finding", id: "sample" } as const;
+  const revision = digest(f.raw);
+  expect(
+    await f.host.invoke(readKnowledgeCatalog.name, { ...f.catalogInput, query: "sample" }),
+  ).toMatchObject({
+    ok: true,
+    value: { total: 1, records: [{ ...target, status: "proposed", revision }] },
+  });
+  expect(await f.host.invoke(readKnowledgePage.name, { scope: f.scope, ...target })).toMatchObject({
+    ok: true,
+    value: { statement: "Original statement", timeline, revision },
+  });
+  expect(await f.host.invoke(inspectKnowledgeFormat.name, { scope: f.scope })).toMatchObject({
+    ok: true,
+    value: { required: false, count: 0, changes: [] },
+  });
+  expect(await readFile(f.file, "utf8")).toBe(f.raw);
+  expect(await readdir(path.join(f.repo, ".otto"))).toEqual(["knowledge"]);
+  const edited = await f.host.service.appendEvidence({
+    ...target,
+    projectId: "project-a",
+    expectedRevision: revision,
+    text: "New observation",
+  });
+  expect(edited.timeline).toBe(
+    timeline +
+      '- time: "2026-10-24T17:00:00.000Z"\n  kind: "evidence"\n  summary: "New observation"\n',
+  );
+  const revised = await f.host.service.updateTruth({
+    ...target,
+    projectId: "project-a",
+    expectedRevision: edited.revision,
+    statement: "Revised statement",
+    reason: "Clarified the finding",
+  });
+  expect(revised.statement).toBe("Revised statement");
+  expect(revised.timeline.slice(0, edited.timeline.length)).toBe(edited.timeline);
+});
+
+it.each([
+  ["unrelated escape", globEvent.replace("\\*", "\\q")],
+  ["escape outside the summary", globEvent + '  source: "bad\\*"\n'],
+  ["duplicate key", globEvent + '  kind: "note"\n'],
+  ["invalid event time", globEvent.replace("2026-01-02", "invalid")],
+  ["unclosed quote", firstEvent + globEvent.replace('txt"', "txt")],
+  ["identical histories with no new event", firstEvent + "\n## Timeline\n\n" + firstEvent],
+  [
+    "different histories",
+    firstEvent + "\n## Timeline\n\n" + firstEvent.replace("Initial", "Other") + firstEvent,
+  ],
+])("reports the file for %s during inspection and catalog reads", async (_, timeline) => {
+  const f = await findingFixture(timeline);
+  const failure = {
+    ok: false,
+    error: { code: "invalid", message: expect.stringContaining("sample.md") },
+  };
+  expect(await f.host.invoke(readKnowledgeCatalog.name, f.catalogInput)).toMatchObject(failure);
+  expect(await f.host.invoke(inspectKnowledgeFormat.name, { scope: f.scope })).toMatchObject(
+    failure,
+  );
+  expect(await readFile(f.file, "utf8")).toBe(f.raw);
+  expect(await readdir(path.join(f.repo, ".otto"))).toEqual(["knowledge"]);
+});
+
 it("loads project settings independently of invalid article history without rewriting it", async () => {
   const f = await fixture();
   const directory = path.join(f.repo, ".otto", "knowledge", "findings");

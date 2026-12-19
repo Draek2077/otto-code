@@ -164,6 +164,12 @@ export const zhCN: TranslationResources = {
       dropFilesHere: "Drop files here",
       editQueuedMessage: "编辑排队消息",
       sendQueuedMessageNow: "立即发送排队消息",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "全部发送",
+      moveQueuedMessageUp: "将排队消息前移",
+      moveQueuedMessageDown: "将排队消息后移",
+      queuedAttachments_one: "{{count}} 个附件",
+      queuedAttachments_other: "{{count}} 个附件",
       openImage: "打开图片附件",
       removeImage: "移除图片附件",
       removeFile: "Remove file attachment",
@@ -2047,6 +2053,7 @@ export const zhCN: TranslationResources = {
     sections: {
       general: "通用",
       chat: "聊天",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "外观",
       sidebar: "侧边栏",
       terminal: "终端",

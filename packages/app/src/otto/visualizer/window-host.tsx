@@ -29,7 +29,13 @@ export function VisualizerWindowHost() {
   if (placement !== "pip" || !active) return null;
   return (
     <Suspense fallback={null}>
-      <Frame preferences={settings} save={save} shown={visible}>
+      <Frame
+        serverId={active.serverId}
+        workspaceId={active.workspaceId}
+        preferences={settings}
+        save={save}
+        shown={visible}
+      >
         {error ? <Alert variant="error" description={error} /> : null}
         {visible ? (
           <Surface

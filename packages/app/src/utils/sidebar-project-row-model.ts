@@ -89,6 +89,7 @@ function resolveNewWorkspaceTarget(
 ): SidebarProjectHostTarget | null {
   let fallbackTarget: SidebarProjectHostTarget | null = null;
   for (const host of project.hosts) {
+    if (host.projectOffline) continue; // OTTO(project-recovery): never offer creation in a missing folder.
     if (
       host.worktreeSupport === "unsupported" &&
       !supportsMultiplicityByServerId.get(host.serverId)

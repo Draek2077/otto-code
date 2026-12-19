@@ -8,6 +8,7 @@ export const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[3],
   },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: theme.spacing[2] },
+  statusFilter: { maxWidth: "100%", flexWrap: "wrap" },
   columns: {
     flex: 1,
     minHeight: 0,

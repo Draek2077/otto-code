@@ -38,6 +38,37 @@ test("creation inspection is read-only, origin-bound and never admits an executi
   }
 });
 
+test("a Monday preview still shows three dates after a failed manual attempt consumes the limit", async () => {
+  const f = await scheduleApiFixture();
+  try {
+    const cadence = { type: "cron" as const, expression: "0 9 * * 1", timezone: "UTC" };
+    const created = await f.create({ draft: { ...f.draft, cadence, maxRuns: 1 } });
+    f.runner.mockRejectedValueOnce(new Error("Synthetic failure"));
+    const manual = await f.scheduler.runOnce(created.ref.id);
+    expect(manual.runs).toMatchObject([{ status: "failed" }]);
+    expect(manual.status).toBe("active");
+    await f.scheduler.tick();
+    expect(await f.scheduler.inspect(created.ref.id)).toMatchObject({
+      status: "completed",
+      nextRunAt: null,
+    });
+    const from = "2026-11-08T00:00:00.000Z";
+    expect(
+      await f.api.invoke(previewScheduleCadence.name, { scope: f.scope, cadence, from }),
+    ).toEqual({
+      ok: true,
+      value: {
+        from,
+        timezone: "UTC",
+        next: ["2026-11-09T09:00:00.000Z", "2026-11-16T09:00:00.000Z", "2026-11-23T09:00:00.000Z"],
+      },
+    });
+    expect(f.runner).toHaveBeenCalledTimes(1);
+  } finally {
+    await f.cleanup();
+  }
+});
+
 test("cadence preview uses the real clock rules, timezone and exact supplied instant without writes", async () => {
   const f = await scheduleApiFixture();
   try {

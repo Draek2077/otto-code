@@ -19,7 +19,11 @@ import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import { gotoAppShell } from "../support/helpers/app";
 import { openWorkspaceContextMenu } from "../support/helpers/sidebar";
 import { getServerId } from "../support/helpers/server-id";
-import { callKnowledgeMcp, openKnowledgeMaintenance } from "../support/helpers/otto-knowledge";
+import {
+  callKnowledgeMcp,
+  openKnowledgeMaintenance,
+  openWorkspaceKnowledge,
+} from "../support/helpers/otto-knowledge";
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
 
 async function proveHostDefaults(input: {
@@ -297,6 +301,62 @@ async function proveFormatConversion(
 }
 
 for (const compact of [false, true]) {
+  test(`Knowledge search keeps focus across catalog requests (${compact ? "compact" : "wide"})`, async ({
+    page,
+  }) => {
+    if (compact) await page.setViewportSize({ width: 390, height: 844 });
+    const project = await seedWorkspace({ repoPrefix: "otto-knowledge-search-", git: false });
+    try {
+      for (const id of ["apple", "zinc", "zebra"]) {
+        const created = await callKnowledgeMcp("manage_project_knowledge", {
+          workspaceId: project.workspaceId,
+          command: {
+            action: "create",
+            kind: "finding",
+            id,
+            title: id,
+            statement: "Search fixture",
+            tags: [],
+          },
+        });
+        expect(created).toMatchObject({ ok: true });
+      }
+      const surface = await openWorkspaceKnowledge({
+        page,
+        workspaceId: project.workspaceId,
+        compact,
+      });
+      const search = surface.getByRole("textbox", { name: "Search titles and tags" });
+      const apple = surface.getByTestId("knowledge-record-apple");
+      const zinc = surface.getByTestId("knowledge-record-zinc");
+      const zebra = surface.getByTestId("knowledge-record-zebra");
+      await expect(apple).toBeVisible();
+      await search.click();
+      // Send keys to the focused node. Locator actions would refocus a replacement input.
+      await page.keyboard.type("z");
+      await expect(apple).toHaveCount(0);
+      await expect(zinc).toBeVisible();
+      await expect(search).toBeFocused();
+      await page.keyboard.type("ebra");
+      await expect(search).toHaveValue("zebra");
+      await expect(zinc).toHaveCount(0);
+      await expect(zebra).toBeVisible();
+      await expect(search).toBeFocused();
+      await page.keyboard.type("x");
+      await expect(surface.getByText("No matching Knowledge pages.")).toBeVisible();
+      await expect(search).toBeFocused();
+      await page.keyboard.press("Backspace");
+      await expect(zebra).toBeVisible();
+      await expect(search).toHaveValue("zebra");
+      await expect(search).toBeFocused();
+      await surface.getByRole("button", { name: "Clear", exact: true }).click();
+      await expect(search).toHaveValue("");
+      await expect(apple).toBeVisible();
+    } finally {
+      await project.cleanup();
+    }
+  });
+
   test(`Knowledge workspace menu, editing, MCP-shared revisions and explicit storage (${compact ? "compact" : "wide"})`, async ({
     page,
     e2eWorker,

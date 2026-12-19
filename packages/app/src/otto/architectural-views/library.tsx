@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ViewDraft, ViewScope, ViewSummary } from "@getpaseo/plugin/otto/architectural-views";
 import { Button } from "@/components/ui/button";
@@ -67,8 +67,15 @@ export function ViewLibrary({
   workspaces: { value: string; label: string }[];
   destination?: ViewDestination;
 }) {
-  const cache = useQueryClient(),
-    compact = useIsCompactFormFactor();
+  const cache = useQueryClient();
+  const [narrow, setNarrow] = useState(false);
+  const compact = useIsCompactFormFactor() || narrow;
+  const measure = useCallback((event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    // Even a desktop window can leave a small pane beside other workspace tools.
+    // Reserve the list minimum (216) and 384 for a usable detail column.
+    if (width > 0) setNarrow(width < 600);
+  }, []);
   const [selected, setSelected] = useState<ViewTarget | null>(
     destination?.identity
       ? {
@@ -168,10 +175,10 @@ export function ViewLibrary({
     />
   );
   return (
-    <View style={styles.page} testID="architectural-view-library">
+    <View style={styles.page} testID="architectural-view-library" onLayout={measure}>
       <View style={styles.toolbar}>
         <View style={styles.row}>
-          <View style={styles.spacer}>
+          <View style={styles.search}>
             <FormTextInput
               ref={input}
               initialValue=""
@@ -358,13 +365,15 @@ function LibraryLayout({
   children: ReactNode;
 }) {
   const [rows, detail] = Children.toArray(children);
-  if (compact) return detailOpen ? detail : <ScrollView>{rows}</ScrollView>;
+  // Keep the document and frame at the same React position across resizes.
   return (
     <View style={styles.columns}>
-      <ScrollView style={styles.list} testID="architectural-view-list">
-        {rows}
-      </ScrollView>
-      <View style={styles.page}>{detail}</View>
+      {!compact || !detailOpen ? (
+        <ScrollView style={compact ? styles.page : styles.list} testID="architectural-view-list">
+          {rows}
+        </ScrollView>
+      ) : null}
+      {!compact || detailOpen ? <View style={styles.page}>{detail}</View> : null}
     </View>
   );
 }

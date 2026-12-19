@@ -3,6 +3,7 @@ import { BrainSettingsEntry } from "@/otto/brain/integration/settings-entry"; //
 import { IntegrationSettingsEntry } from "@/otto/integrations/settings-entry"; // OTTO(integration): shared host authorization.
 import { SpeechSettingsEntry } from "@/otto/speech/settings-entry"; // OTTO(speech)
 import { KnowledgeSettingsEntry } from "@/otto/knowledge/settings-entry"; // OTTO(knowledge): built-in settings entry.
+import { StorageSettingsEntries } from "@/otto/settings/storage-entries"; // OTTO(storage-settings)
 import { formatPluginInstallation } from "@getpaseo/protocol/plugin-source-reference";
 import { PluginSettingsMenuItems } from "@/plugins/settings";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -538,6 +539,8 @@ export function HostPluginsPage({ serverId }: { serverId: string }) {
         <IntegrationSettingsEntry serverId={serverId} /> {/* OTTO(integration) */}
         <SpeechSettingsEntry serverId={serverId} /> {/* OTTO(speech) */}
         <KnowledgeSettingsEntry serverId={serverId} /> {/* OTTO(knowledge) */}
+        {/* OTTO(storage-settings) */}
+        <StorageSettingsEntries serverId={serverId} />
       </SettingsSection>
       {client && logsPluginId ? (
         <PluginLogsSheet

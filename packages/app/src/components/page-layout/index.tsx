@@ -12,6 +12,8 @@ interface PageLayoutProps {
   onBack?: () => void;
   testID?: string;
   titleTestID?: string;
+  // OTTO(settings-search): let a canonical row measure against its actual page on native.
+  viewport?: { scroll: React.RefObject<ScrollView | null>; content: React.RefObject<View | null> };
   /** Controls for the whole page: right of the title on desktop, in the back header on compact. */
   actions?: ReactNode;
   children: ReactNode;
@@ -27,6 +29,7 @@ export function PageLayout({
   onBack,
   testID,
   titleTestID,
+  viewport, // OTTO(settings-search)
   actions,
   children,
 }: PageLayoutProps) {
@@ -42,8 +45,18 @@ export function PageLayout({
       ) : (
         <MenuHeader borderless />
       )}
-      <ScrollView style={styles.scroll} contentContainerStyle={scrollContentStyle} testID={testID}>
-        <View style={styles.content}>
+      {/* OTTO(settings-search): expose the existing scroll owner without nesting a second one. */}
+      <ScrollView
+        ref={viewport?.scroll}
+        style={styles.scroll}
+        contentContainerStyle={scrollContentStyle}
+        testID={testID}
+      >
+        <View
+          ref={viewport?.content}
+          collapsable={viewport ? false : undefined}
+          style={styles.content}
+        >
           {showTitle ? (
             <View style={styles.titleRow} testID={titleTestID}>
               <Text style={styles.title} testID="page-title">

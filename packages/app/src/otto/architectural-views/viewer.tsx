@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   Search,
   Focus,
@@ -64,8 +64,8 @@ function Control({
     if (type !== "theme" && type !== "export") run({ type });
   }, [type, run]);
   return (
-    <ToolbarButton label={label} onPress={press} disabled={disabled} selected={selected}>
-      <Icon size={16} uniProps={iconColor} />
+    <ToolbarButton compact label={label} onPress={press} disabled={disabled} selected={selected}>
+      <Icon size={18} uniProps={iconColor} />
     </ToolbarButton>
   );
 }
@@ -126,69 +126,66 @@ function ActiveViewer({ html, theme }: { html: string; theme: Theme }) {
   return (
     <View style={styles.page}>
       <PaneContentToolbar style={styles.viewerToolbar} testID="architectural-view-toolbar">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <ToolbarControls>
-            <Control
-              label="Find"
-              type="find"
-              icon={Search}
-              selected={current?.finderOpen}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Semantic lens"
-              type="lens"
-              icon={Focus}
-              selected={current?.lensOpen}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Trace route"
-              type="route"
-              icon={Route}
-              selected={current?.routeOpen}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Overview map"
-              type="map"
-              icon={Map}
-              selected={current?.mapOpen}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Diagram guide"
-              type="guide"
-              icon={BookOpen}
-              selected={current?.guideOpen}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Zoom out"
-              type="zoomOut"
-              icon={ZoomOut}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Zoom in"
-              type="zoomIn"
-              icon={ZoomIn}
-              run={run}
-              disabled={!state.ready}
-            />
-            <Control
-              label="Fit view"
-              type="fit"
-              icon={Maximize}
-              run={run}
-              disabled={!state.ready}
-            />
+        <Text style={styles.viewerLabel}>Diagram</Text>
+        <ToolbarControls role="group" accessibilityLabel="Explore diagram" style={styles.toolGroup}>
+          <Control
+            label="Find"
+            type="find"
+            icon={Search}
+            selected={current?.finderOpen}
+            run={run}
+            disabled={!state.ready}
+          />
+          <Control
+            label="Semantic lens"
+            type="lens"
+            icon={Focus}
+            selected={current?.lensOpen}
+            run={run}
+            disabled={!state.ready}
+          />
+          <Control
+            label="Trace route"
+            type="route"
+            icon={Route}
+            selected={current?.routeOpen}
+            run={run}
+            disabled={!state.ready}
+          />
+          <Control
+            label="Overview map"
+            type="map"
+            icon={Map}
+            selected={current?.mapOpen}
+            run={run}
+            disabled={!state.ready}
+          />
+          <Control
+            label="Diagram guide"
+            type="guide"
+            icon={BookOpen}
+            selected={current?.guideOpen}
+            run={run}
+            disabled={!state.ready}
+          />
+        </ToolbarControls>
+        <ToolbarControls role="group" accessibilityLabel="Zoom and fit" style={styles.toolGroup}>
+          <Control
+            label="Zoom out"
+            type="zoomOut"
+            icon={ZoomOut}
+            run={run}
+            disabled={!state.ready}
+          />
+          <Control label="Zoom in" type="zoomIn" icon={ZoomIn} run={run} disabled={!state.ready} />
+          <Control label="Fit view" type="fit" icon={Maximize} run={run} disabled={!state.ready} />
+        </ToolbarControls>
+        {current?.motion || isWeb ? (
+          <ToolbarControls
+            role="group"
+            accessibilityLabel="Playback and export"
+            style={styles.toolGroup}
+          >
             {current?.motion ? (
               <Control
                 label={current.motion === "live" ? "Pause motion" : "Play motion"}
@@ -200,8 +197,8 @@ function ActiveViewer({ html, theme }: { html: string; theme: Theme }) {
             ) : null}
             {isWeb ? (
               <DropdownMenu>
-                <ToolbarButton kind="menu" label="Export diagram" disabled={!state.ready}>
-                  <DownloadIcon size={16} uniProps={iconColor} />
+                <ToolbarButton compact kind="menu" label="Export diagram" disabled={!state.ready}>
+                  <DownloadIcon size={18} uniProps={iconColor} />
                 </ToolbarButton>
                 <DropdownMenuContent>
                   {formats
@@ -213,7 +210,7 @@ function ActiveViewer({ html, theme }: { html: string; theme: Theme }) {
               </DropdownMenu>
             ) : null}
           </ToolbarControls>
-        </ScrollView>
+        ) : null}
       </PaneContentToolbar>
       {state.notice ? (
         <View style={styles.row}>

@@ -40,6 +40,7 @@ import type {
 } from "../otto/schedules/types.js";
 import { requirePaseoSchedule } from "../otto/schedules/legacy.js"; // OTTO(schedules): preserve the legacy runner contract.
 import {
+  countCompletedRuns,
   stampScheduleRun,
   recoverScheduleTarget,
   settleScheduleTarget,
@@ -175,13 +176,6 @@ function normalizeMaxRuns(value: number | null | undefined): number | null {
     throw new Error("maxRuns must be a positive integer");
   }
   return value;
-}
-
-function countCompletedRuns(schedule: StoredSchedule): number {
-  return (
-    (schedule.otto?.history?.count ?? 0) +
-    schedule.runs.filter((run) => run.status !== "running").length
-  ); // OTTO(schedules): archived terminal attempts still consume the lifetime run limit.
 }
 
 function shouldArchiveScheduleRunWorkspace(input: {

@@ -16,6 +16,7 @@ import {
   type KnowledgeReplacementPorts,
 } from "./knowledge-files.js";
 import { assertSafeSegment, type KnowledgeStore } from "./store-resolver.js";
+import { KnowledgePageInvalidError } from "./knowledge-service.js";
 
 const MARKER = "knowledge/.project-knowledge-json-migrated";
 const MAX_BYTES = 67108864;
@@ -146,8 +147,16 @@ function markdownConversions({
     const raw = file.bytes.toString("utf8");
     try {
       value = parseKnowledgePage(raw).metadata;
-    } catch {
-      const converted = convertLegacyMarkdown(raw);
+    } catch (canonicalError) {
+      let converted: LegacyConversion;
+      try {
+        converted = convertLegacyMarkdown(raw);
+      } catch (legacyError) {
+        throw new KnowledgePageInvalidError(
+          path.relative(context.store.base, file.file),
+          new AggregateError([canonicalError, legacyError]),
+        );
+      }
       value = converted;
       conversions.push({
         source: file,

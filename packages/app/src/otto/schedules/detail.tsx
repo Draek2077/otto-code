@@ -248,11 +248,11 @@ function DetailActions({
   const transfer = useCallback(() => {
     if (state.document) transferred(state.document);
   }, [state.document, transferred]);
-  const disabled = lane.busy || lane.blocked || state.deleted || !state.document;
+  const disabled = lane.busy || lane.blocked || !state.document;
   // Background observation must not disable a navigation press between pointer
   // down and up. A transfer/editor captures this document and the host still
   // checks its revision; pending writes and unknown outcomes remain fenced.
-  const navigationDisabled = lane.writing || lane.blocked || state.deleted || !state.document;
+  const navigationDisabled = lane.writing || lane.blocked || !state.document;
   return (
     <View style={styles.contentGap}>
       <View style={styles.actions}>
@@ -283,9 +283,6 @@ function DetailActions({
       </View>
       {lane.error ? <Alert variant="error" description={lane.error} /> : null}
       {lane.message ? <Alert description={lane.message} /> : null}
-      {state.deleted ? (
-        <Alert description="Schedule deleted. Refresh the list to choose another record." />
-      ) : null}
       {state.acceptedRunId ? (
         <Text selectable style={styles.code}>{`Accepted run ${state.acceptedRunId}`}</Text>
       ) : null}
@@ -295,12 +292,14 @@ function DetailActions({
 export function ScheduleDetail({
   api,
   reference,
+  onDeleted,
   edit,
   transferred,
   refreshSignal,
 }: {
   api: ScheduleApi;
   reference: ScheduleRef;
+  onDeleted(): void;
   edit(document: ScheduleDocument): void;
   transferred(document: ScheduleDocument): void;
   refreshSignal: number;
@@ -314,11 +313,17 @@ export function ScheduleDetail({
   }, [model, active]);
   const observed = useRef(refreshSignal);
   useEffect(() => {
+    // A library change may have arrived while the delete was in flight.
+    // Its queued refresh must not inspect an origin the host just removed.
+    if (state.deleted) {
+      onDeleted();
+      return;
+    }
     if (!active || lane.busy || observed.current === refreshSignal) return;
     observed.current = refreshSignal;
-    // A read cannot acknowledge an uncertain write or authorize replay.
-    void model.refresh();
-  }, [model, active, lane.busy, refreshSignal]);
+    // Keep the original warning until the user explicitly inspects an uncertain write.
+    if (!lane.blocked) void model.refresh();
+  }, [model, active, lane.busy, lane.blocked, refreshSignal, state.deleted, onDeleted]);
   const previous = useCallback(
     () => model.page(Math.max(0, state.offset - state.pageSize)),
     [model, state.offset, state.pageSize],
@@ -328,6 +333,7 @@ export function ScheduleDetail({
     [model, state.offset, state.pageSize],
   );
   const pageSize = useCallback((value: string) => model.pageSize(Number(value)), [model]);
+  if (state.deleted) return null;
   const document = state.document;
   return (
     <ScrollView style={styles.pane} contentContainerStyle={styles.content}>

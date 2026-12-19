@@ -27,6 +27,12 @@ export const styles = StyleSheet.create((theme) => ({
   readingDetail: { flex: 1, minWidth: 0, minHeight: 0, paddingLeft: theme.spacing[3] },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[2] },
   caption: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
+  warningHint: {
+    paddingHorizontal: theme.spacing[3],
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
+    lineHeight: Math.round(theme.fontSize.base * 1.4),
+  },
   code: {
     backgroundColor: theme.colors.terminal.background,
     color: theme.colors.foreground,

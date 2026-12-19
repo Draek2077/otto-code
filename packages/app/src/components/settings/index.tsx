@@ -1,7 +1,10 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import {
   Children,
+  createContext,
   isValidElement,
   useCallback,
+  useContext,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -27,6 +30,10 @@ import { settingsStyles } from "@/styles/settings";
 export { SettingsGroup } from "./headings/settings-group";
 export { SettingsSection } from "./headings/settings-section";
 export { SettingsCollapsibleRow } from "./collapsible-row";
+
+// OTTO(context-management): narrow reading panes can opt into wrapping rows
+// independently of the window breakpoint, including contributed selectors.
+export const CompactSettingsRows = createContext(false);
 
 interface AppSettingsRowProps extends Omit<SettingsRowProps, "hint"> {
   hint?: ReactNode;
@@ -57,17 +64,23 @@ export function SettingsRow({
   testID,
 }: AppSettingsRowProps) {
   const compact = useIsCompactFormFactor();
-  const rowStyle = useMemo(() => [settingsStyles.row, compact && styles.compactRow], [compact]);
+  const wrap = useContext(CompactSettingsRows);
+  const rowStyle = useMemo(
+    () => [settingsStyles.row, compact && styles.compactRow, wrap && styles.wrappingRow],
+    [compact, wrap],
+  );
   return (
     <View style={rowStyle} testID={testID}>
       <View style={styles.label}>
         {labelAccessory ? (
           <View style={styles.labelRow}>
-            <Text style={[settingsStyles.rowTitle, styles.accessoryLabel]}>{label}</Text>
+            <SettingsLabel style={[settingsStyles.rowTitle, styles.accessoryLabel]}>
+              {label}
+            </SettingsLabel>
             {labelAccessory}
           </View>
         ) : (
-          <Text style={settingsStyles.rowTitle}>{label}</Text>
+          <SettingsLabel style={settingsStyles.rowTitle}>{label}</SettingsLabel>
         )}
         {typeof hint === "string" ? <Text style={settingsStyles.rowHint}>{hint}</Text> : hint}
         {error ? (
@@ -76,7 +89,9 @@ export function SettingsRow({
           </Text>
         ) : null}
       </View>
-      {children ? <View style={styles.control}>{children}</View> : null}
+      {children ? (
+        <View style={wrap ? styles.wrappingControl : styles.control}>{children}</View>
+      ) : null}
     </View>
   );
 }
@@ -118,11 +133,13 @@ export function SettingsSelect<Value extends string>({
   disabled,
   ...row
 }: SettingsSelectProps<Value>) {
+  const wrap = useContext(CompactSettingsRows);
   const selectedLabel = options.find((option) => option.value === value)?.label ?? value;
   return (
     <SettingsRow {...row}>
       <DropdownMenu>
         <DropdownTrigger
+          multiline={wrap}
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel={`${row.label}: ${selectedLabel}`}
@@ -194,6 +211,12 @@ export function SettingsAction({ actionLabel, onPress, disabled, ...row }: Setti
 
 const styles = StyleSheet.create((theme) => ({
   compactRow: { flexWrap: "wrap", gap: theme.spacing[3] },
+  wrappingRow: {
+    flexWrap: "wrap",
+    rowGap: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+  },
   label: { flexGrow: 1, flexShrink: 1, flexBasis: 160, marginRight: theme.spacing[3] },
   labelRow: {
     flexDirection: "row",
@@ -203,5 +226,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   accessoryLabel: { flexShrink: 1, minWidth: 0 },
   control: { flexShrink: 1, maxWidth: "100%" },
+  wrappingControl: { flexShrink: 0, maxWidth: "100%" },
   input: { minWidth: 180 },
 }));

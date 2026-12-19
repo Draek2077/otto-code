@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { parseDocument } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, type Document } from "yaml";
 import { z } from "zod";
 import { removeWikiLinksTo } from "./links.js";
 import { knowledgeHeadingOffsets } from "./markdown-structure.js";
@@ -63,11 +63,7 @@ export function parseKnowledgePage(raw: string): KnowledgePage {
   const document = parseDocument(parts.frontmatter, { uniqueKeys: true });
   if (document.errors.length) throw new Error("Invalid Knowledge frontmatter");
   const metadata = metadataSchema.parse(document.toJS());
-  const timeline = parseDocument(parts.timeline, { uniqueKeys: true });
-  if (timeline.errors.length) throw new Error("Invalid Knowledge timeline");
-  if (parts.timeline.trim()) {
-    timelineSchema.parse(timeline.toJS());
-  }
+  // splitPage validates the complete timeline when choosing its boundary.
   return { metadata, statement: parts.statement, timeline: parts.timeline, revision: digest(raw) };
 }
 
@@ -93,7 +89,8 @@ function splitPage(raw: string): PageParts {
   const valid = candidates.filter((offset) =>
     validTimeline(content.slice(offset + timelinePrefixLength)),
   );
-  if (valid.length !== 1) throw new Error("Invalid or ambiguous Knowledge timeline boundaries");
+  if (valid.length !== 1 && !repeatedHistory(content, valid))
+    throw new Error("Invalid or ambiguous Knowledge timeline boundaries");
   const offset = valid[0];
   return {
     frontmatter: match[1],
@@ -103,12 +100,49 @@ function splitPage(raw: string): PageParts {
   };
 }
 
+// COMPAT(knowledgeRepeatedHistory): added in v0.10.0, remove after 2027-04-24.
+// Some 0.9 pages repeat the entire history before appending another event.
+// Both suffixes parse because the second heading is a YAML comment. Keep the
+// first boundary and all original history, including the repeated block.
+function repeatedHistory(content: string, offsets: number[]): boolean {
+  if (offsets.length !== 2) return false;
+  const first = content.slice(offsets[0] + timelinePrefixLength, offsets[1] - 1);
+  const second = content.slice(offsets[1] + timelinePrefixLength);
+  return (
+    first.startsWith("- time: ") && second.startsWith(first + "- time: ") && validTimeline(first)
+  );
+}
+
+// COMPAT(knowledgeMarkdownStar): added in v0.10.0, remove after 2027-04-24.
+// 0.9 accepted Markdown-escaped stars in quoted summaries. YAML retains
+// the literal text but flags the escape. Only tolerate that exact diagnostic
+// inside an event's summary. The original timeline remains the source of truth.
+function onlySummaryStarEscapes(raw: string, document: Document): boolean {
+  if (!isSeq(document.contents)) return false;
+  const unmatched = new Set<number>();
+  for (const {
+    code,
+    pos: [offset],
+  } of document.errors) {
+    if (code !== "BAD_DQ_ESCAPE" || !raw.startsWith("\\*", offset)) return false;
+    unmatched.add(offset);
+  }
+  for (const event of document.contents.items) {
+    if (!isMap(event)) return false;
+    const summary = event.get("summary", true);
+    if (!isScalar(summary) || summary.type !== "QUOTE_DOUBLE" || !summary.range) continue;
+    const [start, end] = summary.range;
+    for (const match of raw.slice(start, end).matchAll(/\\\*/g))
+      unmatched.delete(start + match.index);
+  }
+  return unmatched.size === 0;
+}
+
 function validTimeline(raw: string): boolean {
   try {
     const document = parseDocument(raw, { uniqueKeys: true });
-    return (
-      !document.errors.length && (!raw.trim() || timelineSchema.safeParse(document.toJS()).success)
-    );
+    if (document.errors.length && !onlySummaryStarEscapes(raw, document)) return false;
+    return !raw.trim() || timelineSchema.safeParse(document.toJS()).success;
   } catch {
     return false;
   }

@@ -3582,6 +3582,7 @@ export const ServerInfoStatusPayloadSchema = z
         ottoActivity: z.boolean().optional(), // OTTO(activity) COMPAT(activity): Otto 0.10, remove gate after 2027-05-21.
         ottoWorkspaceRefine: z.boolean().optional(), // OTTO(refine)
         ottoWorkspaceLifecycle: z.boolean().optional(), // OTTO(workspace-lifecycle)
+        ottoProjectRecovery: z.boolean().optional(), // OTTO(project-recovery)
         ottoGitFetch: z.boolean().optional(), // OTTO(git-fetch): owning-host policy and explicit workspace fetch.
         ottoGitDiffBase: z.boolean().optional(), // OTTO(diff-base): branch-scoped parent selection.
         ottoManualCommit: z.boolean().optional(), // OTTO(manual-commit): per-file commits and bounded console output.
@@ -3589,6 +3590,8 @@ export const ServerInfoStatusPayloadSchema = z
         ottoSpeech: z.boolean().optional(), // OTTO(speech): host speech settings and bounded playback.
         ottoKnowledge: z.boolean().optional(), // OTTO(knowledge): daemon-owned Knowledge bridge.
         ottoArtifacts: z.boolean().optional(), // OTTO(artifacts): daemon-owned library, generation and recovery.
+        ottoArtifactCreationEffort: z.boolean().optional(), // OTTO(artifacts): explicit-effort creation RPC.
+        ottoArtifactStatusFilter: z.boolean().optional(), // OTTO(artifacts): status-filtered library pages.
         ottoArchitecturalViews: z.boolean().optional(), // OTTO(architectural-views): additive capability; no legacy RPC fan-out.
         ottoWorkflows: z.boolean().optional(), // OTTO(workflows): scoped durable execution; ordinary chats remain Paseo-owned.
         scheduleTargets: z.boolean().optional(), // OTTO(schedules): scoped target review, execution, history and storage operations.
@@ -4255,6 +4258,7 @@ export const FetchRecentProviderSessionsResponseMessageSchema = z.object({
 // workspace is archived.
 export const WorkspaceProjectDescriptorPayloadSchema = z.object({
   projectId: z.string(),
+  projectOffline: z.boolean().optional(), // OTTO(project-recovery): folder availability on this host.
   // COMPAT(projectKey): added in v0.2.4 on 2026-07-28; remove optional after 2027-01-28.
   projectKey: z.string().optional(),
   projectDisplayName: z.string(),

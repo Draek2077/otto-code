@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -34,9 +35,9 @@ export function TerminalSection() {
       <View style={settingsStyles.card}>
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <SettingsLabel style={settingsStyles.rowTitle}>
               {t("settings.general.terminalScrollback.label")}
-            </Text>
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>
               {t("settings.general.terminalScrollback.description")}
             </Text>

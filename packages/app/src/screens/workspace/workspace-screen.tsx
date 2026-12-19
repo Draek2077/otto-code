@@ -1,4 +1,5 @@
 import { prepareEditorBulkClose } from "@/otto/editor/bulk-close"; // OTTO(editor)
+import { ActiveWorkspaceRecovery } from "@/otto/project-recovery/action"; // OTTO(project-recovery)
 import { WorkspaceViewOpenListener } from "@/otto/architectural-views/open-listener"; // OTTO(architectural-views): demand-only display intents, no chat or workspace-selection replacement.
 import { WorkspaceEditorDrops } from "@/otto/editor/workspace-drops"; // OTTO(editor)
 import {
@@ -3754,6 +3755,8 @@ function WorkspaceScreenContent({
   const renderedWorkspaceScreen = (
     <RenderProfile id="WorkspaceScreenContent">
       <View style={containerStyle}>
+        {/* OTTO(project-recovery): keep drafts, running chat controls and the existing pane tree mounted. */}
+        <ActiveWorkspaceRecovery serverId={normalizedServerId} workspace={workspaceDescriptor} />
         <WorkspaceDocumentTitleEffectSlot
           tab={activeTabDescriptor}
           serverId={normalizedServerId}

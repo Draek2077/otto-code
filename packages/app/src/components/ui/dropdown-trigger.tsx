@@ -22,6 +22,7 @@ interface DropdownTriggerProps extends Omit<DropdownMenuTriggerProps, "children"
   /** Icon or swatch before the label. */
   leading?: ReactNode;
   size?: ButtonControlSize;
+  multiline?: boolean; // OTTO(context-management): allow complete values in narrow settings rows.
 }
 
 /**
@@ -33,6 +34,7 @@ export function DropdownTrigger({
   children,
   leading,
   size = "sm",
+  multiline = false,
   disabled,
   ...props
 }: DropdownTriggerProps): ReactElement {
@@ -60,7 +62,7 @@ export function DropdownTrigger({
   return (
     <DropdownMenuTrigger {...props} disabled={disabled} style={triggerStyle}>
       {leading}
-      <Text style={labelStyle} numberOfLines={1}>
+      <Text style={labelStyle} numberOfLines={multiline ? undefined : 1}>
         {children}
       </Text>
       <View style={styles.chevron}>

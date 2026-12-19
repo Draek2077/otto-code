@@ -1,4 +1,7 @@
 import { expect, test, vi } from "vitest";
+import { createArtifact, ArtifactCommand } from "@getpaseo/plugin/otto/artifacts";
+import type { StructuredGenerationProvider } from "../../agent/agent-response-loop.js";
+import { roleResolver } from "../agent-profiles/role-selection.js";
 import type { AgentClient, AgentSession, AgentStreamEvent } from "../../agent/agent-sdk-types.js";
 import { createArtifactGeneration } from "./generation.js";
 import { createArtifactDataGeneration } from "./data-generation.js";
@@ -62,14 +65,55 @@ function fixture() {
     modeId: "unattended",
     featureValues: undefined,
   }));
-  const candidates = vi.fn(async () => [{ provider: "fixture", model: "configured" }]);
+  const listModels = vi.fn(async () => [
+    {
+      provider: "fixture",
+      id: "chosen",
+      label: "Chosen",
+      thinkingOptions: [{ id: "custom-deep", label: "Deep reasoning" }],
+    },
+    { provider: "fixture", id: "plain", label: "Plain" },
+  ]);
+  const candidates = vi.fn(
+    async (): Promise<StructuredGenerationProvider[]> => [
+      { provider: "fixture", model: "configured" },
+    ],
+  );
   const ports = {
+    resolveRole: roleResolver(
+      () => ({
+        agentProfiles: [
+          {
+            id: "art",
+            name: "Artist",
+            roles: ["artificer"],
+            provider: "fixture",
+            model: "chosen",
+            thinkingOptionId: "custom-deep",
+          },
+          {
+            id: "automatic",
+            name: "Default artist",
+            roles: ["artificer"],
+            provider: "fixture",
+            model: "chosen",
+          },
+        ],
+      }),
+      async () => ({
+        provider: "fixture",
+        status: "ready",
+        enabled: true,
+        models: await listModels(),
+      }),
+    ),
     providers: {
       getAgentManagerProviderState: () => ({
         clients: { fixture: client },
         providerDefinitions: {},
       }),
       resolveCreateConfig,
+      listModels,
     },
     candidates,
   };
@@ -89,6 +133,7 @@ function fixture() {
     interrupt,
     permission,
     resolveCreateConfig,
+    listModels,
     candidates,
     emit: (event: AgentStreamEvent) => listener?.(event),
   };
@@ -151,6 +196,105 @@ test("a pre-aborted request never discovers providers or opens a session", async
   await expect(f.generate(f.request)).rejects.toThrow();
   expect(f.candidates).not.toHaveBeenCalled();
   expect(f.createSession).not.toHaveBeenCalled();
+});
+
+function parseCreation(selection: unknown) {
+  return createArtifact.input.parse({
+    scope: { hostId: "host", target: { kind: "project", id: "project" } },
+    name: "Report",
+    description: "Build a report",
+    selection,
+  }).selection;
+}
+
+test("an explicit effort survives creation parsing and reaches only the selected session", async () => {
+  const f = fixture();
+  const selection = parseCreation({
+    provider: "fixture",
+    model: "chosen",
+    thinkingOptionId: "custom-deep",
+  });
+  await f.generate({ ...f.request, selection });
+  expect(f.createSession.mock.calls[0][0].thinkingOptionId).toBe("custom-deep");
+  expect(f.listModels).toHaveBeenCalledWith({
+    provider: "fixture",
+    cwd: f.request.cwd,
+    wait: true,
+  });
+  expect(f.candidates).not.toHaveBeenCalled();
+});
+
+test.each(["chosen", "plain"])(
+  "omitted effort on %s leaves the provider default untouched",
+  async (model) => {
+    const f = fixture();
+    await f.generate({ ...f.request, selection: parseCreation({ provider: "fixture", model }) });
+    expect(f.createSession.mock.calls[0][0].thinkingOptionId).toBeUndefined();
+    expect(f.listModels).not.toHaveBeenCalled();
+    expect(f.candidates).not.toHaveBeenCalled();
+  },
+);
+
+test("host-selected generation retains the configured candidate's effort", async () => {
+  const f = fixture();
+  f.candidates.mockResolvedValueOnce([
+    { provider: "fixture", model: "configured", thinkingOptionId: "low" },
+  ]);
+  await f.generate(f.request);
+  expect(f.createSession.mock.calls[0][0]).toMatchObject({
+    model: "configured",
+    thinkingOptionId: "low",
+  });
+  expect(f.listModels).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["art", "custom-deep"],
+  ["automatic", undefined],
+] as const)(
+  "Artificer %s owns effort even if a request includes a manual value",
+  async (profileId, expected) => {
+    const f = fixture();
+    const selection = parseCreation({
+      provider: "fixture",
+      model: "chosen",
+      profileId,
+      thinkingOptionId: "manual",
+    });
+    await f.generate({ ...f.request, selection });
+    expect(f.createSession.mock.calls[0][0].thinkingOptionId).toBe(expected);
+    expect(f.candidates).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["plain", "custom-deep"],
+  ["chosen", "removed"],
+])(
+  "refuses an unsupported effort on %s before opening a provider session",
+  async (model, thinkingOptionId) => {
+    const f = fixture();
+    const selection = parseCreation({ provider: "fixture", model, thinkingOptionId });
+    await expect(f.generate({ ...f.request, selection })).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    expect(f.createSession).not.toHaveBeenCalled();
+    expect(f.candidates).not.toHaveBeenCalled();
+  },
+);
+
+test("effort is bounded and limited to the creation contract", () => {
+  const selection = { provider: "fixture", model: "chosen", thinkingOptionId: "custom-deep" };
+  expect(() => parseCreation({ ...selection, thinkingOptionId: "" })).toThrow();
+  expect(() => parseCreation({ ...selection, thinkingOptionId: "x".repeat(257) })).toThrow();
+  const command = ArtifactCommand.parse({
+    type: "regenerate",
+    instruction: "new design",
+    userApprovedDesignChange: true,
+    selection,
+  });
+  expect(command).toMatchObject({ selection: { provider: "fixture", model: "chosen" } });
+  expect(command).not.toHaveProperty("selection.thinkingOptionId");
 });
 test("an unconfigured default gives an actionable model-selection error without starting a provider", async () => {
   const f = fixture();

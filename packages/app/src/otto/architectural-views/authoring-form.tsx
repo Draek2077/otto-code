@@ -77,9 +77,11 @@ export function ViewAuthoringForm({
   }, [draft.authoringAgentId, draft.authoringWorkspaceId, scope.hostId]);
   if (draft.authoringAgentId && draft.authoringWorkspaceId)
     return (
-      <Button size="sm" variant="outline" onPress={open}>
-        Open authoring chat
-      </Button>
+      <View style={[styles.detailInset, styles.detailMessage]}>
+        <Button size="sm" variant="outline" onPress={open}>
+          Open authoring chat
+        </Button>
+      </View>
     );
   return (
     <SettingsExpander label="Author with a chat">

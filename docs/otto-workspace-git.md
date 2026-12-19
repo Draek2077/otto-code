@@ -94,6 +94,23 @@ invalid choices, rapid reselection and writes during an in-flight read.
 picker, changed file list, reload persistence, a deleted-branch failure and recovery on
 wide and compact browsers.
 
+## Reconnect a moved project
+
+**Offline · Reconnect…** appears under an unavailable project on a connected host and
+in its open workspace. A temporary outage clears when the same folder returns. A project
+already marked Offline by Otto 0.9 needs explicit confirmation even at the original path.
+A disconnected host keeps Paseo's existing connection recovery.
+
+For a move, stop active chats and select the existing base folder on the same host.
+Reconnecting changes the paths associated with the original project, workspaces and
+chats. Adding the new path as another project first creates a separate identity and
+prevents reconnecting there. Paths outside the original folder stay where they were.
+Move files and repair any Git worktrees separately.
+
+The host keeps a path-only rollback journal in `projects/root-relocation.json` until
+all stores are written. It restores interrupted changes before workspace bootstrap.
+A conflicting record stops recovery and leaves the journal intact for investigation.
+
 ## Move a chat or reopen a worktree
 
 **Move chat to workspace** in the chat tab menu lists active workspaces on the same host. The

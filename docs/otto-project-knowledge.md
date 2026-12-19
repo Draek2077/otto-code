@@ -72,8 +72,15 @@ and structured progress, reference disposition/source, title/tags, reason-bearin
 truth edits and evidence appends. Review requires an explicit human action.
 Delivery and review are separate metadata domains. Original unknown YAML and
 history survive every operation. Changed confirmed truth returns to Draft.
-Percentage is derived from completed/total. Noncanonical formats and malformed
-pages raise errors and retain their original files.
+Percentage is derived from completed/total.
+
+Two 0.9 timeline forms remain readable without conversion. A double-quoted
+event summary can contain a Markdown-escaped star (`\*`). If two timeline
+headings yield valid histories and the second repeats the entire first block
+before adding events, the first heading starts the history. Keep both blocks
+verbatim so a later truth edit cannot discard evidence. Other ambiguous
+boundaries and malformed pages still fail validation. When neither Markdown
+reader accepts a page, Inspect formats identifies the file and leaves it intact.
 
 Initialize roots creates only missing Background, Architecture, Flow, Mindmap,
 Stack and Roadmap pages. Draft content cites inspected README/manifest/docs

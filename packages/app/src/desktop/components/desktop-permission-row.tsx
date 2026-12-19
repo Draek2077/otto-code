@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useMemo } from "react";
 import { View, Text } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -49,7 +50,7 @@ export function DesktopPermissionRow({
   return (
     <View style={rowStyle}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{title}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>{title}</SettingsLabel>
       </View>
       <View style={styles.permissionRowActions}>
         {isGranted ? (

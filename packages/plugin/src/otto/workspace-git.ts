@@ -90,6 +90,17 @@ export const reopenWorktree = defineRpc({
   input: listReopenWorktrees.input.extend({ target: WorkspaceRecoveryTarget }),
   output: result(z.object({ workspaceId: z.string() })),
 });
+// Relocation is explicit and conditional on the host still owning this exact unavailable root.
+const projectRoot = z.string().min(1).max(4096);
+export const relocateProject = defineRpc({
+  name: "project.root.relocate.request",
+  input: Host.extend({
+    projectId: z.string().min(1).max(1024),
+    expectedRootPath: projectRoot,
+    rootPath: projectRoot,
+  }).strict(),
+  output: result(z.object({ projectId: z.string(), rootPath: projectRoot })),
+});
 const FileHistoryScope = Host.extend({
   workspaceId: z.string().min(1).max(256),
   file: z.string().min(1).max(4096),

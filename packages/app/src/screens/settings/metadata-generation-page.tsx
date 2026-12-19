@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { WriterSetting } from "@/otto/agent-profiles/writer-setting"; // OTTO(agent-teams)
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Text, View } from "react-native";
@@ -120,9 +121,9 @@ export function MetadataGenerationPage({ serverId }: { serverId: string }) {
         <WriterSetting serverId={serverId} />
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <SettingsLabel style={settingsStyles.rowTitle}>
               {t("settings.metadataGeneration.selection")}
-            </Text>
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>
               {mode === "automatic"
                 ? t("settings.metadataGeneration.automaticHint")
@@ -140,7 +141,9 @@ export function MetadataGenerationPage({ serverId }: { serverId: string }) {
         {mode === "preferred" ? (
           <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
             <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>{t("settings.metadataGeneration.model")}</Text>
+              <SettingsLabel style={settingsStyles.rowTitle}>
+                {t("settings.metadataGeneration.model")}
+              </SettingsLabel>
               <Text style={settingsStyles.rowHint}>
                 {t("settings.metadataGeneration.fallbackHint")}
               </Text>

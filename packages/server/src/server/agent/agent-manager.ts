@@ -1,4 +1,5 @@
 import type { ActivityStore } from "../otto/activity/store.js"; // OTTO(activity)
+import { prepareChatSet } from "../otto/project-recovery/sessions.js"; // OTTO(project-recovery)
 import {
   applyCreationProfile,
   reloadLabels,
@@ -801,6 +802,7 @@ export class AgentManager {
   private readonly previousStatuses = new Map<string, AgentLifecycleStatus>();
   private readonly backgroundTasks = new Set<Promise<void>>();
   private readonly agentRegistrationTasks = new Set<Promise<void>>();
+  private relocatingProject: { workspaces: ReadonlySet<string>; chats: Set<string> } | null = null; // OTTO(project-recovery)
   private readonly inFlightAgentCloses = new Map<string, Promise<void>>();
   private readonly reloadedSessionCloses = new WeakMap<AgentSession, Promise<void>>();
   private readonly lifecycleMutationTails = new Map<string, Promise<void>>();
@@ -1375,6 +1377,7 @@ export class AgentManager {
   ): Promise<ManagedAgent> {
     this.assertAcceptingAgentRegistrations();
     const resolvedAgentId = validateAgentId(agentId ?? this.idFactory(), "createAgent");
+    this.assertNotRelocating(resolvedAgentId, options.workspaceId); // OTTO(project-recovery)
     if (this.pluginLifecycle && !config.internal) {
       const request = await this.pluginLifecycle.before("agent.create", {
         config,
@@ -1517,6 +1520,7 @@ export class AgentManager {
     // settled before the config is prepared, because a history load reads an archived
     // agent whose working directory may be gone.
     const record = this.registry ? await this.registry.get(resolvedAgentId) : null;
+    this.assertNotRelocating(resolvedAgentId, record?.workspaceId ?? options?.workspaceId); // OTTO(project-recovery)
     const currentResumeOptions = record
       ? { purpose: record.archivedAt ? ("history" as const) : ("interactive" as const) }
       : resumeOptions;
@@ -2479,6 +2483,51 @@ export class AgentManager {
     return nextRecord;
   }
 
+  // OTTO(project-recovery): keep provider ownership and opens behind one fence.
+  // Normal close already retains the timeline for the next registration.
+  async withProjectRelocation(
+    workspaces: ReadonlySet<string>,
+    run: () => Promise<void>,
+  ): Promise<void> {
+    const registry = this.requireRegistry();
+    const records = await registry.list();
+    if (this.relocatingProject || this.agentRegistrationTasks.size) {
+      throw new Error("Wait for chat startup to finish before reconnecting.");
+    }
+    const { chats, idle } = prepareChatSet(
+      workspaces,
+      records,
+      this.agents.values(),
+      (id) => this.hasInFlightRun(id),
+      (id) => this.lifecycleMutationTails.has(id),
+    );
+    this.relocatingProject = { workspaces, chats };
+    try {
+      for (const id of idle) await this.closeAgentRuntime(id);
+      await run();
+      for (const id of chats) {
+        try {
+          const record = await registry.get(id);
+          if (record && !record.internal && !record.archivedAt)
+            this.dispatchStoredAgentState(record);
+        } catch (err) {
+          this.logger.warn({ err, agentId: id }, "Could not publish reconnected chat");
+        }
+      }
+    } finally {
+      this.relocatingProject = null;
+    }
+  }
+
+  private assertNotRelocating(id: string, workspaceId?: string): void {
+    if (
+      this.relocatingProject?.chats.has(id) ||
+      this.relocatingProject?.workspaces.has(workspaceId ?? "")
+    ) {
+      throw new Error("This project is reconnecting.");
+    }
+  }
+
   // OTTO(workspace-lifecycle): move only the owning workspace stamp, in the same
   // lifecycle lane as a persisted resume. The runtime, cwd and transcript stay intact.
   async moveChatWorkspace(input: {
@@ -2489,6 +2538,7 @@ export class AgentManager {
     releaseAuthoring(labels: Record<string, string>): Promise<string | null> | undefined;
   }): Promise<void> {
     return this.runLifecycleMutation(input.agentId, async () => {
+      this.assertNotRelocating(input.agentId, input.workspaceId); // OTTO(project-recovery)
       const registry = this.requireRegistry();
       const stored = await registry.get(input.agentId);
       const live = this.agents.get(input.agentId);
@@ -2617,6 +2667,7 @@ export class AgentManager {
   }
 
   private async runLifecycleMutation<T>(agentId: string, mutation: () => Promise<T>): Promise<T> {
+    this.assertNotRelocating(agentId); // OTTO(project-recovery)
     // Parent cascade classifies a child inside the same lane used by open-tab
     // label writes, so a received ownership update cannot be overtaken.
     const previous = this.lifecycleMutationTails.get(agentId) ?? Promise.resolve();
@@ -5881,6 +5932,7 @@ export class AgentManager {
   }
 
   private requireSessionAgent(id: string): ActiveManagedAgent {
+    this.assertNotRelocating(id); // OTTO(project-recovery)
     const agent = this.requireAgent(id);
     if (agent.session === null) {
       throw new Error(`Agent '${agent.id}' has no managed session`);

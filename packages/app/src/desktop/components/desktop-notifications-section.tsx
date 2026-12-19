@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -97,7 +98,9 @@ export function DesktopNotificationsSection() {
         />
         <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("settings.notifications.playSound")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>
+              {t("settings.notifications.playSound")}
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>{t("settings.notifications.playSoundHint")}</Text>
           </View>
           <Switch
@@ -110,7 +113,9 @@ export function DesktopNotificationsSection() {
         </View>
         <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>{t("settings.notifications.test")}</Text>
+            <SettingsLabel style={settingsStyles.rowTitle}>
+              {t("settings.notifications.test")}
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>
               {notificationsGranted
                 ? t("settings.notifications.testHint")

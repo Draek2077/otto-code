@@ -124,7 +124,9 @@ function KnowledgeBody({
   const [actionError, setActionError] = useState("");
   const [initializing, setInitializing] = useState(false);
   const catalog = useFetchQuery({
-    dataShape: "value",
+    // Keep the search input mounted between results. Host and target changes
+    // remount KnowledgeBody, so previous data stays within the selected scope.
+    dataShape: "list",
     staleTimeMs: 1000,
     queryKey: [
       "ottoKnowledge",

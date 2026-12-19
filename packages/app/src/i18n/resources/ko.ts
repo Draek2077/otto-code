@@ -164,6 +164,12 @@ export const ko: TranslationResources = {
       dropFilesHere: "여기에 파일을 끌어다 놓으세요",
       editQueuedMessage: "대기 중인 메시지 편집",
       sendQueuedMessageNow: "대기 중인 메시지 지금 보내기",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "모두 보내기",
+      moveQueuedMessageUp: "대기 중인 메시지를 위로 이동",
+      moveQueuedMessageDown: "대기 중인 메시지를 아래로 이동",
+      queuedAttachments_one: "첨부 파일 {{count}}개",
+      queuedAttachments_other: "첨부 파일 {{count}}개",
       openImage: "이미지 첨부 열기",
       removeImage: "이미지 첨부 제거",
       removeFile: "파일 첨부 제거",
@@ -2079,6 +2085,7 @@ export const ko: TranslationResources = {
     sections: {
       general: "일반",
       chat: "채팅",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "모양",
       sidebar: "사이드바",
       terminal: "터미널",

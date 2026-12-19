@@ -46,6 +46,7 @@ test("Artifact generation crosses the real provider protocol and a loopback HTTP
     const generate = createArtifactGeneration({
       providers: {
         getAgentManagerProviderState: () => ({ clients, providerDefinitions: {} }),
+        listModels: async () => catalog.models ?? [],
         resolveCreateConfig: async (input) =>
           resolveDefaultAgentCreateConfig({
             provider: input.provider,

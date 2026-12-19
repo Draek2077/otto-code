@@ -33,6 +33,8 @@ export const ScheduleDocument = z.object({
   ref: ScheduleRef,
   revision: ScheduleDigest,
   schedule: head,
+  // Lifetime total at this revision. The editor does not receive the run log.
+  finishedRunCount: z.number().int().nonnegative().optional(),
 });
 export type ScheduleDocument = z.infer<typeof ScheduleDocument>;
 export const ScheduleTargetSummary = z.discriminatedUnion("type", [

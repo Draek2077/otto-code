@@ -2,6 +2,7 @@ import { z } from "zod";
 
 // Exact 0.9 device keys. This is persistence normalization, never a wire schema.
 export const visualizerPreferenceDefaults = {
+  featureEnabled: {} as { visualizer?: boolean },
   visualizerPanelTimeline: false,
   visualizerPanelFileAttention: false,
   visualizerPanelCostOverlay: false,
@@ -60,7 +61,12 @@ export function visualizerSwitchPatch(
   };
 }
 
+export function visualizerEnabled(preferences: VisualizerPreferences) {
+  return preferences.featureEnabled.visualizer !== false;
+}
+
 export function visualizerPlacement(preferences: VisualizerPreferences) {
+  if (!visualizerEnabled(preferences)) return null;
   // COMPAT(visualizerPlacement): added v0.10.0; remove conflict precedence after
   // 2027-05-10 when the supported floor no longer writes 0.9's independent flags.
   if (preferences.visualizerSurface === "background" && preferences.visualizerBackgroundOpen)
@@ -70,6 +76,11 @@ export function visualizerPlacement(preferences: VisualizerPreferences) {
   return "tab";
 }
 export const visualizerStoredPreferences = {
+  // Other 0.9 features share this object. Keep their choices when changing only the graph.
+  featureEnabled: z
+    .object({ visualizer: z.boolean().optional().catch(undefined) })
+    .passthrough()
+    .catch({}),
   visualizerPanelTimeline: z.boolean().catch(false),
   visualizerPanelFileAttention: z.boolean().catch(false),
   visualizerPanelCostOverlay: z.boolean().catch(false),

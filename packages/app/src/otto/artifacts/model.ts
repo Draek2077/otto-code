@@ -1,5 +1,6 @@
 import {
   ArtifactCommand as CommandSchema,
+  type ArtifactCreateInput,
   type ArtifactDocument,
   type ArtifactCommand,
   type ArtifactScope,
@@ -273,6 +274,7 @@ export function releaseArtifactDraft(owner: object, key: string) {
 
 interface CreateSnapshot {
   selectionTouched: boolean;
+  thinkingOptionId?: string;
   name: string;
   description: string;
   selection: ArtifactModelSelection | null;
@@ -309,7 +311,23 @@ export class ArtifactCreateDraft {
     if (!this.state.busy) this.set({ [field]: value });
   }
   selectModel(selection: ArtifactModelSelection | null) {
-    if (!this.state.busy) this.set({ selection, selectionTouched: true });
+    if (this.state.busy) return;
+    const previous = this.state.selection;
+    const sameModel =
+      selection &&
+      !selection.profileId &&
+      previous?.provider === selection.provider &&
+      previous.model === selection.model;
+    this.set({
+      selection,
+      selectionTouched: true,
+      thinkingOptionId: sameModel ? this.state.thinkingOptionId : undefined,
+    });
+  }
+  selectEffort(value: string) {
+    const { selection, busy } = this.state;
+    if (!busy && selection && !selection.profileId)
+      this.set({ thinkingOptionId: value || undefined });
   }
   activate() {
     this.active = true;
@@ -323,12 +341,7 @@ export class ArtifactCreateDraft {
     };
   }
   async submit(
-    create: (input: {
-      scope: ArtifactScope;
-      name: string;
-      description: string;
-      selection?: { provider: string; model: string; profileId?: string };
-    }) => Promise<ArtifactSummary>,
+    create: (input: ArtifactCreateInput) => Promise<ArtifactSummary>,
   ): Promise<ArtifactSummary | null> {
     if (!this.active || this.state.busy || this.state.blocked) return null;
     if (
@@ -355,6 +368,9 @@ export class ArtifactCreateDraft {
                 profileId: this.state.selection.profileId,
                 provider: this.state.selection.provider,
                 model: this.state.selection.model,
+                ...(this.state.thinkingOptionId
+                  ? { thinkingOptionId: this.state.thinkingOptionId }
+                  : {}),
               },
             }
           : {}),

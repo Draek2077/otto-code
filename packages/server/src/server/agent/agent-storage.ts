@@ -6,6 +6,7 @@ import type { Logger } from "pino";
 
 // OTTO(store-continuity): keep Otto-only fields when Paseo rewrites an agent record.
 import { writeOttoAgentRecord } from "../otto/store-continuity.js";
+import { RelocatedPaths, type RecoveryRecords } from "../otto/project-recovery/records.js"; // OTTO(project-recovery)
 // OTTO(history): review and remove only the exact Otto archive record owned by this index.
 import { inspectArchiveRecordFile } from "../otto/history/archive-record-file.js";
 import type {
@@ -105,6 +106,8 @@ export function parseStoredAgentRecord(value: unknown): StoredAgentRecord {
 }
 
 export class AgentStorage {
+  private relocatingWorkspaces: ReadonlySet<string> | null = null; // OTTO(project-recovery)
+  private readonly relocatedPaths = new RelocatedPaths(); // OTTO(project-recovery)
   private cache: Map<string, StoredAgentRecord> = new Map();
   private pathById: Map<string, string> = new Map();
   private pathsById: Map<string, Set<string>> = new Map();
@@ -160,6 +163,62 @@ export class AgentStorage {
     return agentId ? (this.cache.get(agentId) ?? null) : null;
   }
 
+  // OTTO(project-recovery): update the already indexed files in place. A crash
+  // cannot strand two copies under the old and new cwd-derived directory names.
+  async withRootRelocation(
+    ids: ReadonlySet<string>,
+    run: (batch: RecoveryRecords<StoredAgentRecord>) => Promise<void>,
+  ): Promise<void> {
+    await this.load();
+    if (this.relocatingWorkspaces) throw new Error("Project recovery is already in progress.");
+    this.relocatingWorkspaces = ids;
+    let frozen = false;
+    try {
+      await Promise.all(this.pendingWrites.values());
+      const records = [...this.cache.values()].filter(
+        (a) => a.workspaceId && ids.has(a.workspaceId),
+      );
+      for (const record of records) {
+        if (this.deleting.has(record.id) || this.pathsById.get(record.id)?.size !== 1) {
+          throw new Error(
+            "A chat record is changing or has multiple copies. Reconnect after resolving it.",
+          );
+        }
+      }
+      await run({
+        records,
+        write: async (updates) => {
+          for (const record of updates) {
+            const file = this.pathById.get(record.id);
+            if (!file) throw new Error("The chat record changed during project recovery.");
+            await writeOttoAgentRecord(file, record, file, parseStoredAgentRecord);
+          }
+        },
+        commit: (updates) => {
+          for (const record of updates) {
+            this.relocatedPaths.remember(record.id, this.cache.get(record.id), record);
+            this.cache.set(record.id, record);
+          }
+        },
+        freeze: () => {
+          frozen = true;
+        },
+      });
+    } finally {
+      if (!frozen) this.relocatingWorkspaces = null;
+    }
+  }
+
+  private checkRelocation(id: string, workspaceId?: string): void {
+    const locked = this.relocatingWorkspaces;
+    if (
+      locked &&
+      (locked.has(this.cache.get(id)?.workspaceId ?? "") || locked.has(workspaceId ?? ""))
+    ) {
+      throw new Error("The project is reconnecting.");
+    }
+  }
+
   async upsert(record: StoredAgentRecord): Promise<void> {
     await this.load();
     await this.queueRecordWrite(record);
@@ -173,6 +232,7 @@ export class AgentStorage {
     agentId: string,
     mutate: (existing: StoredAgentRecord | null) => StoredAgentRecord,
   ): Promise<void> {
+    const duringRecovery = this.relocatingWorkspaces; // OTTO(project-recovery): drain already queued writes.
     const prev = this.pendingWrites.get(agentId) ?? Promise.resolve();
     const next = prev.then(async () => {
       if (this.deleting.has(agentId)) {
@@ -180,6 +240,9 @@ export class AgentStorage {
       }
 
       const record = mutate(this.cache.get(agentId) ?? null);
+      // OTTO(project-recovery): exclude new writes and late snapshots using a previous path.
+      if (duringRecovery) this.checkRelocation(agentId, record.workspaceId);
+      this.relocatedPaths.check(agentId, this.cache.get(agentId), record);
       await this.writeRecord(record);
       return undefined;
     });
@@ -217,6 +280,7 @@ export class AgentStorage {
   }
 
   beginDelete(agentId: string): void {
+    this.checkRelocation(agentId); // OTTO(project-recovery)
     this.deleting.add(agentId);
   }
 

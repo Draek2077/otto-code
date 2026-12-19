@@ -10,6 +10,14 @@ import type {
 } from "./types.js";
 import { ScheduleError } from "./files.js";
 
+/** The editor and due-slot checks use the same lifetime count, including archived attempts. */
+export function countCompletedRuns(schedule: StoredSchedule): number {
+  return (
+    (schedule.otto?.history?.count ?? 0) +
+    schedule.runs.filter((run) => run.status !== "running").length
+  );
+}
+
 /** Conservative admission comparison: an edited target waits for a fresh claim/admission. */
 export function sameScheduleTarget(left: ScheduleTarget, right: ScheduleTarget): boolean {
   return JSON.stringify(left) === JSON.stringify(right);

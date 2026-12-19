@@ -6,6 +6,7 @@ import { z } from "zod";
 // OTTO(store-continuity): preserve Otto-only fields on disk, outside Paseo's runtime records.
 import { normalizeOttoWorkspaceRecord, writeOttoRegistry } from "./otto/store-continuity.js";
 import { OttoProjectMetadata } from "./otto/project-metadata.js"; // OTTO(feature-host): preserve owned project fields under the registry queue.
+import { RelocatedPaths, type RecoveryRecords } from "./otto/project-recovery/records.js"; // OTTO(project-recovery)
 import { areEquivalentPaths } from "../utils/path.js";
 import {
   generateProjectId,
@@ -23,6 +24,7 @@ const UntrustedWorkspaceSourceSchema = z.object({
 
 const PersistedProjectRecordSchema = z.object({
   projectId: z.string(),
+  offline: z.boolean().optional(), // OTTO(project-recovery): legacy explicit Offline only.
   rootPath: z.string(),
   kind: z.enum(["git", "non_git"]),
   displayName: z.string(),
@@ -186,6 +188,7 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
   private readonly getId: (record: TRecord) => string;
   private loaded = false;
   private readonly cache = new Map<string, TRecord>();
+  private readonly relocatedPaths = new RelocatedPaths(); // OTTO(project-recovery)
   private mutationQueue: Promise<void> = Promise.resolve();
   private mutationsBlockedUntilRestart = false;
   private readonly writeRecords: (filePath: string, records: readonly TRecord[]) => Promise<void>;
@@ -237,6 +240,7 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
   async upsert(record: TRecord): Promise<void> {
     const parsed = this.schema.parse(record);
     await this.mutateCache((records) => {
+      this.relocatedPaths.check(this.getId(parsed), records.get(this.getId(parsed)), parsed); // OTTO(project-recovery)
       records.set(this.getId(parsed), parsed);
       return undefined;
     });
@@ -365,6 +369,32 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
     }
   }
 
+  // OTTO(project-recovery): hold the normal writer, including metadata and label
+  // mutations, until all three stores have committed or rolled back.
+  async withRootRelocation(run: (batch: RecoveryRecords<TRecord>) => Promise<void>): Promise<void> {
+    await this.mutateCache(() => undefined, {
+      forcePersist: () => true,
+      afterWrite: () =>
+        run({
+          records: [...this.cache.values()],
+          write: async (updates) => {
+            if (!updates.length) return;
+            const staged = new Map(this.cache);
+            for (const record of updates) staged.set(this.getId(record), this.schema.parse(record));
+            await this.writeRecords(this.filePath, [...staged.values()]);
+          },
+          commit: (updates) => {
+            for (const record of updates) {
+              const id = this.getId(record);
+              this.relocatedPaths.remember(id, this.cache.get(id), record);
+              this.cache.set(id, record);
+            }
+          },
+          freeze: () => this.freezeMutationsUntilRestart(),
+        }),
+    });
+  }
+
   protected freezeMutationsUntilRestart(): void {
     this.mutationsBlockedUntilRestart = true;
   }
@@ -432,6 +462,25 @@ export class FileBackedProjectRegistry
     return result;
   }
 
+  // OTTO(project-recovery): allocation must see either the old root before
+  // validation, or the new root after commit, never allocate a second owner.
+  override withRootRelocation(
+    run: (batch: RecoveryRecords<PersistedProjectRecord>) => Promise<void>,
+  ) {
+    return this.withAllocationLock(() => super.withRootRelocation(run));
+  }
+  private async withAllocationLock<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = this.allocationQueue;
+    let release!: () => void;
+    this.allocationQueue = new Promise<void>((resolve) => (release = resolve));
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+    }
+  }
+
   async getOrCreateActiveByRoot(input: {
     rootPath: string;
     kind: PersistedProjectKind;
@@ -439,11 +488,7 @@ export class FileBackedProjectRegistry
     projectKey?: string;
     timestamp: string;
   }): Promise<PersistedProjectRecord> {
-    const previous = this.allocationQueue;
-    let release!: () => void;
-    this.allocationQueue = new Promise<void>((resolve) => (release = resolve));
-    await previous;
-    try {
+    return this.withAllocationLock(async () => {
       const active = (await this.list())
         .filter(
           (project) => !project.archivedAt && areEquivalentPaths(project.rootPath, input.rootPath),
@@ -481,9 +526,7 @@ export class FileBackedProjectRegistry
         await this.upsert(record);
         return record;
       }
-    } finally {
-      release();
-    }
+    });
   }
 
   subscribeToMutations(
@@ -500,6 +543,12 @@ export class FileBackedProjectRegistry
   override async upsert(record: PersistedProjectRecord): Promise<void> {
     await super.upsert(record);
     await this.notifyMutation({ kind: "upsert", projectId: record.projectId, project: record });
+  }
+
+  // OTTO(project-recovery): notify the project observer only after the journal is gone.
+  async publishRelocation(projectId: string): Promise<void> {
+    const project = await this.get(projectId);
+    if (project) await this.notifyMutation({ kind: "upsert", projectId, project });
   }
 
   override async update(

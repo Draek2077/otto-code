@@ -165,6 +165,12 @@ export const es: TranslationResources = {
       dropFilesHere: "Drop files here",
       editQueuedMessage: "Editar mensaje en cola",
       sendQueuedMessageNow: "Enviar mensaje en cola ahora",
+      // OTTO(composer-queue)
+      sendAllQueuedMessages: "Enviar todo",
+      moveQueuedMessageUp: "Mover el mensaje en cola antes",
+      moveQueuedMessageDown: "Mover el mensaje en cola después",
+      queuedAttachments_one: "{{count}} adjunto",
+      queuedAttachments_other: "{{count}} adjuntos",
       openImage: "Abrir imagen adjunta",
       removeImage: "Quitar imagen adjunta",
       removeFile: "Remove file attachment",
@@ -2117,6 +2123,7 @@ export const es: TranslationResources = {
     sections: {
       general: "General",
       chat: "Chat",
+      visualizer: "Visualizer", // OTTO(visualizer)
       appearance: "Apariencia",
       sidebar: "Barra lateral",
       terminal: "Terminal",

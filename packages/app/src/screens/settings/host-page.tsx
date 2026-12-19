@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { TeamsSection } from "@/otto/agent-profiles/teams-section"; // OTTO(agent-teams)
 import {
   ArrowDown,
@@ -887,9 +888,9 @@ function InjectPaseoToolsCard({ serverId }: { serverId: string }) {
     <View style={settingsStyles.card} testID="host-page-inject-mcp-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>
+          <SettingsLabel style={settingsStyles.rowTitle}>
             {t("settings.host.orchestration.enableTools.title")}
-          </Text>
+          </SettingsLabel>
           <Text style={settingsStyles.rowHint}>
             {t("settings.host.orchestration.enableTools.hint")}
           </Text>
@@ -927,7 +928,9 @@ function AutoArchiveMergedWorkspacesCard({ serverId }: { serverId: string }) {
     <View style={settingsStyles.card} testID="host-page-auto-archive-merged-workspaces-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>Archive merged PR workspaces</Text>
+          <SettingsLabel style={settingsStyles.rowTitle}>
+            Archive merged PR workspaces
+          </SettingsLabel>
           <Text style={settingsStyles.rowHint}>
             {/* OTTO(identity) */}
             Automatically archive clean Otto workspaces after their pull request is merged
@@ -967,7 +970,7 @@ function EnableTerminalAgentHooksCard({ serverId }: { serverId: string }) {
     <View style={settingsStyles.card} testID="host-page-terminal-agent-hooks-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>Enable terminal agent hooks</Text>
+          <SettingsLabel style={settingsStyles.rowTitle}>Enable terminal agent hooks</SettingsLabel>
           <Text style={settingsStyles.rowHint}>
             Get notifications and status from terminal agents. This installs hooks in your agent
             config files.
@@ -1038,9 +1041,9 @@ function AppendSystemPromptCard({ serverId }: { serverId: string }) {
       <View style={settingsStyles.card} testID="host-page-append-system-prompt-card">
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <SettingsLabel style={settingsStyles.rowTitle}>
               {t("settings.host.orchestration.systemPrompt.title")}
-            </Text>
+            </SettingsLabel>
             <Text style={settingsStyles.rowHint}>
               {t("settings.host.orchestration.systemPrompt.hint")}
             </Text>

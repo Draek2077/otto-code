@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -190,7 +191,9 @@ function ThemeRow({
   return (
     <View style={settingsStyles.row}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{t("settings.appearance.theme.title")}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>
+          {t("settings.appearance.theme.title")}
+        </SettingsLabel>
       </View>
       <DropdownMenu>
         <DropdownTrigger
@@ -276,7 +279,7 @@ function FontFamilyRow({
   return (
     <View style={withBorder ? styles.rowWithBorder : settingsStyles.row}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{title}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>{title}</SettingsLabel>
         <Text style={settingsStyles.rowHint}>{hint}</Text>
       </View>
       <TextInput
@@ -319,7 +322,7 @@ function FontSizeRow({
   return (
     <View style={withBorder ? styles.rowWithBorder : settingsStyles.row}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{title}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>{title}</SettingsLabel>
         <Text style={settingsStyles.rowHint}>{hint}</Text>
       </View>
       <View style={styles.sizeField}>
@@ -375,7 +378,9 @@ function ContentWidthRow({ value, onChange }: ContentWidthRowProps) {
   return (
     <View style={settingsStyles.row}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{t("settings.appearance.layout.contentWidth")}</Text>
+        <SettingsLabel style={settingsStyles.rowTitle}>
+          {t("settings.appearance.layout.contentWidth")}
+        </SettingsLabel>
         <Text style={settingsStyles.rowHint}>
           {t("settings.appearance.layout.contentWidthHint")}
         </Text>
@@ -445,9 +450,9 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
   return (
     <View style={settingsStyles.row}>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>
+        <SettingsLabel style={settingsStyles.rowTitle}>
           {t("settings.appearance.syntax.highlightTheme")}
-        </Text>
+        </SettingsLabel>
         <Text style={settingsStyles.rowHint}>
           {t("settings.appearance.syntax.highlightThemeHint")}
         </Text>

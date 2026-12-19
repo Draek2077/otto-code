@@ -11,7 +11,8 @@ The Architectural Views navigation item opens the host/project library. The
 workspace panel and Command Center action open that workspace's project. A root
 or record in Knowledge has a Views action filtered to that source. No new
 workspace or chat is created by browsing. Wide layouts keep the library beside
-the selected document. Compact layouts show one pane at a time. Authoring uses
+the selected document. A narrow workspace pane or compact layout shows one pane
+at a time. Resizing keeps the selected renderer mounted. Authoring uses
 the normal chat beside its live draft preview, with a persisted app-local splitter;
 compact authoring exposes Chat and View controls. The existing
 `architectural-view-authoring-layout` version 1 preference is preserved.
@@ -87,9 +88,11 @@ scope typed toolbar messages. Theme/syntax colors and current UI/mono font stack
 are projected without changing shared themes. Theme updates retain the active
 camera; hidden guests release transport and animation clocks.
 
-Otto owns the 36px toolbar and 24px status bar. Find, semantic lens, route, map,
-guide, zoom, fit and applicable motion controls use Archify's public API. Web/Desktop
-export PNG, JPEG, WebP, SVG and, where motion exists, WebM. Export messages have
+Otto supplies the outer inset for the document and embedded viewer. The toolbar
+and status bar start at 36px and 24px and can grow when controls or text wrap.
+Find, semantic lens, route, map, guide, zoom, fit and applicable motion controls
+use Archify's public API. Web/Desktop export PNG, JPEG, WebP, SVG and, where
+motion exists, WebM. Export messages have
 MIME/size/name limits and download through the host. Native supports reading and
 interactive controls; browser capture/export is a web/Desktop action.
 

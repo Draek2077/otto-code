@@ -182,6 +182,8 @@ import { WorkspaceGitServiceImpl } from "./workspace-git-service.js";
 import { fileHistoryHost } from "./otto/workspace-git/file-history-host.js"; // OTTO(file-history)
 import { releaseMovedViewAuthor } from "./otto/workspace-git/view-authoring.js"; // OTTO(workspace-lifecycle)
 import { createOttoWorkspaceLifecycle } from "./otto/workspace-git/lifecycle.js"; // OTTO(workspace-lifecycle)
+import { createProjectRecovery } from "./otto/project-recovery/recovery.js"; // OTTO(project-recovery)
+import { observeProjectRoots } from "./otto/project-recovery/availability.js"; // OTTO(project-recovery)
 import { WorkspaceGitHost, initialGitFetchPolicy } from "./otto/workspace-git/host.js"; // OTTO(git-fetch)
 import { GitFetchSettingsStore } from "./otto/workspace-git/settings.js"; // OTTO(git-fetch)
 import { resolveWorkspaceIdForPath } from "./resolve-workspace-id-for-path.js";
@@ -693,6 +695,7 @@ export async function createPaseoDaemon(
   let ottoKanban: KanbanDaemonService | null = null; // OTTO(kanban): bound after registry/server identity creation, before plugins start.
   let ottoFileHistory: ReturnType<typeof fileHistoryHost> | null = null; // OTTO(file-history)
   let ottoWorkspaceLifecycle: ReturnType<typeof createOttoWorkspaceLifecycle> | null = null; // OTTO(workspace-lifecycle)
+  let ottoProjectRecovery: ReturnType<typeof createProjectRecovery> | null = null; // OTTO(project-recovery)
   let ottoWorkspaceGit: WorkspaceGitHost | null = null; // OTTO(git-fetch): same canonical workspace/Git owners.
   let ottoIntegrations: ReturnType<typeof createHostIntegrations> | null = null; // OTTO(integration)
   let ottoContext: ContextManagementService | null = null; // OTTO(context-management): composed after AgentManager.
@@ -731,6 +734,7 @@ export async function createPaseoDaemon(
     "otto-terminal": (method, input) => ottoTerminal.invoke(method, input),
     "otto-workspace-git": (method, input) =>
       ottoFileHistory?.(method, input) ??
+      ottoProjectRecovery?.invoke(method, input) ?? // OTTO(project-recovery)
       ottoWorkspaceLifecycle?.invoke(method, input) ??
       ottoWorkspaceGit?.invoke(method, input), // OTTO(workspace-lifecycle, git-fetch)
     "otto-speech": (method, input, clientId) => ottoSpeech?.invoke(method, input, clientId),
@@ -1365,6 +1369,23 @@ export async function createPaseoDaemon(
     agentStorage,
   );
   await agentStorage.initialize();
+  // OTTO(project-recovery): finish interrupted metadata writes before ordinary bootstrap or reconciliation.
+  ottoProjectRecovery = createProjectRecovery({
+    home: config.paseoHome,
+    hostId: serverId,
+    projects: projectRegistry,
+    workspaces: workspaceRegistry,
+    agents: agentStorage,
+    prepare: (ids, run) => agentManager.withProjectRelocation(ids, run),
+    publish: (workspaceIds) =>
+      fanOutReconciledWorkspaceUpdates({
+        sessions: wsServer?.listSessions() ?? [],
+        workspaceIds,
+        logger,
+      }),
+    onPublicationError: (err) => logger.warn({ err }, "Could not publish reconnected project"),
+  });
+  await ottoProjectRecovery.recover();
   logger.info({ elapsed: elapsed() }, "Agent storage initialized");
   await bootstrapWorkspaceRegistries({
     serverId,
@@ -1416,6 +1437,10 @@ export async function createPaseoDaemon(
     },
   });
   await workspaceReconciliation.start();
+  // OTTO(project-recovery): retain Paseo's automatic same-path recovery.
+  const stopProjectObservation = observeProjectRoots(projectRegistry, (project) =>
+    wsServer?.publishProjectUpdate({ kind: "upsert", project }),
+  ).start((err) => logger.warn({ err }, "Could not check project availability"));
   void workspaceReconciliation.reconcileNow().catch((error) => {
     logger.warn({ err: error }, "Initial workspace reconciliation failed");
   });
@@ -2376,6 +2401,7 @@ export async function createPaseoDaemon(
     // they serve has been closed, further down.
     unsubscribePluginProviders();
     await hubRelationships.stop();
+    stopProjectObservation(); // OTTO(project-recovery)
     workspaceReconciliation.dispose();
     scriptHealthMonitor.stop();
     // Freeze both ingress and registration before taking the agent closure snapshot.

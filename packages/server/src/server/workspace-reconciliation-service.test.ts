@@ -55,6 +55,14 @@ function createTestRegistries() {
       projects.set(record.projectId, record);
       return record;
     },
+    // OTTO(project-recovery): reconcile against the current registry record.
+    update: async (id, updater) => {
+      const existing = projects.get(id);
+      if (!existing) return null;
+      const next = updater(existing);
+      projects.set(id, next);
+      return next;
+    },
     upsert: async (record: PersistedProjectRecord) => {
       projects.set(record.projectId, record);
     },
@@ -239,6 +247,43 @@ describe("WorkspaceReconciliationService", () => {
       rmSync(dir, { recursive: true, force: true });
     }
     tempDirs.length = 0;
+  });
+
+  // OTTO(project-recovery): a delayed checkout cannot undo a completed relocation.
+  test("ignores checkout metadata read before the project moved", async () => {
+    const old = realpathSync(mkdtempSync(path.join(tmpdir(), "reconcile-move-")));
+    tempDirs.push(old);
+    const { projects, workspaces, projectRegistry, workspaceRegistry } = createTestRegistries();
+    const shared = {
+      projectId: "p",
+      displayName: "Example",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    const project = createPersistedProjectRecord({ ...shared, kind: "non_git", rootPath: old });
+    const workspace = createPersistedWorkspaceRecord({
+      ...shared,
+      kind: "directory",
+      workspaceId: "w",
+      cwd: old,
+    });
+    projects.set("p", project);
+    workspaces.set("w", workspace);
+    const service = new WorkspaceReconciliationService({
+      projectRegistry,
+      workspaceRegistry,
+      logger: createTestLogger(),
+      workspaceGitService: {
+        getCheckout: async (cwd) => {
+          projects.set("p", { ...project, rootPath: old + "-new" });
+          workspaces.set("w", { ...workspace, cwd: old + "-new" });
+          return createCheckout(cwd, { isGit: true, currentBranch: "stale", worktreeRoot: old });
+        },
+      },
+    });
+    expect((await service.reconcileGitMetadata()).changesApplied).toEqual([]);
+    expect(projects.get("p")).toEqual({ ...project, rootPath: old + "-new" });
+    expect(workspaces.get("w")).toEqual({ ...workspace, cwd: old + "-new" });
   });
 
   test("preserves workspace archival that lands during boot reconciliation", async () => {

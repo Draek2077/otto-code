@@ -1,3 +1,4 @@
+import { SettingsLabel } from "@/otto/settings/search-target"; // OTTO(settings-search)
 import { DiffPresentationSettings } from "@/otto/diff/preferences"; // OTTO(structural-diff)
 import { DiffPreviewSettings } from "@/otto/diff/preview"; // OTTO(structural-diff)
 import { OttoEditorPreferences } from "@/otto/editor/settings/device";
@@ -24,7 +25,9 @@ export function EditorSection() {
         <View style={settingsStyles.card}>
           <View style={settingsStyles.row}>
             <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>{t("settings.editor.vimKeybindings")}</Text>
+              <SettingsLabel style={settingsStyles.rowTitle}>
+                {t("settings.editor.vimKeybindings")}
+              </SettingsLabel>
               <Text style={settingsStyles.rowHint}>{t("settings.editor.vimHint")}</Text>
             </View>
             <Switch
