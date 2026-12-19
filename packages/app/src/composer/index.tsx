@@ -137,6 +137,7 @@ import type {
 import type { SelectedFile } from "@/attachments/selected-file";
 import { resolveComposerAttachmentSubmitFormat } from "@/composer/attachments/submit";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
+import { onCheckoutBranch, reviewCheckoutBranch } from "@/otto/diff/review-continuity"; // OTTO(review-drafts)
 import { useWorkspaceAttachmentsForScopes } from "@/attachments/workspace-attachments-store";
 import { droppedItemsToSelectedFiles } from "@/composer/attachments/drop";
 import { getFileTypeLabel } from "@/attachments/file-types";
@@ -1235,7 +1236,14 @@ function ComposerContentImpl({
     () => textSource.getSnapshot().trim().length > 0,
   );
   const setUserInput = onChangeText;
-  const workspaceAttachments = useWorkspaceAttachmentsForScopes(attachmentScopeKeys);
+  // OTTO(review-drafts): a hidden editor must not send notes from a different checkout branch.
+  const checkoutStatusQuery = useCheckoutStatusQuery({ serverId, cwd });
+  const branch = reviewCheckoutBranch(checkoutStatusQuery.status);
+  const scopedAttachments = useWorkspaceAttachmentsForScopes(attachmentScopeKeys);
+  const workspaceAttachments = useMemo(
+    () => onCheckoutBranch(scopedAttachments, branch),
+    [scopedAttachments, branch],
+  );
   const {
     selectedAttachments,
     buildOutgoingAttachments,
@@ -1251,7 +1259,6 @@ function ComposerContentImpl({
     onOpenWorkspaceAttachment,
   });
   const setSelectedAttachments = onChangeAttachments;
-  const checkoutStatusQuery = useCheckoutStatusQuery({ serverId, cwd });
   const supportsForgeSearch = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.forgeSearch === true,
   );

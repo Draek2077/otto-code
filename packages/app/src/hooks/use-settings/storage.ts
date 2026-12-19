@@ -1,3 +1,4 @@
+import { isOttoStorageWriteBlocked } from "@/otto/storage-continuity"; // OTTO(storage)
 import { isSyntaxThemeId, type SyntaxThemeId } from "@getpaseo/highlight";
 // OTTO(action-groups): recognize the existing device preference without replacing Paseo settings.
 import {
@@ -423,14 +424,21 @@ export async function saveAppSettings(input: {
 }
 
 export async function loadAppSettingsFromStorage(deps: SettingsDeps): Promise<AppSettings> {
+  // OTTO(storage): preserve decoded settings when optional migration writes cannot fit on disk.
+  let read: Awaited<ReturnType<typeof readAppSettings>> | undefined;
   try {
-    const read = await readAppSettings(deps);
+    read = await readAppSettings(deps);
     if (read.needsWrite) {
       await writeAppSettings(deps.storage, read.stored, read.settings);
     }
     const { needsWrite: _needsWrite, ...stored } = read.stored;
     return await migrateAppSettings(read.settings, deps.storage, stored, { native: isNative });
   } catch (error) {
+    // OTTO(storage): keep the migration pending and surface actual read or validation failures.
+    if (read && isOttoStorageWriteBlocked(error)) {
+      console.warn("[AppSettings] Loaded existing settings. Storage prevented saving the upgrade.");
+      return read.settings;
+    }
     console.error("[AppSettings] Failed to load settings:", error);
     throw error;
   }

@@ -12,6 +12,8 @@ export interface EditorContextAttachment {
   excerpt: string;
   note: string;
   locator: "source" | "markdown-heading";
+  /** Local receipt. Only editorContextText leaves the app. */
+  searchDraft?: { key: string; comment: import("@/review/state").ReviewDraftComment };
 }
 export function sourceExcerpt(text: string, range: NonNullable<EditorContextAttachment["range"]>) {
   const lines = text.split(/\r\n|\r|\n/u);

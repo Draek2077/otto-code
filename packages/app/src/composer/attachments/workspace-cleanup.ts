@@ -1,9 +1,20 @@
+import { clearSentReviewDraftComments } from "@/review/store"; // OTTO(review-drafts)
 import type { ComposerAttachment, WorkspaceComposerAttachment } from "@/attachments/types";
 import { useWorkspaceAttachmentsStore } from "@/attachments/workspace-attachments-store";
 import { isPullRequestContextAttachment } from "@/attachments/workspace-attachment-utils";
 
 export function getAttachmentKey(attachment: WorkspaceComposerAttachment): string {
-  if (attachment.kind === "editor_context") return `editor:${attachment.id}`; // OTTO(editor)
+  if (attachment.kind === "editor_context") {
+    // OTTO(review-drafts): an edited note replaces its pill but is not the sent version.
+    return attachment.searchDraft
+      ? JSON.stringify([
+          "search",
+          attachment.id,
+          attachment.searchDraft.comment.updatedAt,
+          attachment.note,
+        ])
+      : "editor:" + attachment.id;
+  }
   if (attachment.kind === "browser_element") {
     return JSON.stringify({
       type: "browser_element",
@@ -66,6 +77,15 @@ function isSentContextAttachment(
 }
 
 export function removeSentContextAttachments(attachments: readonly ComposerAttachment[]): void {
+  // OTTO(review-drafts): acknowledge only the search note version included in this message.
+  for (const item of attachments) {
+    if (item.kind === "editor_context" && item.searchDraft) {
+      clearSentReviewDraftComments({
+        key: item.searchDraft.key,
+        comments: [item.searchDraft.comment],
+      });
+    }
+  }
   const sentContextKeys = attachments.filter(isSentContextAttachment).map(getAttachmentKey);
   for (const key of sentContextKeys) {
     removeWorkspaceAttachmentsMatching(key);

@@ -133,6 +133,7 @@ export type WorkspaceComposerAttachment =
       kind: "review";
       attachment: Extract<AgentAttachment, { type: "review" }>;
       reviewDraftKey: string;
+      submittedDrafts?: readonly import("@/review/state").ReviewDraftComment[]; // OTTO(review-drafts)
       commentCount: number;
     };
 

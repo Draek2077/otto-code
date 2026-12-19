@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, test } from "vitest";
 
+import { metroBundleTimeout } from "../e2e/support/metro-warmup.mjs"; // OTTO(e2e)
 import { waitForMetro, warmMetro } from "../e2e/support/global-setup";
 
 class MetroPort {
@@ -83,4 +84,14 @@ test("Metro warmup compiles the document's same-origin scripts before tests star
   await warmMetro(endpoint.port);
 
   expect(endpoint.requests).toEqual(["/", "/index.bundle"]);
+});
+
+// OTTO(e2e): a longer cold build must not disable the watchdog.
+test("Metro bundle compilation has a finite, independently configurable deadline", () => {
+  expect(metroBundleTimeout(undefined, "linux")).toBe(120_000);
+  expect(metroBundleTimeout(undefined, "win32")).toBe(300_000);
+  expect(metroBundleTimeout("360000")).toBe(360_000);
+  for (const value of ["-1", "0", "600001", "2.5", "6min", "Infinity"]) {
+    expect(() => metroBundleTimeout(value)).toThrow("OTTO_E2E_METRO_BUNDLE_TIMEOUT_MS");
+  }
 });

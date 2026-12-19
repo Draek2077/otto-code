@@ -1,4 +1,6 @@
 import path from "node:path";
+import { platform } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, link, unlink, rmdir } from "node:fs/promises";
@@ -110,17 +112,18 @@ export async function readWorkflowFile(
           actual.size > max
         )
           throw new WorkflowError("conflict", "Workflow file changed while opening.");
-        const bytes = Buffer.alloc(max + 1);
+        // Run refreshes usually read a few KB. Reserve one extra byte to detect growth.
+        const bytes = Buffer.alloc(actual.size + 1);
         let length = 0;
-        while (length <= max) {
-          const part = await handle.read(bytes, length, max + 1 - length, length);
+        while (length < bytes.length) {
+          const part = await handle.read(bytes, length, bytes.length - length, length);
           if (!part.bytesRead) break;
           length += part.bytesRead;
         }
         const after = await handle.stat();
         const entry = await lstat(file);
         if (
-          length > max ||
+          length !== actual.size ||
           after.size !== actual.size ||
           after.mtimeMs !== actual.mtimeMs ||
           entry.isSymbolicLink() ||
@@ -171,6 +174,31 @@ export async function assertWorkflowRevision(file: string, expected: string | nu
       "Workflow changed. Reload and review before another write.",
     );
 }
+// A Windows reader can briefly prevent replacement. Keep both cooperating locks
+// and retry only a rejected rename of the same staged bytes over the same revision.
+// Missing/changed files, ambiguous failures and cleanup errors stop publication.
+async function replaceWorkflowFile(stage: string, file: string, bytes: string, expected: string) {
+  const waits = [10, 20, 40, 80, 160];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(stage, file);
+      return;
+    } catch (error) {
+      const wait = waits[attempt];
+      if (
+        wait === undefined ||
+        platform() !== "win32" ||
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        (error.code !== "EPERM" && error.code !== "EACCES" && error.code !== "EBUSY")
+      )
+        throw error;
+      await delay(wait);
+      await assertWorkflowRevision(stage, workflowDigest(bytes));
+      await assertWorkflowRevision(file, expected);
+    }
+  }
+}
 export async function publishWorkflowFile(
   file: string,
   bytes: string,
@@ -193,7 +221,7 @@ export async function publishWorkflowFile(
         );
         await assertWorkflowRevision(file, expected);
         if (expected === null) await link(stage, file);
-        else await rename(stage, file);
+        else await replaceWorkflowFile(stage, file, bytes, expected);
         return workflowDigest(bytes);
       },
       async () => {

@@ -121,8 +121,11 @@ copied into an owning project, never automatically migrated or deleted. Unknown
 fields and original settings remain preserved. Dated `COMPAT` comments identify
 these compatibility bridges.
 
-Writes use digest-pinned staging, sync, close and one atomic rename under
-cooperating writer locks. Linked/unsupported files and malformed records are
+Writes use digest-pinned staging, sync, close and atomic replacement under
+cooperating writer locks. On Windows a reader can briefly deny a rename. The
+writer keeps the lock and retries that rename up to five times over 310 ms
+of backoff. Every retry checks both the staged bytes and the original revision.
+A changed file or an uncertain outcome stops the write. Linked/unsupported files and malformed records are
 preserved. Unreadable project records remain selectable for origin/snapshot
 inspection. Snapshot restoration retains damaged bytes and requires the inspected
 current and snapshot digests. External editors are outside the cooperating lock;

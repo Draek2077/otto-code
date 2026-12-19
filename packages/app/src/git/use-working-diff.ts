@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
-import {
-  buildWorkspaceAttachmentScopeKey,
-  useWorkspaceAttachmentsStore,
-} from "@/attachments/workspace-attachments-store";
+import { buildWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
+import { publishDiffReview } from "@/otto/diff/review-continuity"; // OTTO(review-drafts)
 import {
   buildReviewDraftKey,
   useInlineReviewController,
@@ -82,10 +80,11 @@ export function useWorkingDiff({
         workspaceId,
         cwd,
         mode: diffMode,
+        branch: currentBranchName, // OTTO(review-drafts): a base ref can span many checkout branches.
         baseRef,
         ignoreWhitespace,
       }),
-    [baseRef, cwd, diffMode, ignoreWhitespace, serverId, workspaceId],
+    [baseRef, currentBranchName, cwd, diffMode, ignoreWhitespace, serverId, workspaceId], // OTTO(review-drafts)
   );
   const reviewActions = useInlineReviewController({ reviewDraftKey, presentation });
   const reviewAttachment = useReviewAttachmentSnapshot({
@@ -141,24 +140,8 @@ export function usePublishWorkingDiffAttachment({
     () => buildWorkspaceAttachmentScopeKey({ serverId, workspaceId, cwd }),
     [cwd, serverId, workspaceId],
   );
-  const setWorkspaceAttachments = useWorkspaceAttachmentsStore(
-    (state) => state.setWorkspaceAttachments,
-  );
-  const clearWorkspaceAttachments = useWorkspaceAttachmentsStore(
-    (state) => state.clearWorkspaceAttachments,
-  );
-
+  // OTTO(review-drafts): Changes owns just the review attachment, even on unmount.
   useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-    const attachments = attachment ? [attachment] : [];
-    setWorkspaceAttachments({ scopeKey, attachments });
-    return () => {
-      const current = useWorkspaceAttachmentsStore.getState().attachmentsByScope[scopeKey];
-      if (current === attachments) {
-        clearWorkspaceAttachments({ scopeKey });
-      }
-    };
-  }, [attachment, clearWorkspaceAttachments, enabled, scopeKey, setWorkspaceAttachments]);
+    if (enabled) return publishDiffReview(scopeKey, attachment);
+  }, [attachment, enabled, scopeKey]);
 }

@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
-import type { Page, Locator } from "@playwright/test";
+import type { Page, Locator, TestInfo } from "@playwright/test";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import * as workflows from "@getpaseo/plugin/otto/workflows";
 import { aggregateArtifacts } from "@getpaseo/plugin/otto/artifacts";
@@ -54,6 +54,51 @@ async function pollWorkflow(client: Client, ref: workflows.WorkflowRef) {
   if (!response.ok && response.error.code === "conflict") return null;
   return workflows.unwrapWorkflowResult(response);
 }
+// OTTO(workflows): only failed journeys retain a running ref. Report cleanup
+// separately so a revision race cannot replace the original assertion.
+async function cleanupWorkflow(
+  client: Client,
+  workspace: SeededWorkspace,
+  running: workflows.WorkflowRef | null,
+  info: TestInfo,
+) {
+  try {
+    if (!running) return;
+    const call = caller(client);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const entry = await pollWorkflow(client, running);
+      if (!entry) continue;
+      if (entry.document.kind !== "run") throw new Error("Expected a Workflow run");
+      if (workflows.isTerminalRunStatus(entry.document.value.status)) return;
+      try {
+        await call(workflows.workflowControl, {
+          ref: running,
+          expectedRevision: entry.revision,
+          action: "cancel",
+          confirmed: true,
+        });
+        return;
+      } catch (error) {
+        // A rejected revision had no effect. Never replay an ambiguous write.
+        if (!(error instanceof workflows.WorkflowOperationError) || error.code !== "conflict")
+          throw error;
+      }
+    }
+    throw new Error("No stable revision available for Workflow cleanup.");
+  } catch (error) {
+    await info.attach("workflow-cleanup-error", {
+      body: error instanceof Error ? (error.stack ?? error.message) : String(error),
+      contentType: "text/plain",
+    });
+  } finally {
+    try {
+      await client.close();
+    } finally {
+      await workspace.cleanup();
+    }
+  }
+}
+
 function scope(workspace: SeededWorkspace) {
   return { hostId: getServerId(), projectId: workspace.projectId };
 }
@@ -365,17 +410,7 @@ test("real Graph workers, gates, ordinary chats and Artifact provenance use the 
     );
     throw error;
   } finally {
-    if (running) {
-      const entry = await call(workflows.workflowRead, running);
-      await call(workflows.workflowControl, {
-        ref: running,
-        expectedRevision: entry.revision,
-        action: "cancel",
-        confirmed: true,
-      });
-    }
-    await client.close();
-    await workspace.cleanup();
+    await cleanupWorkflow(client, workspace, running, info);
   }
 });
 
@@ -467,8 +502,8 @@ test("AI clarification stays in Planning, explicit confirmation admits workers a
     await expect
       .poll(
         async () => {
-          const entry = await call(workflows.workflowRead, start.ref);
-          return entry.document.value.awaitingStartConfirmation;
+          const entry = await pollWorkflow(client, start.ref);
+          return entry?.document.value.awaitingStartConfirmation;
         },
         { timeout: 30000 },
       )
@@ -492,7 +527,7 @@ test("AI clarification stays in Planning, explicit confirmation admits workers a
       "Workflow decision",
     );
     await expect
-      .poll(async () => (await call(workflows.workflowRead, start.ref)).document.value.status)
+      .poll(async () => (await pollWorkflow(client, start.ref))?.document.value.status)
       .toBe("canceled");
     running = null;
   } catch (error) {
@@ -508,20 +543,10 @@ test("AI clarification stays in Planning, explicit confirmation admits workers a
     if (running)
       await writeFile(
         info.outputPath("workflow-ai-run.json"),
-        JSON.stringify(await call(workflows.workflowRead, running), null, 2),
+        JSON.stringify(await pollWorkflow(client, running), null, 2),
       );
     throw error;
   } finally {
-    if (running) {
-      const entry = await call(workflows.workflowRead, running);
-      await call(workflows.workflowControl, {
-        ref: running,
-        expectedRevision: entry.revision,
-        action: "cancel",
-        confirmed: true,
-      });
-    }
-    await client.close();
-    await workspace.cleanup();
+    await cleanupWorkflow(client, workspace, running, info);
   }
 });

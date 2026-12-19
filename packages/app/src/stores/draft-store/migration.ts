@@ -45,7 +45,9 @@ const LegacyReviewAttachmentSchema = z.strictObject({
   commentCount: z.number().int().nonnegative(),
   attachment: z.strictObject({
     type: z.literal("review"),
-    mimeType: z.literal("application/paseo-review"),
+    // OTTO(storage): a rejected attachment invalidates all saved composer drafts.
+    // COMPAT(otto09ReviewMime): added in v0.10.0, review after 2027-06-19.
+    mimeType: z.enum(["application/paseo-review", "application/otto-review"]),
     cwd: z.string(),
     mode: z.enum(["uncommitted", "base"]),
     baseRef: z.string().nullable().optional(),

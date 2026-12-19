@@ -18,7 +18,7 @@ import {
   removeSentContextAttachments,
   removeWorkspaceAttachmentsMatching,
 } from "./workspace-cleanup";
-import { useClearReviewDraft } from "@/review/store";
+import { clearSentReviewDraftComments, useClearReviewDraft } from "@/review/store"; // OTTO(review-drafts)
 
 interface WorkspaceAttachmentBindingInput {
   normalAttachments: UserComposerAttachment[];
@@ -155,7 +155,15 @@ function useWorkspaceAttachmentBinding({
     (attachments: readonly ComposerAttachment[]) => {
       for (const attachment of attachments) {
         if (attachment.kind === "review") {
-          clearReviewDraft({ key: attachment.reviewDraftKey });
+          // OTTO(review-drafts): keep comments that were edited or outside the submitted diff.
+          if (attachment.submittedDrafts) {
+            clearSentReviewDraftComments({
+              key: attachment.reviewDraftKey,
+              comments: attachment.submittedDrafts,
+            });
+          } else {
+            clearReviewDraft({ key: attachment.reviewDraftKey });
+          }
         }
       }
       removeSentContextAttachments(attachments);

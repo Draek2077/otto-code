@@ -9,7 +9,7 @@ progress_completed: 1
 progress_total: 3
 progress_unit: "phases"
 created_at: "2026-10-20T13:25:41.860Z"
-updated_at: "2026-12-19T21:06:09.526Z"
+updated_at: "2026-12-19T21:53:34.522Z"
 ---
 # Otto 0.10.0: rebuild on clean Paseo 0.12
 
@@ -808,3 +808,7 @@ The current local identity slice restores the artwork/default pairs and captures
   kind: "evidence"
   summary: "Restored wait_for_chats on the shared catalog. A deadline returns the completed replies and explicitly marks unfinished chats. Canceling the wait only unsubscribes. The tool enforces status and activity access and stays out of managed Workflow, history, voice-only and locked catalogs. list_profiles filters by any role within Team order, recognizes Worker as Coder, and checks matching providers against the workspace model and mode catalog. Exact matches for an old generated orchestrator directive now use the ordinary Workflow discovery and operation tools. Authored text is preserved. Verification included the in-memory MCP client, permission and cancellation cases, role and provider fixtures, the managed Workflow catalog and a saved orchestrator prompt. The focused runs passed, as did the client build, repository lint and workspace typecheck. These checks used no live provider accounts."
   source: "Local main at 037bf095b with the 0.10.0 collaboration changes, compared with v0.9.35"
+- time: "2026-12-19T21:53:34.522Z"
+  kind: "evidence"
+  summary: "A released review attachment could invalidate unrelated composer drafts. The reader now accepts the old marker. Review and search notes resolve by workspace and branch, and submission keeps newer edits and notes outside the diff. Search accepts matching repository and host paths. Failed recovery copies leave originals readable and block mutations until protection succeeds. The checks include 7 draft migrations, 13 storage checks, and 17 review checks. A Windows Workflow failure was traced to EPERM during staged replacement. A bounded retry now holds the lock and rechecks both files. All 27 file checks passed, including changed-source and changed-stage refusals. Eleven isolated browser cases passed across the work, covering the settings upgrade, composer and Knowledge drafts, provider setup, Visualizer, both Workflow decisions and editing a 0.9 search note through reload with the original bytes retained. These runs used cached Chromium 153 with no test retries because the pinned browser download had stalled. The OpenCode CLI harness now allows the model discovery RPC to finish and four simulated command cases passed. General testing is separate from release acceptance. Live provider access, native devices, account-dependent integrations, representative performance and the normal pinned CI environment remain validation work. Zoom Team Chat remains deferred."
+  source: "Windows upgrade and browser checks on local main after 648c84557, against v0.9.35 and the integrated Paseo 0.12.0 base"

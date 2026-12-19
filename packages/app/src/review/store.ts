@@ -25,7 +25,8 @@ import { createValidatedPersistStorage } from "@/storage/validated-persist-stora
 export type { ReviewDraftComment, ReviewDraftMode, ReviewDraftSide } from "@/review/state";
 
 // v2 dropped the legacy persisted activeModesByScope field.
-const STORE_VERSION = 2;
+// OTTO(review-drafts): v3 keeps Otto 0.9 branch buckets. Migration preserves unscoped data too.
+const STORE_VERSION = 3;
 const CONTEXT_RADIUS = 3;
 const EMPTY_REVIEW_DRAFT_COMMENTS: ReviewDraftComment[] = [];
 
@@ -34,6 +35,7 @@ type ReviewAttachmentContextLine = ReviewAttachment["comments"][number]["context
 type ReviewComposerAttachment = Extract<ComposerAttachment, { kind: "review" }>;
 
 export interface BuildReviewDraftKeyInput {
+  branch?: string | null; // OTTO(review-drafts): explicit null is detached HEAD.
   serverId: string;
   workspaceId?: string | null;
   cwd: string;
@@ -105,9 +107,17 @@ function buildReviewDraftScopeParts(input: BuildReviewDraftScopeKeyInput): strin
 export function buildReviewDraftKey(input: BuildReviewDraftKeyInput): string {
   const [prefix, serverPart, workspacePart, basePart, whitespacePart] =
     buildReviewDraftScopeParts(input);
-  return [prefix, serverPart, workspacePart, `mode=${input.mode}`, basePart, whitespacePart].join(
-    ":",
-  );
+  // OTTO(review-drafts): match the released workspace and branch identity, including detached HEAD.
+  const branch = input.branch === undefined ? [] : ["branch=" + encodeKeyPart(input.branch ?? "")];
+  return [
+    prefix,
+    serverPart,
+    workspacePart,
+    ...branch,
+    `mode=${input.mode}`,
+    basePart,
+    whitespacePart,
+  ].join(":");
 }
 
 function createDraftComment(input: ReviewDraftCommentInput): ReviewDraftComment {
@@ -205,6 +215,7 @@ export function buildReviewAttachmentSnapshot(
   input: BuildReviewAttachmentSnapshotInput,
 ): ReviewComposerAttachment | null {
   const comments: ReviewAttachment["comments"] = [];
+  const submittedDrafts: ReviewDraftComment[] = []; // OTTO(review-drafts): local acknowledgement only.
 
   for (const draftComment of input.comments) {
     const target = findTarget({
@@ -227,6 +238,7 @@ export function buildReviewAttachmentSnapshot(
       .map(toContextLine)
       .filter((line): line is ReviewAttachmentContextLine => line !== null);
 
+    submittedDrafts.push(draftComment); // OTTO(review-drafts): omit drafts without a current target.
     comments.push({
       filePath: draftComment.filePath,
       side: draftComment.side,
@@ -257,6 +269,7 @@ export function buildReviewAttachmentSnapshot(
     kind: "review",
     reviewDraftKey: input.reviewDraftKey,
     commentCount: comments.length,
+    submittedDrafts, // OTTO(review-drafts)
     attachment,
   };
 }

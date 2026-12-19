@@ -38,6 +38,27 @@ export async function readOttoSettingsRecovery(storage: {
   }
   return null;
 }
+class RecoveryWriteError extends Error {
+  constructor(cause: unknown) {
+    super(
+      "Could not preserve Otto app state" + (cause instanceof Error ? ": " + cause.message : ""),
+      { cause },
+    );
+  }
+}
+
+// Only an already-decoded settings object can be used in read-only mode.
+// Explicit writes must continue to reject until the device can save again.
+export function isOttoStorageWriteBlocked(error: unknown): boolean {
+  if (error instanceof RecoveryWriteError) return true;
+  if (!error || typeof error !== "object") return false;
+  if ("name" in error && error.name === "QuotaExceededError") return true;
+  if ("code" in error && (error.code === "ENOSPC" || error.code === "SQLITE_FULL")) return true;
+  return (
+    error instanceof Error && /\b(QuotaExceededError|SQLITE_FULL|ENOSPC)\b/i.test(error.message)
+  );
+}
+
 /** Keep original settings before Paseo validators or migrations can rewrite them.
  * Recovery keys never participate in app hydration. Explicit clear still clears all
  * storage. Credentials and host-registry keys are deliberately outside this set. */
@@ -52,7 +73,9 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
       const backupKey = `${OTTO_APP_RECOVERY_PREFIX}${encodeURIComponent(key)}`;
       if ((await backing.getItem(backupKey)) === null) await backing.setItem(backupKey, raw);
       remembered.add(key);
-    })();
+    })().catch((error: unknown) => {
+      throw new RecoveryWriteError(error);
+    });
     pending.set(key, operation);
     try {
       await operation;
@@ -60,19 +83,20 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
       if (pending.get(key) === operation) pending.delete(key);
     }
   }
-  async function read(key: string): Promise<string | null> {
-    const raw = await backing.getItem(key);
-    await remember(key, raw);
-    return raw;
+  async function rememberOnRead(key: string, value: string | null) {
+    // A readable draft must not disappear because its recovery copy does not fit.
+    // A failed copy is never marked complete. All mutations retry and fail closed.
+    await remember(key, value).catch((error: unknown) => {
+      if (!(error instanceof RecoveryWriteError)) throw error;
+    });
   }
-  async function write(key: string, value: string): Promise<void> {
-    const raw = PROTECTED_KEYS.has(key) ? await backing.getItem(key) : null;
-    await remember(key, raw);
-    await backing.setItem(key, value);
+  async function beforeChange(key: string) {
+    if (!PROTECTED_KEYS.has(key) || remembered.has(key)) return;
+    await remember(key, await backing.getItem(key));
   }
-  async function remove(key: string): Promise<void> {
-    if (PROTECTED_KEYS.has(key)) await remember(key, await backing.getItem(key));
-    await backing.removeItem(key);
+  async function beforeBatch(keys: readonly string[]) {
+    // Finish every required recovery copy before changing any live entry.
+    await Promise.all([...new Set(keys)].map(beforeChange));
   }
   function failure(error: unknown): Error {
     return error instanceof Error ? error : new Error("Could not preserve Otto app state");
@@ -85,7 +109,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async getItem(key, callback) {
       try {
-        const value = await read(key);
+        const value = await backing.getItem(key);
+        await rememberOnRead(key, value);
         callback?.(null, value);
         return value;
       } catch (error) {
@@ -95,7 +120,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async setItem(key, value, callback) {
       try {
-        await write(key, value);
+        await beforeChange(key);
+        await backing.setItem(key, value);
         callback?.(null);
       } catch (error) {
         callback?.(failure(error));
@@ -104,7 +130,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async removeItem(key, callback) {
       try {
-        await remove(key);
+        await beforeChange(key);
+        await backing.removeItem(key);
         callback?.(null);
       } catch (error) {
         callback?.(failure(error));
@@ -113,9 +140,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async multiGet(keys, callback) {
       try {
-        const pairs = await Promise.all(
-          keys.map(async (key): Promise<[string, string | null]> => [key, await read(key)]),
-        );
+        const pairs = await backing.multiGet(keys);
+        await Promise.all(pairs.map(([key, value]) => rememberOnRead(key, value)));
         callback?.(null, pairs);
         return pairs;
       } catch (error) {
@@ -125,7 +151,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async multiSet(pairs, callback) {
       try {
-        await Promise.all(pairs.map(([key, value]) => write(key, value)));
+        await beforeBatch(pairs.map(([key]) => key));
+        await backing.multiSet(pairs);
         callback?.(null);
       } catch (error) {
         callback?.([failure(error)]);
@@ -134,7 +161,8 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
     },
     async multiRemove(keys, callback) {
       try {
-        await Promise.all(keys.map(remove));
+        await beforeBatch(keys);
+        await backing.multiRemove(keys);
         callback?.(null);
       } catch (error) {
         callback?.([failure(error)]);
@@ -142,15 +170,11 @@ export function createOttoStorageContinuity(backing: AsyncStorageStatic): AsyncS
       }
     },
     async mergeItem(key, value, callback) {
-      if (PROTECTED_KEYS.has(key)) await remember(key, await backing.getItem(key));
+      await beforeChange(key);
       return backing.mergeItem(key, value, callback);
     },
     async multiMerge(pairs, callback) {
-      await Promise.all(
-        pairs.map(async ([key]) => {
-          if (PROTECTED_KEYS.has(key)) await remember(key, await backing.getItem(key));
-        }),
-      );
+      await beforeBatch(pairs.map(([key]) => key));
       return backing.multiMerge(pairs, callback);
     },
     async getAllKeys(callback) {

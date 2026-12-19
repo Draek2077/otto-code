@@ -82,6 +82,32 @@ function createMemoryStorage(): StateStorage & { values: Map<string, string> } {
 }
 
 describe("buildReviewDraftKey", () => {
+  // OTTO(review-drafts): these keys are stored verbatim by Otto 0.9.35.
+  it("restores v3 review buckets without mixing branches, detached HEAD or unscoped comments", () => {
+    const input = {
+      serverId: "local",
+      workspaceId: "id:1",
+      cwd: "/repo",
+      mode: "base",
+      baseRef: "main",
+      ignoreWhitespace: false,
+    } as const;
+    const saved =
+      "review:server=local:workspace=id%3A1:branch=fix%2Fa:mode=base:base=main:ignoreWhitespace=false";
+    const detached =
+      "review:server=local:workspace=id%3A1:branch=:mode=base:base=main:ignoreWhitespace=false";
+    const state = normalizePersistedState({
+      drafts: { [saved]: [makeComment()], [detached]: [makeComment({ body: "Detached" })] },
+    });
+    expect(state.drafts[buildReviewDraftKey({ ...input, branch: " fix/a " })]).toEqual([
+      makeComment(),
+    ]);
+    expect(state.drafts[buildReviewDraftKey({ ...input, branch: null })]?.[0].body).toBe(
+      "Detached",
+    );
+    expect(state.drafts[buildReviewDraftKey({ ...input, branch: "fix/b" })]).toBeUndefined();
+    expect(state.drafts[buildReviewDraftKey(input)]).toBeUndefined();
+  });
   it("scopes by server, workspace-or-cwd, diff mode, base ref, and whitespace mode", () => {
     const base = buildReviewDraftKey({
       serverId: " local ",
@@ -260,6 +286,7 @@ describe("buildReviewAttachmentSnapshot", () => {
       kind: "review",
       reviewDraftKey: "review:key",
       commentCount: 1,
+      submittedDrafts: [makeComment()], // OTTO(review-drafts): only the comment with a matching target.
       attachment: {
         type: "review",
         mimeType: "application/paseo-review",

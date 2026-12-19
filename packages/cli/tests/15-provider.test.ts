@@ -22,6 +22,7 @@
  */
 
 import assert from "node:assert";
+import { readProviderModels, type ProviderModel } from "./otto/provider-models.ts"; // OTTO(provider-discovery)
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -32,12 +33,6 @@ import {
 } from "./helpers/test-daemon.ts";
 
 console.log("=== Provider Commands ===\n");
-
-interface ProviderModel {
-  model: string;
-  id: string;
-  description?: string;
-}
 
 interface ProviderListRow {
   provider: string;
@@ -156,28 +151,9 @@ let claudeModelsFromJson: ProviderModel[] = [];
 
 const ctx = await createE2ETestContext({ timeout: 120000 });
 
-async function runProviderModelsJson(provider: string): Promise<ProviderModel[]> {
-  const transientNeedles = ["transport closed", "timed out", "timeout", "socket", "econn"];
-
-  async function attemptRun(attempt: number): Promise<ProviderModel[]> {
-    const result = await ctx.paseo(["provider", "models", provider, "--json"]);
-    if (result.exitCode === 0) {
-      return JSON.parse(result.stdout.trim()) as ProviderModel[];
-    }
-
-    const combined = `${result.stdout}\n${result.stderr}`;
-    const normalized = combined.toLowerCase();
-    const isTransient = transientNeedles.some((needle) => normalized.includes(needle));
-
-    if (!isTransient || attempt === 3) {
-      assert.fail(`provider models ${provider} should exit 0\n${combined}`);
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
-    return attemptRun(attempt + 1);
-  }
-
-  return attemptRun(1);
+// OTTO(provider-discovery): keep the subprocess deadline outside the model RPC.
+function runProviderModelsJson(provider: string): Promise<ProviderModel[]> {
+  return readProviderModels(ctx.paseo, provider);
 }
 
 function assertClaudeModels(data: ProviderModel[]): void {

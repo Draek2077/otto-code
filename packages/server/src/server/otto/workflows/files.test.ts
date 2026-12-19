@@ -3,6 +3,7 @@ import {
   mkdir,
   readFile,
   writeFile,
+  rename,
   lstat,
   link,
   readdir,
@@ -10,7 +11,7 @@ import {
   symlink,
 } from "node:fs/promises";
 import path from "node:path";
-import { tmpdir } from "node:os";
+import { platform, tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   assertWorkflowId,
@@ -22,12 +23,23 @@ import {
   withWorkflowCleanup,
 } from "./files.js";
 
+vi.mock("node:os", async (load) => {
+  const actual = await load<typeof import("node:os")>();
+  return { ...actual, platform: vi.fn(actual.platform) };
+});
+vi.mock("node:fs/promises", async (load) => {
+  const actual = await load<typeof import("node:fs/promises")>();
+  return { ...actual, rename: vi.fn(actual.rename) };
+});
+
 describe("Workflow file ownership", () => {
   let root: string;
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), "otto-workflow-files-"));
   });
   afterEach(async () => {
+    vi.mocked(rename).mockReset();
+    vi.mocked(platform).mockReset();
     if (
       path.dirname(root) !== path.resolve(tmpdir()) ||
       !path.basename(root).startsWith("otto-workflow-files-")
@@ -74,6 +86,55 @@ describe("Workflow file ownership", () => {
     const second = '{"title":"Updated","unknown":7}\n';
     expect(await publishWorkflowFile(file, second, revision)).toBe(workflowDigest(second));
     expect(await readFile(file, "utf8")).toBe(second);
+    expect(await readdir(root)).toEqual(["run.json"]);
+  });
+  test("a Windows sharing violation retries only the staged replacement under its lock", async () => {
+    const file = path.join(root, "run.json");
+    const revision = await publishWorkflowFile(file, "before", null);
+    vi.mocked(platform).mockReturnValue("win32");
+    vi.mocked(rename).mockImplementationOnce(async () => {
+      expect((await lstat(file + ".otto-lock")).isDirectory()).toBe(true);
+      throw Object.assign(new Error("sharing violation"), { code: "EPERM" });
+    });
+    await expect(publishWorkflowFile(file, "after", revision)).resolves.toBe(
+      workflowDigest("after"),
+    );
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(rename).mock.calls[0]).toEqual(vi.mocked(rename).mock.calls[1]);
+    expect(await readFile(file, "utf8")).toBe("after");
+    expect(await readdir(root)).toEqual(["run.json"]);
+  });
+  test.each(["live", "stage"])(
+    "stops when the %s file changes during a sharing violation",
+    async (target) => {
+      const file = path.join(root, "run.json");
+      const revision = await publishWorkflowFile(file, "before", null);
+      vi.mocked(platform).mockReturnValue("win32");
+      vi.mocked(rename).mockImplementationOnce(async (stage) => {
+        await writeFile(target === "live" ? file : stage, "peer");
+        throw Object.assign(new Error("sharing violation"), { code: "EBUSY" });
+      });
+      await expect(publishWorkflowFile(file, "mine", revision)).rejects.toMatchObject({
+        kind: "conflict",
+      });
+      expect(rename).toHaveBeenCalledTimes(1);
+      expect(await readFile(file, "utf8")).toBe(target === "live" ? "peer" : "before");
+      expect(await readdir(root)).toEqual(["run.json"]);
+    },
+  );
+  test.each([
+    ["win32", "EACCES", 6],
+    ["win32", "EIO", 1],
+    ["linux", "EPERM", 1],
+  ] as const)("bounds or refuses %s rename retries for %s", async (os, code, calls) => {
+    const file = path.join(root, "run.json");
+    const revision = await publishWorkflowFile(file, "before", null);
+    vi.mocked(platform).mockReturnValue(os);
+    const error = Object.assign(new Error("denied"), { code });
+    vi.mocked(rename).mockRejectedValue(error);
+    await expect(publishWorkflowFile(file, "mine", revision)).rejects.toBe(error);
+    expect(rename).toHaveBeenCalledTimes(calls);
+    expect(await readFile(file, "utf8")).toBe("before");
     expect(await readdir(root)).toEqual(["run.json"]);
   });
   test("competing creates admit exactly one writer", async () => {

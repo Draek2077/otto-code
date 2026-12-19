@@ -1,5 +1,6 @@
 import { test, expect } from "../support/helpers/otto-provider-settings"; // OTTO(refine)
 import { z } from "zod";
+import { getServerId } from "../support/helpers/server-id"; // OTTO(review-drafts)
 import { openFileExplorer, openFileFromExplorer } from "../support/helpers/file-explorer";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
@@ -136,6 +137,86 @@ function commitFixture(cwd: string, subject: string) {
   execFileSync("git", ["add", "history.json"], { cwd });
   execFileSync("git", ["-c", "commit.gpgsign=false", "commit", "-m", subject], { cwd });
 }
+
+// OTTO(review-drafts): start with the on-disk v3 key written by 0.9.35.
+test("saved 0.9 search notes survive editing and reload on their own branch", async ({
+  page,
+  withWorkspace,
+}) => {
+  test.setTimeout(120000);
+  const workspace = await withWorkspace({ prefix: "otto-review-notes-" });
+  await writeFile(path.join(workspace.repoPath, "notes.ts"), "export const savedNoteLine = 1;\n");
+  const branch = execFileSync("git", ["branch", "--show-current"], {
+    cwd: workspace.repoPath,
+    encoding: "utf8",
+  }).trim();
+  const prefix =
+    "search-note:server=" +
+    encodeURIComponent(getServerId()) +
+    ":workspace=" +
+    encodeURIComponent(workspace.workspaceId) +
+    ":branch=";
+  const key = prefix + encodeURIComponent(branch);
+  const comment = {
+    id: "saved",
+    filePath: "notes.ts",
+    side: "new",
+    lineNumber: 1,
+    body: "Retained note",
+    createdAt: "2026-04-21T00:00:00.000Z",
+    updatedAt: "2026-04-21T00:00:00.000Z",
+  };
+  const original = JSON.stringify({
+    version: 3,
+    state: {
+      drafts: { [key]: [comment], [key + "-other"]: [{ ...comment, body: "Unrelated branch" }] },
+    },
+  });
+  await workspace.navigateTo();
+  await page.evaluate((value) => localStorage.setItem("@otto:review-draft-store", value), original);
+  const search = page.getByTestId("editor-project-search").filter({ visible: true });
+  async function reopen() {
+    await page.reload();
+    await openEditorExplorer(page, false);
+    await page.getByTestId("files-search-contents").click();
+    await search
+      .getByRole("textbox", { name: "Find in workspace", exact: true })
+      .fill("savedNoteLine");
+    await search.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(search).toContainText("1 match");
+    await expect(search).not.toContainText("Unrelated branch");
+  }
+  await reopen();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        localStorage.getItem("@otto:pre-0.10/" + encodeURIComponent("@otto:review-draft-store")),
+      ),
+    )
+    .toBe(original);
+  await expect(search).toContainText("Retained note");
+  await search.getByRole("button", { name: "Edit search note", exact: true }).click();
+  const dialog = editorDialog(page, "editor-document-note", false);
+  await dialog
+    .getByRole("textbox", { name: "Document review note", exact: true })
+    .fill("Edited after upgrade");
+  await dialog.getByRole("button", { name: "Save note", exact: true }).click();
+  await expect(search).toContainText("Edited after upgrade");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("@otto:review-draft-store")))
+    .toContain("Edited after upgrade");
+  await reopen();
+  await expect(search).toContainText("Edited after upgrade");
+  expect(await page.evaluate(() => localStorage.getItem("@otto:review-draft-store"))).toContain(
+    "Unrelated branch",
+  );
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("@otto:pre-0.10/" + encodeURIComponent("@otto:review-draft-store")),
+    ),
+  ).toBe(original);
+  await page.goto("about:blank");
+});
 
 for (const compact of [false, true]) {
   test(`File Editor navigation, reviewed edits, Markdown and retained source (${compact ? "compact" : "wide"})`, async ({

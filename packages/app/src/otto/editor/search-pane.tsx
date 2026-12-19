@@ -7,15 +7,20 @@ import type { EditorSearchResult } from "@getpaseo/plugin/otto/editor";
 import { EditorSearchForm } from "./search-form";
 import type { EditorSearchPort } from "./workspace-ports";
 import { EditorSearchNote } from "./search-note";
+import { useCheckoutStatusQuery } from "@/git/use-status-query";
+import { searchDraftKey } from "./search-drafts";
+import { reviewCheckoutBranch } from "../diff/review-continuity";
 import { PaneContentToolbar } from "@/components/ui/pane-content-toolbar";
 
 type Match = EditorSearchResult["matches"][number];
 function MatchRow({
   item,
   surface,
+  draftKey,
   replace,
 }: {
   item: Match;
+  draftKey: string | null;
   surface: EditorSearchPort;
   replace(file: string): void;
 }) {
@@ -44,7 +49,9 @@ function MatchRow({
       <Button variant="ghost" size="xs" onPress={plan}>
         Review file replacement
       </Button>
-      <EditorSearchNote surface={surface} match={item} />
+      {draftKey !== null ? (
+        <EditorSearchNote key={draftKey} surface={surface} match={item} draftKey={draftKey} />
+      ) : null}
     </View>
   );
 }
@@ -154,6 +161,10 @@ function SearchControls({
  * stacked pane the form must scroll, never spill into the source below it. */
 export function EditorSearchPane({ surface }: { surface: EditorSearchPort }) {
   const [model] = useState(() => new EditorSearchForm());
+  const { hostId, root } = surface.contextScope;
+  const { status } = useCheckoutStatusQuery({ serverId: hostId, cwd: root });
+  const branch = reviewCheckoutBranch(status);
+  const draftKey = branch === undefined ? null : searchDraftKey(surface.contextScope, branch);
   const state = useSyncExternalStore(surface.subscribe, surface.getSnapshot);
   const close = useCallback(() => surface.toggleSearch(), [surface]);
   const replaceFile = useCallback(
@@ -164,9 +175,9 @@ export function EditorSearchPane({ surface }: { surface: EditorSearchPort }) {
   );
   const render = useCallback(
     ({ item }: ListRenderItemInfo<Match>) => (
-      <MatchRow item={item} surface={surface} replace={replaceFile} />
+      <MatchRow item={item} surface={surface} draftKey={draftKey} replace={replaceFile} />
     ),
-    [surface, replaceFile],
+    [surface, draftKey, replaceFile],
   );
   const header = useMemo(
     () => <SearchControls surface={surface} model={model} />,

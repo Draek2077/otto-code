@@ -74,6 +74,25 @@ wrapper maps `@paseo:` and `@paseo/` keys to the existing `@otto:` and `@otto/` 
 and `paseo-*` keys to `otto-*`. The replica database keeps its Otto name on web and
 native. Existing paired hosts, preferences, and unsent drafts remain in place.
 
+Otto keeps the first recovery copy of protected settings, draft and layout data.
+If a copy cannot be saved, the original stays readable. Writes and deletions retry
+the copy and stop if it still fails. A batch makes all required copies before
+changing any live keys. The storage backend still owns the batch write itself.
+When space runs out during settings migration, Otto uses the decoded settings
+and retries the migration on a later load. Explicit saves still report failures.
+Clearing app storage removes the recovery copies too.
+
+The composer recognizes both Otto and Paseo review attachment markers when it
+reads older drafts. Review comments belong to the workspace review store. A
+legacy marker leaves the draft text, other attachments and other chats intact.
+
+Changes looks up review comments by host, workspace, checkout branch, diff mode,
+base and whitespace setting. Search in files reads saved notes for matching lines
+on that branch. Saving a search note attaches the current result excerpt. Opening
+a diff leaves other workspace attachments intact. Acknowledging a submission
+removes only the comment versions actually included. Unmatched lines and edits
+made while sending stay in the draft store.
+
 ## Hosted relay
 
 The daemon config and saved app host profiles migrate `relay.otto-code.me` endpoints

@@ -286,6 +286,46 @@ describe("draft-store migration", () => {
     });
   });
 
+  // OTTO(storage): a 0.9 review marker must not invalidate the entire draft store.
+  it("keeps other chats and the new workspace draft when upgrading an Otto review", async () => {
+    const backing = createMemoryStorage();
+    const review = workspaceReviewAttachment();
+    const state = {
+      drafts: {
+        review: {
+          ...activeDraft("review in progress", 101),
+          input: {
+            text: "review in progress",
+            attachments: [
+              {
+                ...review,
+                attachment: { ...review.attachment, mimeType: "application/otto-review" },
+              },
+              githubIssueAttachment(5),
+            ],
+          },
+        },
+        other: activeDraft("still typing", 102),
+      },
+      createModalDraft: activeDraft("workspace plan", 103),
+    };
+    const original = JSON.stringify({ state, version: 4 });
+    backing.values.set("otto-drafts", original);
+    const storage = createValidatedPersistStorage(backing, PersistedDraftStoreSchema);
+    const stored = await storage.getItem("otto-drafts");
+    expect(backing.values.get("otto-drafts")).toBe(original);
+    const migrated = await migratePersistedState(stored?.state, {
+      migrateLegacyImages: passThroughMigrateLegacyImages,
+      nowMs: 104,
+    });
+    expect(migrated.drafts.review?.input).toEqual({
+      text: "review in progress",
+      attachments: [githubIssueAttachment(5)],
+    });
+    expect(migrated.drafts.other?.input.text).toBe("still typing");
+    expect(migrated.createModalDraft?.input.text).toBe("workspace plan");
+  });
+
   it("drops a legacy workspace review attachment without deleting its draft", async () => {
     const backing = createMemoryStorage();
     const persistedState = {
