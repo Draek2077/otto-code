@@ -1,10 +1,8 @@
+import { profileIntentLabel } from "@getpaseo/protocol/otto/agent-teams"; // OTTO(agent-teams)
 import {
-  activeTeam,
-  teamProfiles,
-  profileIntentLabel,
-  profileRoles,
-  hasProfileRole,
-} from "@getpaseo/protocol/otto/agent-teams"; // OTTO(agent-teams)
+  registerChatWaitTool,
+  discoverTeamProfiles,
+} from "../../otto/agent-profiles/collaboration-tools.js"; // OTTO(agent-teams)
 import { AgentDirectory } from "../directory.js";
 import { stat } from "node:fs/promises";
 import { z } from "zod";
@@ -143,6 +141,8 @@ export interface PaseoToolHostDependencies {
   ottoWorkflows?: WorkflowToolPorts; // OTTO(workflows): canonical host binding; absent leaves Paseo catalogs unchanged.
   ottoConnectorTools?: readonly PaseoToolDefinition[]; // OTTO(connectors): daemon-prepared, bound interactive catalog only.
   ottoPreview?: PreviewHost; // OTTO(preview): shared app/provider process and browser ownership.
+  chatToolPolicy?: RetainedToolPolicy; // OTTO(chat-wait)
+  callerPurpose?: "interactive" | "history"; // OTTO(chat-wait)
   previewToolPolicy?: RetainedToolPolicy; // OTTO(preview): preserve existing host/provider ceilings.
   ottoKnowledge?: KnowledgeDaemonService; // OTTO(knowledge): one provider-neutral canonical host service.
   ottoArtifacts?: ArtifactDaemonService; // OTTO(artifacts)
@@ -3149,22 +3149,33 @@ export function createPaseoToolCatalog(options: PaseoToolHostDependencies): Pase
     {
       title: "List agent profiles",
       description:
-        "List Profiles in the active team, or the host roster if no team is selected. Choose by roles and notes, then pass profileId with the matching provider/model to create_agent.",
-      inputSchema: {},
+        "List active Team Profiles or the host roster. Filter by any role. Pass profileId with its provider/model to create_agent.",
+      inputSchema: {
+        roles: z.array(z.string()).optional(), // OTTO(agent-teams)
+        cwd: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe("Check availability here. Defaults to the caller's workspace."),
+      },
       outputSchema: {
         profiles: z.array(AgentProfileSchema),
       },
     },
-    async () => {
-      const config = daemonConfigStore?.get();
-      // OTTO(agent-teams): omit the spoken lines and prompt from repeated tool results.
-      const profiles = teamProfiles(
-        activeTeam(config?.agentTeams),
-        config?.agentProfiles ?? [],
-      ).map((p) =>
-        Object.assign(AgentProfileSchema.strip().parse(p), {
-          roles: profileRoles.filter((role) => hasProfileRole(p, role)),
-        }),
+    async ({ roles, cwd }) => {
+      // OTTO(agent-teams): keep a roster-only read when provider discovery is disabled.
+      const inspect =
+        (callerAgentId || cwd) &&
+        options.callerPurpose !== "history" &&
+        ["list_providers", "list_models", "inspect_provider"].every((name) =>
+          isPaseoToolEnabled(options.paseoToolPolicy, name),
+        );
+      const profiles = await discoverTeamProfiles(
+        daemonConfigStore?.get(),
+        roles,
+        inspect ? resolveScopedCwd(cwd) : undefined,
+        providerSnapshotManager,
       );
       return {
         content: [],
@@ -3445,6 +3456,10 @@ export function createPaseoToolCatalog(options: PaseoToolHostDependencies): Pase
     storage: agentStorage,
     callerId: callerAgentId,
   }); // OTTO(workspace-lifecycle)
+  // OTTO(chat-wait): the normal catalog only, before Workflow restrictions.
+  registerChatWaitTool(tools, options, callerContext, (name) =>
+    isPaseoToolEnabled(options.paseoToolPolicy, name),
+  );
   registerWidgetsTools({ registerTool }); // OTTO(widgets): common provider tool catalog.
   registerSuggestedTaskTools(registerTool, agentManager, callerAgentId); // OTTO(suggested-tasks)
   // OTTO(workflows): normal catalogs only; reserve first, recheck live authority on every invocation.

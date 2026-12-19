@@ -44,8 +44,9 @@ can still race a write after this check.
 
 When a saved chat has a matching 0.9 Profile or personality snapshot, Otto
 restores its Profile, Team instructions, voice, spinner and global prompt choice.
-Only an exact match for Otto's generated role instructions gets the updated
-`list_profiles` or `create_agent` tool name. User-authored instructions take
+Only an exact match for Otto's generated role instructions gets the current
+`list_profiles` and `create_agent` names or the ordinary orchestrator's
+`workflow_catalog` and `workflow_operation` guidance. User-authored instructions take
 precedence and the original snapshots stay on disk. Choosing a bare model clears
 the binding across restarts. See [Agent Profiles](otto-agent-profiles.md).
 

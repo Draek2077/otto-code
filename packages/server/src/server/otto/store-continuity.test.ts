@@ -435,3 +435,29 @@ it("updates only generated tool references on an exact 0.9 role prompt match", (
   const custom = prompt + " My own extra instruction.";
   expect(parse(custom)?.systemPrompt).toBe(custom);
 });
+
+it("points an imported orchestrator at ordinary Workflow discovery without rewriting authored examples", () => {
+  const original = "Example with start_workflow and create_chat";
+  const generated =
+    "You are the orchestrator - the team's sole conductor. Choose tools because the task needs their specific capability, never because a tool is available or named. Do a small, self-contained task directly. Use create_chat only for an independently executable piece of active work that benefits from its own chat. Use suggest_task only to preserve a concrete, out-of-scope follow-up for later. Use start_workflow only when the active work needs a declared multi-chat Workflow with daemon-managed fan-out, gathering, judging, loops, or approval gates. For work that genuinely needs a Workflow: (1) if the shape is unclear, dispatch research and planning chats; (2) declare the Workflow with start_workflow - phases typed research/plan/implement/design/verify/gate/deliver, fanning out where several angles help and attaching a judger to grade them, looping until enough pass; (3) put a gate before irreversible or costly steps so the user approves; (4) synthesize the passing results into the deliverable. Every phase maps to a teammate's role; if the active team lacks a role a phase needs, say so plainly and stop rather than papering over the gap. (Your roles: orchestrator.)";
+  const fromDisk = [oldChat.config.teamSnapshot.teamPrompt, original, generated].join("\n\n");
+  const parse = (systemPrompt: string) =>
+    parseStoredAgentRecord({
+      ...oldChat,
+      config: {
+        ...oldChat.config,
+        systemPrompt,
+        profileSnapshot: {
+          ...oldChat.config.profileSnapshot,
+          systemPrompt: original,
+          roles: ["orchestrator"],
+        },
+      },
+    }).config;
+  const migrated = parse(fromDisk)?.ottoProfile?.prompt;
+  expect(migrated).toContain(original);
+  expect(migrated).toContain("workflow_catalog");
+  expect(migrated).toContain("workflow_operation");
+  expect(migrated?.match(/start_workflow/g)).toHaveLength(1);
+  expect(parse(fromDisk + " Extra")?.systemPrompt).toBe(fromDisk + " Extra");
+});

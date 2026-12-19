@@ -6465,6 +6465,96 @@ function daemonConfigStoreStub(agentProfiles?: AgentProfile[]): Pick<DaemonConfi
   return { get: () => config };
 }
 
+// OTTO(chat-wait): exercise the same serialized MCP boundary used by provider CLIs.
+describe("Otto chat collaboration MCP", () => {
+  it("exposes filtered profiles and ordered replies with validated wait bounds", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    spies.agentManager.getAgent.mockReturnValue(createManagedAgent());
+    spies.agentManager.waitForAgentEvent.mockResolvedValue({
+      status: "idle",
+      permission: null,
+      lastMessage: "child reply",
+    });
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      callerAgentId: "caller",
+      logger: createTestLogger(),
+      providerSnapshotManager: createOpenCodeManager().manager,
+      daemonConfigStore: daemonConfigStoreStub([
+        { id: "writer", name: "Writer", provider: "test", roles: ["writer"] },
+        { id: "coder", name: "Coder", provider: "test", roles: ["worker"] },
+      ]),
+    });
+    const client = await connectInMemoryMcpClient(server);
+    try {
+      const profiles = await client.callTool({
+        name: "list_profiles",
+        arguments: { roles: ["coder"] },
+      });
+      expect(profiles.structuredContent).toEqual({
+        profiles: [
+          {
+            id: "coder",
+            name: "Coder",
+            provider: "test",
+            roles: ["coder"],
+            tier: "focused",
+            canLaunch: false,
+            guidance: "Implement and test changes.",
+            available: false,
+            unavailableReason: "Provider or model unavailable in this workspace.",
+          },
+        ],
+      });
+      for (const args of [
+        { agentIds: [] },
+        { agentIds: Array(33).fill("one") },
+        { agentIds: ["one"], timeoutSeconds: 1801 },
+      ]) {
+        expect((await client.callTool({ name: "wait_for_chats", arguments: args })).isError).toBe(
+          true,
+        );
+      }
+      expect(spies.agentManager.waitForAgentEvent).not.toHaveBeenCalled();
+      const reply = await client.callTool({
+        name: "wait_for_chats",
+        arguments: { agentIds: ["child"] },
+      });
+      expect(reply.structuredContent).toEqual({
+        results: [{ agentId: "child", status: "idle", lastMessage: "child reply" }],
+      });
+      expect(JSON.stringify(reply.content)).toContain("child reply");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+  it.each([
+    { voiceOnly: true },
+    { callerPurpose: "history" as const },
+    { paseoToolPolicy: { disabledTools: ["get_agent_activity"] } },
+  ])("omits waits for restricted callers %o", async (options) => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const server = await createAgentMcpServer({
+      ...options,
+      agentManager,
+      agentStorage,
+      logger: createTestLogger(),
+      providerSnapshotManager: createOpenCodeManager().manager,
+    });
+    const client = await connectInMemoryMcpClient(server);
+    try {
+      expect((await client.listTools()).tools.some((tool) => tool.name === "wait_for_chats")).toBe(
+        false,
+      );
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
 describe("agent profile listing MCP tool", () => {
   const logger = createTestLogger();
 

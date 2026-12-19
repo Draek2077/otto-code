@@ -55,6 +55,10 @@ function importedPrompt(profile: z.infer<typeof snapshot>, team: unknown, stored
   // the Team or Profile text, even if it includes an identical example.
   if (directive && stored === [base, directive].filter(Boolean).join("\n\n")) {
     const current = directive
+      .replace(
+        ORCHESTRATOR_METHOD_DIRECTIVE,
+        "Coordinate work according to the task. Handle small tasks directly. Use create_agent for independent work and suggest_task for a later follow-up. For managed multi-chat work, discover the reviewed operations with workflow_catalog and use workflow_operation with its exact schema. Identify missing Team roles, get approval before costly or irreversible steps and synthesize the results.",
+      )
       .replace("create_chat", "create_agent")
       .replace("list_agent_profiles", "list_profiles");
     return { owned: true, prompt: [base, current].filter(Boolean).join("\n\n") };

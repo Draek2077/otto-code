@@ -72,6 +72,7 @@ const noWorkspaceTools = new Set([
 ]);
 const privateDefinitions = new WeakSet<PaseoToolDefinition>();
 const unmanaged = new Set([
+  "wait_for_chats",
   "create_agent",
   "send_agent_prompt",
   "cancel_agent",

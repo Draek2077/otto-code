@@ -9,7 +9,7 @@ progress_completed: 1
 progress_total: 3
 progress_unit: "phases"
 created_at: "2026-10-20T13:25:41.860Z"
-updated_at: "2026-12-19T20:48:27.660Z"
+updated_at: "2026-12-19T21:06:09.526Z"
 ---
 # Otto 0.10.0: rebuild on clean Paseo 0.12
 
@@ -804,3 +804,7 @@ The current local identity slice restores the artwork/default pairs and captures
   kind: "evidence"
   summary: "Restored offline search from Codex rollouts, including compressed histories, local OpenCode databases and built-in 0.9 OpenAI-compatible message handles. The Windows read-only sample recovered 42 of 43 closed Codex histories. The missing native file had a complete retained source. After filtering Otto system notifications and task reminders, 2,600 message keys matched the 2,609 retained entries for the 42 chats. Complete retained sources take precedence. The comparison does not establish exact replay parity. Eight focused reader and projection tests passed, including isolated OpenCode and OpenAI-compatible examples. A separate migration fixture reproduced a lost provider tool disablement. The updated config reader preserves restrictions across restart, including renamed operations. All 25 config migration tests passed. No installed home was migrated and no provider session was launched."
   source: "Local Windows upgrade work on main at f4ca2ade2, comparing the 0.9.35 release with the 0.10.0 candidate"
+- time: "2026-12-19T21:06:09.526Z"
+  kind: "evidence"
+  summary: "Restored wait_for_chats on the shared catalog. A deadline returns the completed replies and explicitly marks unfinished chats. Canceling the wait only unsubscribes. The tool enforces status and activity access and stays out of managed Workflow, history, voice-only and locked catalogs. list_profiles filters by any role within Team order, recognizes Worker as Coder, and checks matching providers against the workspace model and mode catalog. Exact matches for an old generated orchestrator directive now use the ordinary Workflow discovery and operation tools. Authored text is preserved. Verification included the in-memory MCP client, permission and cancellation cases, role and provider fixtures, the managed Workflow catalog and a saved orchestrator prompt. The focused runs passed, as did the client build, repository lint and workspace typecheck. These checks used no live provider accounts."
+  source: "Local main at 037bf095b with the 0.10.0 collaboration changes, compared with v0.9.35"

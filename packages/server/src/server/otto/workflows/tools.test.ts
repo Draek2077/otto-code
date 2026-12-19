@@ -99,10 +99,12 @@ describe("live Workflow tool authority", () => {
     const tools = new Map([
       [fn.name, fn],
       [schedule.name, schedule],
+      ["wait_for_chats", { ...fn, name: "wait_for_chats" }],
     ]);
     constrainWorkflowCatalog(tools, ports);
     expect(tools.get(fn.name)).toBe(fn);
     expect(tools.get(schedule.name)).toBe(schedule);
+    expect(tools.has("wait_for_chats")).toBe(true);
     const entry = await f.start();
     caller.agentId = z.string().parse(entry.document.value.conductorAgentId);
     constrainWorkflowCatalog(tools, ports);

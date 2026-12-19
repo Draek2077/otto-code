@@ -1904,6 +1904,10 @@ export async function createPaseoDaemon(
   ): PaseoToolHostDependencies => ({
     onBackgroundTaskStarted: () => ottoActivity.increment("backgroundTasksInvoked"), // OTTO(activity)
     ottoWorkflows: ottoWorkflows?.tools(runtime.callerAgentId), // OTTO(workflows): caller-bound authority, shared app/CLI/MCP owner.
+    callerPurpose: runtime.callerPurpose, // OTTO(chat-wait)
+    chatToolPolicy: createRetainedToolPolicy("agents", config.paseoHome, () =>
+      daemonConfigStore.get(),
+    ), // OTTO(chat-wait)
     ottoSchedules: ottoSchedules ?? undefined, // OTTO(schedules): same owner as UI and CLI, never a parallel scheduler.
     scheduleToolPolicy: createRetainedToolPolicy("schedules", config.paseoHome, () =>
       daemonConfigStore.get(),

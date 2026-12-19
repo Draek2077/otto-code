@@ -12,7 +12,9 @@ The daemon resolves an explicitly selected Profile id and composes the Team inst
 
 A Workflow review captures Team role assignments and their provider/model seats. A running Workflow uses its reviewed assignments for the conductor, workers and judges. A missing required role is reported before its chat starts. Without an active Team, explicit Workflow seats apply.
 
-The `list_profiles` MCP tool lists the visible roster, roles and model selections. `create_agent` accepts the listed Profile id with its matching provider/model. Spoken lines and prompts stay out of the catalog result.
+The `list_profiles` MCP tool lists the visible roster, roles and model selections. Its optional `roles` filter matches any requested role in Team order. The older Worker role matches Coder. With provider discovery enabled, the tool checks the requested directory or the calling chat's workspace. It reports availability, the resolved model and any incompatible settings. Role guidance and the `canLaunch` flag describe who usually coordinates work. They grant no permissions. `create_agent` accepts the listed Profile id with its matching provider/model. Spoken lines and prompts stay out of the catalog result.
+
+An orchestrator can call `wait_for_chats` with up to 32 chat ids and an optional `timeoutSeconds` of up to 1,800. It returns each chat's status and a bounded reply in request order. A chat that needs permission returns `needsPermission`. Unfinished chats return `timedOut` when the deadline expires and continue running. This requires both chat status and activity access. Managed Workflow members use their reviewed Workflow tools.
 
 ## Voice and authoring
 

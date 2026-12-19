@@ -147,6 +147,11 @@ export const PASEO_TOOL_CATALOG = {
       outputFields: ["status", "lastMessage", "permission"],
     },
   },
+  // OTTO(chat-wait): one bounded result per requested chat.
+  wait_for_chats: {
+    label: "Wait for chats",
+    detail: { inputOrder: ["agentIds", "timeoutSeconds"], outputFields: ["results"] },
+  },
   get_agent_status: {
     label: "Check agent",
     context: targetAgent(),
@@ -309,7 +314,7 @@ export const PASEO_TOOL_CATALOG = {
     context: field("provider"),
     detail: { inputOrder: ["provider"] },
   },
-  list_profiles: { label: "List profiles" },
+  list_profiles: { label: "List profiles", detail: { inputOrder: ["roles"] } }, // OTTO(agent-teams)
   // OTTO(profile-memory): keep lesson text in the expandable detail.
   remember_lesson: {
     label: "Remember lesson",

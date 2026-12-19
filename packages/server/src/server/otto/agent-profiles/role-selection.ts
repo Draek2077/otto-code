@@ -12,7 +12,7 @@ function uniqueName(profiles: NonNullable<Roster["agentProfiles"]>, name: string
     : profiles.filter((p) => p.name.toLowerCase() === name.trim().toLowerCase());
   return matches.length === 1 ? matches[0] : undefined;
 }
-function availableModel(
+export function availableModel(
   profile: NonNullable<Roster["agentProfiles"]>[number],
   entry: Awaited<ReturnType<Catalog>>,
 ) {
