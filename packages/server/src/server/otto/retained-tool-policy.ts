@@ -1,6 +1,10 @@
 import path from "node:path";
 import { readFile, stat } from "node:fs/promises";
 import { z } from "zod";
+import {
+  legacyToolDisabled,
+  retainedGroupEnabled as groupEnabled,
+} from "./legacy-tool-preferences.js";
 import { OTTO_CONFIG_FILENAME } from "./config-migration.js";
 
 export type RetainedToolPolicy = (toolName: string, provider?: string) => Promise<boolean>;
@@ -26,16 +30,12 @@ const retained = z
       })
       .passthrough()
       .optional(),
-    providers: z.record(z.string(), provider).optional(),
+    providers: z.record(z.string(), z.unknown()).optional(),
+    // Disk configuration nests providers under agents. The running daemon flattens them.
+    agents: z.object({ providers: z.record(z.string(), z.unknown()).optional() }).optional(),
   })
   .passthrough();
 
-function groupEnabled(group: string, v2?: string[], legacy?: string[]) {
-  // COMPAT(otto09WorkflowGroupSplit): added v0.10.0; remove after 2027-05-05 after explicit tool-group saves. Legacy agents included orchestration; v2 remains authoritative.
-  if (v2 === undefined && group === "orchestration" && legacy?.includes("agents")) return true;
-  const selected = v2 ?? legacy;
-  return selected === undefined || selected.includes(group);
-}
 function hostEnabled(group: string, mcp: z.infer<typeof retained>["mcp"], insideAgent: boolean) {
   if (mcp?.enabled === false) return false;
   if (insideAgent && mcp?.injectIntoAgents === false) return false;
@@ -50,10 +50,20 @@ export function retainedToolEnabled(
 ): boolean {
   const config = retained.parse(value);
   if (!hostEnabled(group, config.mcp, Boolean(providerId))) return false;
-  const entry = providerId ? config.providers?.[providerId] : undefined;
-  if (!groupEnabled(group, entry?.ottoToolGroupsV2, entry?.ottoToolGroups)) return false;
-  const policy = entry?.ottoTools;
-  return policy?.enabled !== false && !policy?.disabledTools?.includes(name);
+  if (!providerId) return true;
+  for (const raw of [config.providers?.[providerId], config.agents?.providers?.[providerId]]) {
+    if (raw === undefined) continue;
+    const parsed = provider.safeParse(raw);
+    if (!parsed.success) return false;
+    const entry = parsed.data;
+    if (!groupEnabled(group, entry.ottoToolGroupsV2, entry.ottoToolGroups)) return false;
+    if (
+      entry.ottoTools?.enabled === false ||
+      legacyToolDisabled(entry.ottoTools?.disabledTools, name)
+    )
+      return false;
+  }
+  return true;
 }
 /** Read-only compatibility ceiling. Missing is new-host default; unreadable/malformed is never consent. */
 export function createRetainedToolPolicy(

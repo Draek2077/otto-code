@@ -105,3 +105,10 @@ app.json
 # OTTO(editor): .NET solution sidecar build outputs.
 packages/dotnet-probe/obj/
 packages/dotnet-probe/bin/
+
+# OTTO(upgrade): local output left by Otto 0.9 checkouts.
+/packages/app/demo/.out/
+/packages/brain/results/
+/packages/desktop/.build/
+/packages/desktop/.venv-zoom-recorder/
+/packages/visualizer/.demo/

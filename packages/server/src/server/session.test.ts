@@ -5439,7 +5439,7 @@ test("project.list returns every active project descriptor", async () => {
   const active = createPersistedProjectRecord({
     projectId: "project-active",
     projectKey: "remote:github.com/acme/app",
-    rootPath: "/tmp/project-active",
+    rootPath: process.cwd(), // OTTO(project-recovery): use an existing directory for the online project.
     kind: "git",
     displayName: "acme/app",
     createdAt: "2026-07-17T00:00:00.000Z",
@@ -5474,7 +5474,7 @@ test("project.list returns every active project descriptor", async () => {
             projectCustomName: null,
             projectCustomIconRevision: null,
             projectIconRevision: "automatic:none:v1",
-            projectRootPath: "/tmp/project-active",
+            projectRootPath: active.rootPath,
             projectKind: "git",
           },
         ],

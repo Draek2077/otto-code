@@ -2,6 +2,30 @@ import { createServer } from "node:http";
 import { writeFile } from "node:fs/promises";
 import type { Page, TestInfo } from "@playwright/test";
 
+export const speechDaemonOptions = {
+  e2eDaemonConfig: {
+    pluginsEnabled: true,
+    features: { dictation: { enabled: false }, voiceMode: { enabled: false } },
+  },
+  e2eDaemonEnvironment: { PASEO_E2E_MANAGED_SPEECH: "1" },
+};
+
+export async function preventSpeechCapture(page: Page) {
+  const attempts = { count: 0 };
+  await page.exposeFunction("ottoSpeechCaptureAttempt", () => {
+    attempts.count++;
+  });
+  await page.addInitScript(() => {
+    if (!navigator.mediaDevices) return;
+    navigator.mediaDevices.getUserMedia = async () => {
+      const report: unknown = Reflect.get(window, "ottoSpeechCaptureAttempt");
+      if (typeof report === "function") await report();
+      throw new Error("Microphone capture is forbidden in the playback fixture.");
+    };
+  });
+  return attempts;
+}
+
 /** Capture before fixture cleanup removes its project. File-backed evidence
  * remains in the uploaded output directory, outside Playwright's hidden files.
  */

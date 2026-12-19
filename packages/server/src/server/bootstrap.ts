@@ -1261,7 +1261,13 @@ export async function createPaseoDaemon(
   const initialAgentManagerState = providerSnapshotManager.getAgentManagerProviderState();
   // OTTO(chat-search): one index per host, started only by a real capture or query.
   const ottoChatSearch = new ChatSearchService({
-    offlineHistory: createOfflineHistoryReader(agentStorage), // OTTO(chat-search): bounded native reads on explicit search.
+    // OTTO(chat-search): resolve native histories only for closed, visible chats on explicit search.
+    offlineHistory: (readNative) =>
+      createOfflineHistoryReader(agentStorage, {
+        readNative,
+        providerOwner: (id) => pluginRuntime.ottoProviderOwner(id),
+        isOpen: (id): boolean => Boolean(agentManager.getAgent(id)),
+      }),
     home: config.paseoHome,
     logger,
     snapshot: (id): import("./otto/history/search/service.js").SearchTimeline | null =>

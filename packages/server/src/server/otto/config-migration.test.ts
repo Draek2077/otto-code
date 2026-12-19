@@ -7,6 +7,7 @@ import {
   readPersistedConfig,
   savePersistedConfig,
 } from "../persisted-config.js";
+import { createRetainedToolPolicy } from "./retained-tool-policy.js";
 import { OTTO_CONFIG_BACKUP_FILENAME, OTTO_CONFIG_FILENAME } from "./config-migration.js";
 
 const homes: string[] = [];
@@ -309,4 +310,107 @@ describe("Otto 0.9 speech model selections", () => {
       expect(loadPersistedConfig(home).features?.voiceMode?.tts).toEqual(tts);
     },
   );
+});
+
+describe("Otto 0.9 provider tool restrictions", () => {
+  it("keeps explicit disablement across a read-only inspection, first start, save and restart", () => {
+    const old = { enabled: true, ottoTools: { enabled: false } };
+    const original = { version: 1, agents: { providers: { codex: old } } };
+    const home = homeWithConfig(original);
+    expect(readPersistedConfig(home).agents?.providers?.codex.paseoTools).toEqual({
+      enabled: false,
+    });
+    expect(readJson(path.join(home, "config.json"))).toEqual(original);
+    expect(existsSync(path.join(home, OTTO_CONFIG_FILENAME))).toBe(false);
+    const first = loadPersistedConfig(home);
+    expect(first.agents?.providers?.codex).toEqual({
+      enabled: true,
+      paseoTools: { enabled: false },
+    });
+    savePersistedConfig(home, first);
+    expect(loadPersistedConfig(home)).toEqual(first);
+    expect(readJson(path.join(home, OTTO_CONFIG_BACKUP_FILENAME))).toEqual(original);
+    expect(readJson(path.join(home, OTTO_CONFIG_FILENAME))).toEqual({
+      agents: { providers: { codex: { ottoTools: old.ottoTools } } },
+    });
+  });
+
+  it("intersects old and current exclusions and carries renamed tools across provider boundaries", async () => {
+    const old = {
+      ottoTools: {
+        disabledTools: [
+          "create_chat",
+          "delete_chat",
+          "list_agent_profiles",
+          "create_worktree",
+          "update_project_delivery",
+          "kanban_delete_card",
+        ],
+      },
+      paseoTools: { enabled: false, disabledTools: ["send_agent_prompt"] },
+    };
+    const home = homeWithConfig({
+      version: 1,
+      agents: { providers: { codex: old, claude: { enabled: true } } },
+    });
+    const config = loadPersistedConfig(home);
+    expect(config.agents?.providers?.claude).toEqual({ enabled: true });
+    expect(config.agents?.providers?.codex.paseoTools).toMatchObject({
+      enabled: false,
+      disabledTools: expect.arrayContaining([
+        "create_agent",
+        "kill_agent",
+        "list_profiles",
+        "create_workspace",
+        "manage_project_knowledge",
+        "send_agent_prompt",
+        "kanban_delete_card",
+      ]),
+    });
+    const kanban = createRetainedToolPolicy("kanban", home);
+    expect(await kanban("kanban_delete_card", "codex")).toBe(false);
+    expect(await kanban("kanban_delete_card", "claude")).toBe(true);
+    expect(await kanban("kanban_get_board", "codex")).toBe(true);
+    expect(loadPersistedConfig(home)).toEqual(config);
+  });
+
+  it("honors the newer group selection, including an empty one, and keeps legacy workspace spelling", async () => {
+    const home = homeWithConfig({
+      version: 1,
+      agents: {
+        providers: {
+          codex: { ottoToolGroups: ["agents"], ottoToolGroupsV2: ["workspace", "browser"] },
+          claude: { ottoToolGroupsV2: [] },
+          pi: { ottoToolGroups: ["agents"] },
+        },
+      },
+    });
+    const providers = loadPersistedConfig(home).agents?.providers;
+    const disabled = providers?.codex.paseoTools?.disabledTools;
+    expect(disabled).toContain("create_agent");
+    expect(disabled).toContain("list_providers");
+    expect(disabled).not.toContain("create_workspace");
+    expect(disabled).not.toContain("browser_navigate");
+    expect(providers?.claude.paseoTools?.enabled).toBe(false);
+    expect(providers?.pi.paseoTools?.disabledTools).not.toContain("list_providers");
+    expect(providers?.pi.paseoTools?.disabledTools).toContain("browser_navigate");
+    expect(
+      await createRetainedToolPolicy("workspaces", home)("move_chat_to_workspace", "codex"),
+    ).toBe(true);
+    expect(await createRetainedToolPolicy("kanban", home)("kanban_get_board", "codex")).toBe(false);
+  });
+
+  it("keeps malformed legacy restrictions scoped to their provider without enabling tools", async () => {
+    const home = homeWithConfig({
+      version: 1,
+      agents: { providers: { codex: { ottoTools: { disabledTools: "old" } } } },
+    });
+    expect(loadPersistedConfig(home).agents?.providers?.codex.paseoTools?.enabled).toBe(false);
+    const allowed = createRetainedToolPolicy("knowledge", home);
+    expect(await allowed("read_project_knowledge", "codex")).toBe(false);
+    expect(await allowed("read_project_knowledge", "claude")).toBe(true);
+    expect(readJson(path.join(home, OTTO_CONFIG_FILENAME))).toMatchObject({
+      agents: { providers: { codex: { ottoTools: { disabledTools: "old" } } } },
+    });
+  });
 });

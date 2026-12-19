@@ -174,3 +174,73 @@ describe("Claude SDK env", () => {
     }
   });
 });
+
+// OTTO(unattended): exercise SDK option construction without a provider connection.
+test("guards unattended Claude sessions with both catalog shapes and restores the saved mode", async () => {
+  const queryFactory = vi.fn(({ options }: ClaudeQueryInput) => {
+    expect(options.permissionMode).toBe("dontAsk");
+    return createQueryMock([
+      {
+        type: "system",
+        subtype: "init",
+        session_id: "guarded",
+        permissionMode: "dontAsk",
+        model: "opus",
+      },
+      {
+        type: "result",
+        subtype: "success",
+        usage: { input_tokens: 0, output_tokens: 0 },
+        total_cost_usd: 0,
+      },
+    ]);
+  });
+  const client = new ClaudeAgentClient({
+    logger: createTestLogger(),
+    resolveBinary: async () => "/test/claude/bin",
+    queryFactory,
+  });
+  const input = {
+    provider: "claude",
+    parent: null,
+    unattended: true,
+    requestedMode: undefined,
+    featureValues: undefined,
+    availableModes: [
+      { id: "default", label: "Always Ask" },
+      { id: "bypassPermissions", label: "Bypass", isUnattended: true },
+    ],
+  };
+  expect(client.resolveCreateConfig(input).modeId).toBe("dontAsk");
+  const parent = { config: { provider: "claude", cwd: process.cwd() }, availableModes: [] };
+  expect(client.isCreateConfigUnattended({ ...parent, modeId: "dontAsk" })).toBe(true);
+  expect(client.isCreateConfigUnattended({ ...parent, modeId: "default" })).toBe(false);
+  expect(
+    client.resolveCreateConfig({
+      ...input,
+      parent: { provider: "claude", modeId: "bypassPermissions", isUnattended: true },
+    }).modeId,
+  ).toBe("dontAsk");
+  expect(client.resolveCreateConfig({ ...input, availableModes: [] }).modeId).toBe("dontAsk");
+  expect(client.resolveCreateConfig({ ...input, requestedMode: "default" }).modeId).toBe("dontAsk");
+  expect(client.resolveCreateConfig({ ...input, requestedMode: "bypassPermissions" }).modeId).toBe(
+    "bypassPermissions",
+  );
+  expect(() => client.resolveCreateConfig({ ...input, requestedMode: "unknown" })).toThrow(
+    "Invalid mode",
+  );
+  expect(client.resolveCreateConfig({ ...input, unattended: false }).modeId).toBeUndefined();
+  const session = await client.createSession({
+    provider: "claude",
+    cwd: process.cwd(),
+    modeId: "dontAsk",
+  });
+  try {
+    expect((await session.getAvailableModes()).map((m) => m.id)).not.toContain("dontAsk");
+    await session.run("check");
+    expect(queryFactory).toHaveBeenCalled();
+    expect(await session.getCurrentMode()).toBe("dontAsk");
+  } finally {
+    await session.close();
+  }
+});

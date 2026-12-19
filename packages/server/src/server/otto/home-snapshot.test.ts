@@ -52,3 +52,25 @@ describe("Otto 0.9 home snapshot", () => {
     expect(existsSync(path.join(home, OTTO_HOME_SNAPSHOT_DIRNAME))).toBe(false);
   });
 });
+
+it("backs up existing stores even when config.json is missing", () => {
+  const root = tempRoot();
+  mkdirSync(path.join(root, "projects"));
+  const file = path.join("projects", "projects.json");
+  const original = JSON.stringify(otto09Projects);
+  writeFileSync(path.join(root, file), original);
+  loadPersistedConfig(root);
+  expect(readFileSync(path.join(root, OTTO_HOME_SNAPSHOT_DIRNAME, file), "utf8")).toBe(original);
+  expect(existsSync(path.join(root, OTTO_HOME_SNAPSHOT_DIRNAME, ".complete"))).toBe(true);
+});
+it("never certifies an interrupted 0.9 backup or overwrites earlier recovery bytes", () => {
+  const root = tempRoot();
+  const backup = path.join(root, OTTO_HOME_SNAPSHOT_DIRNAME);
+  mkdirSync(backup);
+  writeFileSync(path.join(backup, "config.json"), "partial");
+  writeFileSync(path.join(root, "config.json"), '{"version":1}');
+  expect(() => loadPersistedConfig(root)).toThrow("Incomplete Otto");
+  expect(readFileSync(path.join(backup, "config.json"), "utf8")).toBe("partial");
+  expect(existsSync(path.join(backup, ".complete"))).toBe(false);
+  expect(existsSync(path.join(root, ".otto-0.10-initialized"))).toBe(false);
+});

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { Logger } from "pino";
 import type { AgentTimelineRow } from "../../../agent/agent-timeline-store-types.js";
+import type { ReadNative } from "./provider-rows.js";
 import type { SearchWorkerRequest } from "./search-worker.js";
 import type { ChatSearchInput, ChatSearchResult, SearchChat } from "./types.js";
 import { SearchBackfill, type OfflineHistoryReader } from "./backfill.js";
@@ -57,13 +58,15 @@ export class ChatSearchService {
       logger: Pick<Logger, "warn">;
       snapshot(id: string): SearchTimeline | null;
       list(): Promise<SearchChat[]>;
-      offlineHistory?: OfflineHistoryReader;
+      offlineHistory?: OfflineHistoryReader | ((read: ReadNative) => OfflineHistoryReader);
     },
   ) {
     this.directory = join(options.home, "chat-search");
     if (options.offlineHistory) {
       this.backfill = new SearchBackfill(
-        options.offlineHistory,
+        typeof options.offlineHistory === "function"
+          ? options.offlineHistory((query) => this.request({ type: "read-provider", query }))
+          : options.offlineHistory,
         (agentId, rows) =>
           this.request({
             type: "capture",

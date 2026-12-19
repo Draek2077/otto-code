@@ -1,3 +1,4 @@
+import { legacyUserText } from "../../otto/history/search/legacy-user-text.js"; // OTTO(chat-search)
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -126,7 +127,12 @@ export function prepareAgentMessage(
             .trim();
     // Quote reserved envelopes only when they arrived through the human send path.
     // This provenance must survive provider history, not only the accepted local row.
-    if (!parseAgentMessage(submittedText) && !isSystemInjectedEnvelope(submittedText)) {
+    // OTTO(chat-search): quote user-authored examples of reserved 0.9 syntax as well.
+    if (
+      !parseAgentMessage(submittedText) &&
+      !isSystemInjectedEnvelope(submittedText) &&
+      legacyUserText(submittedText) === submittedText
+    ) {
       return { prompt, messageId: id };
     }
   }
@@ -151,7 +157,11 @@ export function projectAgentMessage(item: AgentTimelineItem): AgentTimelineItem 
   if (!message) {
     // COMPAT(legacySystemEnvelope): added in v0.11.1; remove after 2027-04-08 once
     // legacy notification history is retired. Schedules still use this envelope.
-    return isSystemInjectedEnvelope(item.text) ? null : item;
+    // OTTO(chat-search): use the same visible 0.9 text for history and result navigation.
+    if (isSystemInjectedEnvelope(item.text)) return null;
+    const text = legacyUserText(item.text);
+    if (text === null) return null;
+    return text === item.text ? item : { ...item, text };
   }
   const { source } = message;
   if (!source) {

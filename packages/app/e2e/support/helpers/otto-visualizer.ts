@@ -78,8 +78,17 @@ export async function dragVisualizerPip(page: Page) {
   if (!bounds) throw new Error("PIP must have visible bounds");
   // Drag the graph itself, away from toolbar controls and window edges.
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height * 0.75 };
-  const dx = bounds.x >= 100 ? -80 : 80;
-  const dy = bounds.y >= 100 ? -60 : 60;
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("PIP drag requires a viewport");
+  // Compact windows can have less than 80px of travel. Aim into the available space.
+  const right = viewport.width - bounds.x - bounds.width;
+  const bottom = viewport.height - bounds.y - bounds.height;
+  const dx =
+    bounds.x > right ? -Math.min(80, Math.floor(bounds.x)) : Math.min(80, Math.floor(right));
+  const dy =
+    bounds.y > bottom ? -Math.min(60, Math.floor(bounds.y)) : Math.min(60, Math.floor(bottom));
+  expect(Math.abs(dx)).toBeGreaterThan(0);
+  expect(Math.abs(dy)).toBeGreaterThan(0);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + dx, start.y + dy, { steps: 8 });

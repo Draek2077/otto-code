@@ -22,7 +22,7 @@ for (const compact of [false, true]) {
     await expect(
       page.getByRole("textbox", { name: "API key environment variable", exact: true }),
     ).not.toBeVisible();
-    await expect(page.getByRole("textbox")).toHaveCount(2);
+    await expect(page.getByTestId("otto-connection-fields").getByRole("textbox")).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath("connection-form.png") });
     await url.fill(ottoProvider.url);
     await key.fill("synthetic-first-setup-key");

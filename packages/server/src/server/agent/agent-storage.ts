@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Logger } from "pino";
 
 // OTTO(store-continuity): keep Otto-only fields when Paseo rewrites an agent record.
+import { restoreChatProfile, markImportedChatProfile } from "../otto/agent-profiles/legacy-chat.js"; // OTTO(agent-teams)
 import { writeOttoAgentRecord } from "../otto/store-continuity.js";
 import { RelocatedPaths, type RecoveryRecords } from "../otto/project-recovery/records.js"; // OTTO(project-recovery)
 // OTTO(history): review and remove only the exact Otto archive record owned by this index.
@@ -102,7 +103,7 @@ export type SerializableAgentConfig = Pick<
 
 export type StoredAgentRecord = z.infer<typeof STORED_AGENT_SCHEMA>;
 export function parseStoredAgentRecord(value: unknown): StoredAgentRecord {
-  return STORED_AGENT_SCHEMA.parse(value);
+  return restoreChatProfile(value, STORED_AGENT_SCHEMA.parse(value));
 }
 
 export class AgentStorage {
@@ -191,7 +192,13 @@ export class AgentStorage {
           for (const record of updates) {
             const file = this.pathById.get(record.id);
             if (!file) throw new Error("The chat record changed during project recovery.");
-            await writeOttoAgentRecord(file, record, file, parseStoredAgentRecord);
+            await writeOttoAgentRecord(
+              file,
+              record,
+              file,
+              parseStoredAgentRecord,
+              markImportedChatProfile,
+            );
           }
         },
         commit: (updates) => {
@@ -262,7 +269,13 @@ export class AgentStorage {
     const nextPath = this.buildRecordPath(record);
     const previousPath = this.pathById.get(agentId);
 
-    await writeOttoAgentRecord(nextPath, record, previousPath, parseStoredAgentRecord); // OTTO(store-continuity)
+    await writeOttoAgentRecord(
+      nextPath,
+      record,
+      previousPath,
+      parseStoredAgentRecord,
+      markImportedChatProfile,
+    ); // OTTO(store-continuity)
     this.addIndexedPath(agentId, nextPath);
 
     if (previousPath && previousPath !== nextPath) {

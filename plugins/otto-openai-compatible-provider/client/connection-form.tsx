@@ -147,7 +147,7 @@ export function ConnectionForm({
     (form.existing && !keyStatus.data && state.keyRevision === undefined);
   return (
     <SettingsSection title={form.existing ? "Edit connection" : "Add connection"}>
-      <SettingsCard>
+      <SettingsCard testID="otto-connection-fields">
         <SettingsInput
           ref={focusUrl}
           label="API URL"

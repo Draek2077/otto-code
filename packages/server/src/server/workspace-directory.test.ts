@@ -601,7 +601,7 @@ describe("WorkspaceDirectory empty projects", () => {
 
   test("surfaces a project with no active workspaces through the compatibility projection", async () => {
     const directory = makeDirectory({
-      projects: [project({ projectId: "empty", customName: "Renamed" })],
+      projects: [project({ projectId: "empty", customName: "Renamed", offline: true })],
       workspaces: [],
     });
 
@@ -618,6 +618,7 @@ describe("WorkspaceDirectory empty projects", () => {
         projectCustomName: "Renamed",
         projectCustomIconRevision: null,
         projectRootPath: "/workspace/empty",
+        projectOffline: true, // OTTO(project-recovery): retain offline status for empty projects.
         projectKind: "non_git",
       },
     ]);

@@ -9,6 +9,7 @@
 // are merged into otto-config.json (where Otto features read them back), and
 // config.json is rewritten with the Paseo part. Nothing is discarded.
 
+import { transferProviderPolicy } from "./legacy-tool-preferences.js";
 import { recoverLegacyRoster } from "./agent-profiles/legacy.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -134,6 +135,18 @@ function ottoTargetsForIssue(issue: z.core.$ZodIssue): string[][] {
   return [];
 }
 
+// Overrides strip unknown nested keys without a validation issue. Move
+// restrictions only after incompatible providers have moved as a unit.
+function transferToolPolicies(paseo: JsonObject, otto: JsonObject) {
+  const providers = readAt(paseo, ["agents", "providers"]);
+  if (!isObject(providers)) return;
+  for (const [id, entry] of Object.entries(providers)) {
+    if (!isObject(entry)) continue;
+    const saved = transferProviderPolicy(entry);
+    if (saved) setAt(otto, ["agents", "providers", id], saved);
+  }
+}
+
 export function splitOttoConfig(parsed: unknown, schema: z.ZodType): OttoConfigSplit {
   const otto: JsonObject = {};
   if (!isObject(parsed)) return { paseo: parsed, otto };
@@ -148,7 +161,10 @@ export function splitOttoConfig(parsed: unknown, schema: z.ZodType): OttoConfigS
 
   for (let pass = 0; pass < MAX_SPLIT_PASSES; pass += 1) {
     const result = schema.safeParse(paseo);
-    if (result.success) return { paseo, otto };
+    if (result.success) {
+      transferToolPolicies(paseo, otto);
+      return { paseo, otto };
+    }
 
     let moved = 0;
     for (const issue of result.error.issues) {

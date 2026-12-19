@@ -3803,7 +3803,7 @@ test("archiving the last workspace emits a remove carrying the now-empty project
 
   const project = createPersistedProjectRecord({
     projectId: "proj-empty-after-archive",
-    rootPath: REPO_CWD,
+    rootPath: process.cwd(), // OTTO(project-recovery): archiving leaves the checkout online.
     kind: "git",
     displayName: "repo",
     createdAt: "2026-03-01T12:00:00.000Z",
@@ -3812,7 +3812,7 @@ test("archiving the last workspace emits a remove carrying the now-empty project
   const archivedWorkspace = createPersistedWorkspaceRecord({
     workspaceId: "ws-last",
     projectId: project.projectId,
-    cwd: REPO_CWD,
+    cwd: project.rootPath,
     kind: "local_checkout",
     displayName: "repo",
     createdAt: "2026-03-01T12:00:00.000Z",
@@ -3848,7 +3848,7 @@ test("archiving the last workspace emits a remove carrying the now-empty project
       projectDisplayName: "repo",
       projectCustomName: null,
       projectCustomIconRevision: null,
-      projectRootPath: REPO_CWD,
+      projectRootPath: project.rootPath,
       projectKind: "git",
     },
   });

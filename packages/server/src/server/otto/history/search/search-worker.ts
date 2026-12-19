@@ -6,6 +6,8 @@ import { z } from "zod";
 import { writeJsonFileAtomic } from "../../../atomic-file.js";
 import type { ChatSearchInput, ChatSearchResult, SearchChat, SearchSource } from "./types.js";
 import type { AgentTimelineRow } from "../../../agent/agent-timeline-store-types.js";
+import { readProviderStore } from "./provider-store.js";
+import type { NativeQuery } from "./provider-rows.js";
 import { projectSearchMessages } from "./messages.js";
 
 interface Statement {
@@ -305,11 +307,14 @@ export type SearchWorkerRequest =
       providerRevision?: string;
       verifiedAt: number;
     }
+  | { type: "read-provider"; query: NativeQuery }
   | { type: "delete"; agentId: string }
   | { type: "search"; input: ChatSearchInput; chats: SearchChat[] }
   | { type: "close" };
 
-async function handle(request: SearchWorkerRequest): Promise<unknown> {
+async function handle(
+  request: Exclude<SearchWorkerRequest, { type: "read-provider" }>,
+): Promise<unknown> {
   switch (request.type) {
     case "capture":
       await saveSource(
@@ -341,6 +346,15 @@ async function handle(request: SearchWorkerRequest): Promise<unknown> {
 // One owner serializes source commits, replacements, deletion and checkpoint advancement.
 let tail = Promise.resolve();
 port.on("message", (request: SearchWorkerRequest & { id: number }) => {
+  // Native reads never mutate the index. Let interactive queries and live
+  // captures progress while the single background reader streams a rollout.
+  if (request.type === "read-provider") {
+    void readProviderStore(request.query).then(
+      (value) => reply({ id: request.id, value }),
+      () => reply({ id: request.id, value: null }),
+    );
+    return;
+  }
   tail = tail.then(async () => {
     try {
       let value: unknown;

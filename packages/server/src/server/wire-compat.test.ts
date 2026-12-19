@@ -328,6 +328,7 @@ describe("wire compatibility", () => {
       createdAt: "2026-07-15T00:00:00.000Z",
       updatedAt: "2026-07-15T00:00:00.000Z",
     });
+    project.offline = true; // OTTO(project-recovery): explicit offline state is independent of the host filesystem.
     const legacyMessages: SessionOutboundMessage[] = [];
     const capableMessages: SessionOutboundMessage[] = [];
     const legacy = createSessionForWireCompatTest({ messages: legacyMessages });
@@ -358,6 +359,7 @@ describe("wire compatibility", () => {
             projectCustomIconRevision: null,
             projectIconRevision: "automatic:none:v1",
             projectRootPath: "/tmp/project",
+            projectOffline: true,
             projectKind: "git",
           },
         },

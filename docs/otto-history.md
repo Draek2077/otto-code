@@ -11,11 +11,26 @@ the app displays. It batches changes and runs tokenization, source writes, and
 SQLite full-text search on one worker per host. It also reads Otto 0.9's verified
 `chat-search/sources` files. The index is derived; older index and timeline files
 are left in place on upgrade. Indexing does not open chats or start a provider.
-A search can queue bounded recovery from closed Claude, Pi, or Oh My Pi chats
-with locally readable native transcript files. The query returns the current
-index while the daemon checks one file at a time. Backfill reads no active
-session or provider connection, and retained complete sources take precedence.
-Other missing sources are reported as incomplete coverage. Opening a result uses the
+A search queues bounded recovery for closed chats with missing or incomplete
+sources. The query returns the current index while the daemon checks one chat at
+a time. Recovery skips open chats and rechecks the stored identity before saving.
+Complete retained sources take precedence.
+
+- Claude, Pi and Oh My Pi use local transcript files.
+- Codex uses its local thread index and streams plain or Zstandard-compressed
+  rollouts. The index and transcript must agree with the stored session and
+  working directory. Recovery applies recorded turn rollbacks and ignores raw
+  model inputs, reasoning and tool events.
+- OpenCode reads its local database in a read-only transaction. It checks session
+  ownership, honors message and part reverts, and omits synthetic text and summaries.
+- Otto's OpenAI-compatible and Brain plugins can recover text from their own
+  0.9 message handles, including registered aliases. Since these messages have
+  no individual timestamps, search uses the chat's last update time.
+
+Otto hides old system notifications and removes the generated 0.9 task reminder
+from the displayed user text. New human messages quoting those reserved forms
+retain their text. Missing, unsupported or oversized histories still count as
+incomplete coverage. Opening a result uses the
 normal chat loader, then resolves a stable message key against the current
 timeline epoch before the viewport moves.
 

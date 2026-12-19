@@ -222,7 +222,7 @@ export class OttoProjectMetadata {
     }
     let decoded: unknown;
     try {
-      decoded = missing ? [] : JSON.parse(bytes);
+      decoded = missing ? [] : JSON.parse(bytes.replace(/^\uFEFF/, ""));
       if (!Array.isArray(decoded)) throw new Error("Expected project records");
       const seen = new Set<string>();
       for (const row of decoded) {

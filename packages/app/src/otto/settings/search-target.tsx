@@ -83,6 +83,7 @@ function RequestedLabel({ target, style, ...props }: TextProps & { target: Targe
     if (isWeb) {
       const element = node as unknown as HTMLElement;
       if (!element.isConnected || !target.claim()) return;
+      element.tabIndex = -1;
       element.scrollIntoView?.({ block: "center" });
       element.focus({ preventScroll: true });
       mark();
@@ -110,7 +111,6 @@ function RequestedLabel({ target, style, ...props }: TextProps & { target: Targe
     <Text
       {...props}
       ref={ref}
-      tabIndex={isWeb ? -1 : undefined}
       onLayout={handleLayout}
       style={[style, highlight && styles.highlight]}
       testID={highlight ? "settings-search-highlight" : props.testID}

@@ -312,6 +312,7 @@ it("routes a desktop category and a row through the real section page, scrolls, 
     view.rerender(<SettingsSectionRoute />);
     const label = screen.getByTestId("settings-search-highlight");
     expect(label.textContent).toBe("Terminal scrollback");
+    expect(label.getAttribute("tabindex")).toBe("-1");
     expect(document.activeElement).toBe(label);
     expect(f.scroll.mock.contexts).toEqual([label]);
     expect(f.scroll).toHaveBeenCalledWith({ block: "center" });

@@ -4,7 +4,7 @@ import type { Logger } from "pino";
 import { z } from "zod";
 
 // OTTO(store-continuity): preserve Otto-only fields on disk, outside Paseo's runtime records.
-import { normalizeOttoWorkspaceRecord, writeOttoRegistry } from "./otto/store-continuity.js";
+import { normalizeOttoWorkspaceRecord, RegistryDisk } from "./otto/store-continuity.js";
 import { OttoProjectMetadata } from "./otto/project-metadata.js"; // OTTO(feature-host): preserve owned project fields under the registry queue.
 import { RelocatedPaths, type RecoveryRecords } from "./otto/project-recovery/records.js"; // OTTO(project-recovery)
 import { areEquivalentPaths } from "../utils/path.js";
@@ -186,11 +186,12 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
   protected readonly logger: Logger;
   private readonly schema: z.ZodType<TRecord, unknown>;
   private readonly getId: (record: TRecord) => string;
-  private loaded = false;
+  private loading?: Promise<void>; // OTTO(store-continuity): concurrent readers share one initial disk snapshot.
   private readonly cache = new Map<string, TRecord>();
   private readonly relocatedPaths = new RelocatedPaths(); // OTTO(project-recovery)
   private mutationQueue: Promise<void> = Promise.resolve();
   private mutationsBlockedUntilRestart = false;
+  private readonly disk: RegistryDisk<TRecord>; // OTTO(store-continuity)
   private readonly writeRecords: (filePath: string, records: readonly TRecord[]) => Promise<void>;
 
   constructor(options: {
@@ -208,10 +209,8 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
       module: "workspace-registry",
       component: options.component,
     });
-    this.writeRecords =
-      options.writeRecords ??
-      ((file, records) =>
-        writeOttoRegistry(file, records, (raw) => this.schema.parse(raw), this.getId)); // OTTO(store-continuity)
+    this.disk = new RegistryDisk(this.getId, (raw) => this.schema.parse(raw));
+    this.writeRecords = options.writeRecords ?? ((file, records) => this.disk.write(file, records));
   }
 
   async initialize(): Promise<void> {
@@ -293,29 +292,36 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
     });
   }
 
-  private async load(): Promise<void> {
-    if (this.loaded) {
-      return;
-    }
+  private load(): Promise<void> {
+    return (this.loading ??= this.readRegistry());
+  }
 
-    this.cache.clear();
+  // OTTO(store-continuity): one unsupported row must not hide its healthy
+  // neighbors. An incomplete cache may be read but must never replace the file.
+  private async readRegistry(): Promise<void> {
     try {
       const raw = await fs.readFile(this.filePath, "utf8");
-      const decoded: unknown = JSON.parse(raw);
-      // OTTO(store-continuity): adopt Paseo's field names for earlier Otto workspace records.
-      const parsed = z
-        .array(this.schema)
-        .parse(Array.isArray(decoded) ? decoded.map(normalizeOttoWorkspaceRecord) : decoded);
-      for (const record of parsed) {
-        this.cache.set(this.getId(record), record);
+      const decoded: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""));
+      if (!Array.isArray(decoded)) throw new Error("Expected a registry array");
+      for (const [index, value] of decoded.entries()) {
+        const result = this.schema.safeParse(normalizeOttoWorkspaceRecord(value));
+        if (!result.success || this.cache.has(this.getId(result.data))) {
+          this.freezeMutationsUntilRestart();
+          this.logger.error(
+            { filePath: this.filePath, index },
+            "Invalid or duplicate registry entry. Repair the file and restart before making changes.",
+          );
+          continue;
+        }
+        this.cache.set(this.getId(result.data), result.data);
       }
+      if (!this.mutationsBlockedUntilRestart) this.disk.remember(raw, decoded, this.cache.values());
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "ENOENT") {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        this.freezeMutationsUntilRestart();
         this.logger.error({ err: error, filePath: this.filePath }, "Failed to load registry file");
       }
     }
-    this.loaded = true;
   }
 
   protected async mutateMany(
@@ -348,7 +354,7 @@ class FileBackedRegistry<TRecord extends RegistryRecord> {
     try {
       await this.load();
       if (this.mutationsBlockedUntilRestart) {
-        throw new Error("Workspace registry mutations are blocked until daemon restart");
+        throw new Error("Registry left unchanged. Mutations are blocked until daemon restart.");
       }
       const staged = new Map(this.cache);
       const result = updater(staged);

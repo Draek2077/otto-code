@@ -7,7 +7,9 @@ import { convertClaudeHistoryEntry } from "../../../agent/providers/claude/agent
 import { claudeProjectDir } from "../../../agent/providers/claude/project-dir.js";
 import { normalizeProviderReplayTimestamp } from "../../../agent/provider-history-timestamps.js";
 import type { OfflineHistoryReader } from "./backfill.js";
+import { projectAgentMessage } from "../../../agent/agent-messages/index.js";
 import { isSearchableRecord } from "./host.js";
+import { conversationRow, type ReadNative } from "./provider-rows.js";
 
 const EPOCH = "1970-01-01T00:00:00.000Z";
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -130,7 +132,11 @@ function unchangedRecord(before: StoredAgentRecord, after: StoredAgentRecord | n
   return (
     after &&
     isSearchableRecord(after) &&
+    after.id === before.id &&
+    after.workspaceId === before.workspaceId &&
     after.updatedAt === before.updatedAt &&
+    after.persistence?.provider === before.persistence?.provider &&
+    after.persistence?.metadata === before.persistence?.metadata &&
     after.cwd === before.cwd &&
     after.provider === before.provider &&
     after.persistence?.sessionId === before.persistence?.sessionId &&
@@ -159,33 +165,109 @@ function branchRows(entries: Record<string, unknown>[], sessionId: string) {
   return rows;
 }
 
+interface HistoryPorts {
+  readNative?: ReadNative;
+  providerOwner?(id: string): string | undefined;
+  isOpen?(id: string): boolean;
+}
+
+function usesOttoMessages(provider: string, ports: HistoryPorts) {
+  const owner = ports.providerOwner?.(provider);
+  return owner === "otto-openai-compatible-provider" || owner === "otto-brain";
+}
+
+// COMPAT(otto09SearchMessages): added in v0.10.0, review after 2027-06-19.
+// Mirror the built-in importer's visible messages without opening a model
+// session, touching attachments, importing credentials or writing an archive.
+function embeddedMessages(current: StoredAgentRecord) {
+  const handle = current.persistence;
+  const metadata = handle?.metadata;
+  const messages = metadata?.messages;
+  if (
+    !handle ||
+    handle.sessionId.startsWith("plugin:") ||
+    metadata?.pluginProviderPersistence !== undefined ||
+    !Array.isArray(messages) ||
+    messages.length > MAX_LINES
+  )
+    return null;
+  return messages as unknown[];
+}
+
+function embeddedRows(current: StoredAgentRecord) {
+  const messages = embeddedMessages(current);
+  if (!messages) return null;
+  const rows: AgentTimelineRow[] = [];
+  let bytes = 0;
+  for (const entry of messages) {
+    const value = record(entry);
+    if (!value) return null;
+    if (
+      value.role === "system" ||
+      value.role === "tool" ||
+      value.isCompactionSummary ||
+      value.subtreeInstructionDir
+    )
+      continue;
+    if (value.role !== "user" && value.role !== "assistant") return null;
+    if (value.role === "assistant" && value.content === null) continue;
+    if (typeof value.content !== "string") return null;
+    if (!value.content) continue;
+    bytes += Buffer.byteLength(value.content);
+    if (bytes > MAX_BYTES) return null;
+    rows.push(conversationRow(rows.length + 1, value.role, value.content, current.updatedAt));
+  }
+  return rows;
+}
+
+async function offlineRows(current: StoredAgentRecord, ports: HistoryPorts, signal: AbortSignal) {
+  const handle = current.persistence;
+  if (!handle || handle.provider !== current.provider || !handle.sessionId) return null;
+  const { provider, sessionId, nativeHandle } = handle;
+  if (provider === "codex" || provider === "opencode") {
+    if (nativeHandle != null && nativeHandle !== sessionId) return null;
+    return ports.readNative?.({ provider, sessionId, cwd: current.cwd }) ?? null;
+  }
+  if (usesOttoMessages(provider, ports)) return embeddedRows(current);
+  if (!offlineProviders.has(provider)) return null;
+  const path = await historyPath(current.cwd, provider, sessionId, nativeHandle);
+  if (!path) return null;
+  const entries = await readStableJsonLines(path, signal);
+  if (!entries?.length) return null;
+  return provider === "claude" ? claudeRows(entries) : branchRows(entries, sessionId);
+}
+
 export function createOfflineHistoryReader(
   storage: Pick<AgentStorage, "get">,
+  ports: HistoryPorts = {},
 ): OfflineHistoryReader {
   return {
-    supports: (provider) => offlineProviders.has(provider),
+    supports: (provider) =>
+      offlineProviders.has(provider) ||
+      (!!ports.readNative && (provider === "codex" || provider === "opencode")) ||
+      usesOttoMessages(provider, ports),
     async read(chat, signal) {
       const current = await storage.get(chat.id);
-      if (!current || !isSearchableRecord(current) || current.provider !== chat.provider)
+      signal.throwIfAborted();
+      if (
+        !current ||
+        current.id !== chat.id ||
+        (current.workspaceId ?? null) !== chat.workspaceId ||
+        !isSearchableRecord(current) ||
+        current.provider !== chat.provider ||
+        ports.isOpen?.(chat.id)
+      )
         return null;
-      const handle = current.persistence;
-      if (!handle || handle.provider !== chat.provider) return null;
-      const path = await historyPath(
-        current.cwd,
-        handle.provider,
-        handle.sessionId,
-        handle.nativeHandle,
-      );
-      if (!path) return null;
-      const entries = await readStableJsonLines(path, signal);
-      if (!entries?.length) return null;
-      const rows =
-        handle.provider === "claude" ? claudeRows(entries) : branchRows(entries, handle.sessionId);
+      const rows = await offlineRows(current, ports, signal);
       const confirmed = await storage.get(chat.id);
       signal.throwIfAborted();
-      if (!unchangedRecord(current, confirmed)) return null;
-
-      return rows?.length ? rows : null;
+      if (ports.isOpen?.(chat.id) || !unchangedRecord(current, confirmed)) return null;
+      const visible = rows?.flatMap((row) => {
+        const item = projectAgentMessage(row.item);
+        if (item?.type !== "user_message" && item?.type !== "assistant_message") return [];
+        return [{ ...row, item }];
+      });
+      return visible?.length ? visible : null;
     },
   };
 }

@@ -7,7 +7,12 @@ Otto keeps its existing app IDs, desktop renderer origin (`otto://app`), home fo
 
 Before loading an existing home, Otto takes a private, one-time copy of the stores
 Paseo reads or rewrites in `otto-0.9-backup/`. The initialization marker is written
-only after that snapshot completes. Models and unrelated files are not copied.
+only after that snapshot completes. A home with projects or chats but no config
+still receives a backup. Otto copies the stores to a private staging directory,
+then publishes the completed directory in one rename. If the destination exists
+without a completion marker, startup stops and leaves it intact. Preserve the
+unfinished copy separately before retrying. Models and unrelated files are
+not copied.
 
 Paseo rejects configuration keys it does not recognize. Otto separates these into
 `otto-config.json`, keeps the original as `config.json.otto-0.9.bak`, and leaves
@@ -15,11 +20,34 @@ Paseo's settings in `config.json`. Invalid Paseo settings still fail validation.
 Otto-only speech model selections are preserved with their model-specific settings
 so the base runtime can start with its supported defaults.
 
+Otto carries forward a provider's 0.9 tool disablement, individual exclusions
+and group selections. On first migration the original fields stay in
+`otto-config.json` and the provider's active policy also excludes the matching
+Paseo tools. Explicit V2 group selections take precedence, including an empty
+selection. A disabled legacy operation remains blocked under its new name.
+When several older Knowledge mutations share one tool, excluding one of those
+mutations blocks the combined tool. A malformed restriction disables tools
+for that provider pending review.
+
 Project, workspace, and agent writes preserve fields that their Paseo schema strips
 from the previous disk record. Nested objects and array entries with stable `id`
 values retain these fields too. They stay outside Paseo's runtime records and wire
 projections. Paseo still owns edits and removal of its recognized fields, and
 deleting a record does not resurrect it.
+
+Concurrent readers share the initial registry load. A damaged or duplicate row
+leaves healthy projects and workspaces readable, but blocks registry edits until
+the file is repaired and the daemon restarts. Before saving, Otto checks the
+on-disk registry again. It carries forward changes to Otto metadata and refuses
+to replace externally changed identities or Paseo fields. An external editor
+can still race a write after this check.
+
+When a saved chat has a matching 0.9 Profile or personality snapshot, Otto
+restores its Profile, Team instructions, voice, spinner and global prompt choice.
+Only an exact match for Otto's generated role instructions gets the updated
+`list_profiles` or `create_agent` tool name. User-authored instructions take
+precedence and the original snapshots stay on disk. Choosing a bare model clears
+the binding across restarts. See [Agent Profiles](otto-agent-profiles.md).
 
 Historical `agent-timelines` files remain unchanged at startup and while new
 messages are recorded. Paseo's live timeline owner does not write new records to
@@ -62,6 +90,11 @@ version `0.10.0`, and opens a second connection. Run it from `packages/server` w
 `RUN_LIVE_RELAY_E2E=1 npx vitest run src/server/otto/hosted-relay.real.e2e.test.ts --bail=1`.
 
 ## Saved schedules
+
+Unattended Claude sessions default to the SDK's guarded `dontAsk` mode.
+The daemon recognizes that mode on resume and when resolving a child session.
+It stays out of the interactive mode picker. An explicitly requested Plan or
+Bypass mode still follows the provider's mode validation.
 
 Otto Schedule metadata and run history survive supported rewrites. Current reviewed
 AI/Graph Workflow and Artifact targets use the same scheduler as native agent targets;

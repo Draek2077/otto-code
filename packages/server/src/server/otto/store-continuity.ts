@@ -3,7 +3,7 @@
 // discard Otto 0.9 settings before their owning features return. Known fields
 // remain entirely Paseo-owned, including explicit removal and record deletion.
 import { readFile } from "node:fs/promises";
-import { writeJsonFileAtomic } from "../atomic-file.js";
+import { writeFileAtomic, writeJsonFileAtomic } from "../atomic-file.js";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -50,7 +50,7 @@ export function preserveUnknownFields(original: unknown, parsed: unknown, next: 
 
 async function readPrevious(file: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(file, "utf8"));
+    return JSON.parse((await readFile(file, "utf8")).replace(/^\uFEFF/, ""));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -62,31 +62,65 @@ export async function writeOttoAgentRecord<T>(
   record: T,
   previousFile: string | undefined,
   parse: (value: unknown) => T,
+  prepareDiskRecord?: (saved: unknown) => void,
 ): Promise<void> {
   const original = await readPrevious(previousFile ?? file);
   const saved =
     original === undefined ? record : preserveUnknownFields(original, parse(original), record);
+  if (original !== undefined) prepareDiskRecord?.(saved);
   await writeJsonFileAtomic(file, saved);
 }
 
-export async function writeOttoRegistry<T>(
-  file: string,
-  records: readonly T[],
-  parse: (value: unknown) => T,
-  getId: (record: T) => string,
-): Promise<void> {
-  const original = await readPrevious(file);
-  if (original === undefined) return writeJsonFileAtomic(file, records);
-  if (!Array.isArray(original)) throw new Error(`Invalid registry in ${file}`);
-  const previous = new Map(
-    original.map((raw: unknown) => {
-      const parsed = parse(raw);
-      return [getId(parsed), { raw, parsed }];
-    }),
-  );
-  const saved = records.map((record) => {
-    const old = previous.get(getId(record));
-    return old ? preserveUnknownFields(old.raw, old.parsed, record) : record;
-  });
-  await writeJsonFileAtomic(file, saved);
+// The registry queue owns immutable parsed records. Reuse untouched disk rows
+// only while the file still matches the snapshot. Project metadata can change
+// through a separate writer on that queue, so always compare before publishing.
+export class RegistryDisk<T> {
+  private bytes?: string;
+  private readonly rows = new Map<string, { raw: unknown; parsed: T }>();
+  constructor(
+    private readonly getId: (record: T) => string,
+    private readonly parse: (raw: unknown) => T,
+  ) {}
+
+  remember(bytes: string, raw: unknown[], records: Iterable<T>) {
+    this.bytes = bytes;
+    this.rows.clear();
+    let index = 0;
+    for (const parsed of records) this.rows.set(this.getId(parsed), { raw: raw[index++], parsed });
+  }
+
+  async write(file: string, records: readonly T[]) {
+    let bytes: string | undefined;
+    try {
+      bytes = await readFile(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    if (bytes !== this.bytes) {
+      // Preserve fresh Otto metadata, but never replace an externally changed
+      // set of identities or silently revert changes to Paseo's fields.
+      if (bytes === undefined) throw new Error("Registry removed on disk. Restart before editing.");
+      const raw: unknown = JSON.parse(bytes.replace(/^\uFEFF/, ""));
+      if (!Array.isArray(raw) || raw.length !== this.rows.size)
+        throw new Error("Registry changed on disk. Restart before editing.");
+      const seen = new Set<string>();
+      const parsed = raw.map((value) => {
+        const record = this.parse(normalizeOttoWorkspaceRecord(value));
+        const id = this.getId(record);
+        if (seen.has(id) || JSON.stringify(this.rows.get(id)?.parsed) !== JSON.stringify(record))
+          throw new Error("Registry changed on disk. Restart before editing.");
+        seen.add(id);
+        return record;
+      });
+      this.remember(bytes, raw, parsed);
+    }
+    const saved = records.map((record) => {
+      const old = this.rows.get(this.getId(record));
+      if (!old) return record;
+      return old.parsed === record ? old.raw : preserveUnknownFields(old.raw, old.parsed, record);
+    });
+    const next = JSON.stringify(saved, null, 2);
+    await writeFileAtomic(file, next);
+    this.remember(next, saved, records);
+  }
 }

@@ -13,7 +13,8 @@ export async function runAppearanceFontSizeRegression(page) {
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
 
   await page.getByLabel("Theme: System", { exact: true }).click();
-  await page.getByText("Pure black", { exact: true }).click();
+  // OTTO(themes): Obsidian replaces the retired Pure black theme.
+  await page.getByRole("menuitem", { name: "Obsidian", exact: true }).click();
 
   const interfaceSizeInput = page.getByRole("textbox", { name: "Interface font size" });
   const contentSizeInput = page.getByRole("textbox", { name: "Content font size" });

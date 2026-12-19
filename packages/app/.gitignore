@@ -18,6 +18,11 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# OTTO(android-signing): local EAS credentials and Google Play service account.
+credentials.json
+credentials/
+google-service-account.json
+
 # Metro
 .metro-health-check*
 

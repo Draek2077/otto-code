@@ -1,3 +1,7 @@
+import {
+  resolveClaudeCreation,
+  isClaudeCreationUnattended,
+} from "../../../otto/claude-creation.js"; // OTTO(unattended)
 import { validateProviderOptions } from "../../provider-options.js";
 import { claudeContextUsage } from "../../../otto/context-management/claude-usage.js"; // OTTO(context-usage)
 import {
@@ -417,7 +421,8 @@ const DEFAULT_MODES: AgentMode[] = [
   },
 ];
 
-const VALID_CLAUDE_MODES = new Set(DEFAULT_MODES.map((mode) => mode.id));
+// OTTO(unattended): accept guarded sessions on restore without adding a picker entry.
+const VALID_CLAUDE_MODES = new Set([...DEFAULT_MODES.map((mode) => mode.id), "dontAsk"]);
 
 const REWIND_COMMAND_NAME = "rewind";
 const REWIND_COMMAND: AgentSlashCommand = {
@@ -1576,6 +1581,8 @@ export class ClaudeAgentClient implements AgentClient {
   private readonly discoverModels: typeof discoverClaudeModels;
   readonly provider = "claude" as const;
   readonly capabilities = CLAUDE_CAPABILITIES;
+  readonly resolveCreateConfig = resolveClaudeCreation; // OTTO(unattended)
+  readonly isCreateConfigUnattended = isClaudeCreationUnattended; // OTTO(unattended)
 
   private readonly defaults?: { agents?: Record<string, AgentDefinition> };
   private readonly logger: Logger;
