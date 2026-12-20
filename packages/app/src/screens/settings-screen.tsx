@@ -11,7 +11,8 @@ import { VisualizerAttribution } from "@/otto/visualizer/attribution"; // OTTO(v
 import { VisualizerSettings } from "@/otto/visualizer/bridge";
 import { ZoomRecorderSettings } from "@/otto/zoom-recorder/settings"; // OTTO(zoom-recorder)
 import { HostSettingsForm, HostSettingsLinks } from "@/otto/settings/host-settings"; // OTTO(settings)
-import { screenForSection } from "@/otto/settings/host-screens";
+import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
+import { hasSpeechSettings, screenForSection } from "@/otto/settings/host-screens";
 import { TeamsPage } from "@/otto/agent-profiles/teams-section";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import Users from "lucide-react-native/icons/users";
@@ -166,7 +167,7 @@ import {
   PluginPage,
   type PluginPageSubject,
 } from "@/plugins/gallery";
-import { HostVoicePage } from "@/screens/settings/voice/voice-page";
+import { HostVoicePage, SpeechProviderDetail } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
 import { ProviderDetailPage } from "@/provider-settings";
@@ -1335,6 +1336,8 @@ function SettingsSidebar({
   }
   let selectedHostSection: HostSectionSlug | null = null;
   if (view.kind === "host") selectedHostSection = view.section;
+  if (selectedHostSection === "voice" && hasSpeechSettings(search.screens))
+    selectedHostSection = "agents";
   if (view.kind === "project") selectedHostSection = "projects";
   if (view.kind === "provider") selectedHostSection = "providers";
   if (view.kind === "plugin" || view.kind === "pluginListing") selectedHostSection = "plugins";
@@ -1858,7 +1861,15 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
     return null;
   }, [view]);
   const form = view.kind === "host" ? screenForSection(view.section, view.feature) : undefined;
+
+  const providerSetup =
+    view.kind === "host" && view.section === "voice" && hasSpeechSettings(search.screens);
+  const backFromProviders = useCallback(() => {
+    if (view.kind === "host")
+      router.replace(buildPluginSettingsRoute(view.serverId, "otto-speech", "speech"));
+  }, [router, view]);
   const detailTitle = ((): string | undefined => {
+    if (providerSetup) return isCompactLayout ? "Speech" : undefined;
     // The plugin page heads itself with the plugin's name and icon.
     if (pluginPage) return undefined;
     if (view.kind === "host") {
@@ -1902,6 +1913,8 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
   );
 
   function renderHostDetail(hostView: Extract<SettingsView, { kind: "host" }>) {
+    if (providerSetup)
+      return <SpeechProviderDetail serverId={hostView.serverId} onBack={backFromProviders} />;
     if (hostView.section === "storage") {
       return (
         <SettingsCard>
@@ -2090,7 +2103,7 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
           detailTitle={detailTitle}
           detailActions={detailActions}
           detailWidth={detailWidth}
-          onBack={handleBackFromDetail}
+          onBack={providerSetup ? backFromProviders : handleBackFromDetail}
           onRegisterBeforeLeave={registerBeforeLeave}
           content={content}
         />

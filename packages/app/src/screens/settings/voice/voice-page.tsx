@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -6,6 +6,7 @@ import { StyleSheet } from "react-native-unistyles";
 import type { SpeechSettingsPatch } from "@getpaseo/protocol/speech/rpc-schemas";
 import {
   SettingsCard,
+  SettingsDetailHeader,
   SettingsDetailRow,
   SettingsRow,
   SettingsSection,
@@ -40,7 +41,38 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function HostVoicePage({ serverId }: { serverId: string }) {
+// OTTO(speech): Speech owns both switches when installed. Keep the host's provider and model tools.
+export function SpeechProviderDetail({
+  serverId,
+  onBack,
+}: {
+  serverId: string;
+  onBack: () => void;
+}) {
+  const parent = useMemo(
+    () => ({
+      label: "Speech",
+      accessibilityLabel: "Back to Speech",
+      onPress: onBack,
+      testID: "speech-providers-back",
+    }),
+    [onBack],
+  );
+  return (
+    <>
+      <SettingsDetailHeader title="Provider setup and local models" parent={parent} />
+      <HostVoicePage serverId={serverId} providersOnly />
+    </>
+  );
+}
+
+export function HostVoicePage({
+  serverId,
+  providersOnly = false,
+}: {
+  serverId: string;
+  providersOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const isConnected = useHostRuntimeIsConnected(serverId);
@@ -120,13 +152,15 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
     <View testID="voice-settings">
       <SettingsSection title={t("settings.voice.dictation.title")} testID="voice-dictation">
         <SettingsCard>
-          <FeatureSwitchRow
-            label={t("settings.voice.dictation.enabled")}
-            hint={t("settings.voice.dictation.enabledHint")}
-            envVar={envOverrides["features.dictation.enabled"]}
-            value={features.dictation.enabled}
-            onChange={setDictationEnabled}
-          />
+          {!providersOnly ? (
+            <FeatureSwitchRow
+              label={t("settings.voice.dictation.enabled")}
+              hint={t("settings.voice.dictation.enabledHint")}
+              envVar={envOverrides["features.dictation.enabled"]}
+              value={features.dictation.enabled}
+              onChange={setDictationEnabled}
+            />
+          ) : null}
           {siteRow("dictation.stt", t("settings.voice.sites.dictationStt"))}
         </SettingsCard>
       </SettingsSection>
@@ -136,13 +170,15 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
         testID="voice-voice-mode"
       >
         <SettingsCard>
-          <FeatureSwitchRow
-            label={t("settings.voice.voiceMode.enabled")}
-            hint={t("settings.voice.voiceMode.enabledHint")}
-            envVar={envOverrides["features.voiceMode.enabled"]}
-            value={features.voiceMode.enabled}
-            onChange={setVoiceModeEnabled}
-          />
+          {!providersOnly ? (
+            <FeatureSwitchRow
+              label={t("settings.voice.voiceMode.enabled")}
+              hint={t("settings.voice.voiceMode.enabledHint")}
+              envVar={envOverrides["features.voiceMode.enabled"]}
+              value={features.voiceMode.enabled}
+              onChange={setVoiceModeEnabled}
+            />
+          ) : null}
           {siteRow("voiceMode.stt", t("settings.voice.sites.voiceModeStt"))}
           {siteRow("voiceMode.tts", t("settings.voice.sites.voiceModeTts"))}
         </SettingsCard>

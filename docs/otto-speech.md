@@ -6,6 +6,11 @@ The bundled `otto-speech` plugin adds **Speech** to **Settings > Host > Agents**
 rows, inputs and expanders. Preferences autosave; text edits are debounced and
 serialized. Reload appears only to recover a blocked write.
 
+Speech owns the dictation and playback switches. On supported hosts, **Advanced > Provider setup and local models**
+opens the provider sheets and downloads for dictation, listening and speaking. The link waits for pending
+edits to be saved or discarded. The existing Voice address opens that detail while Otto Speech is enabled.
+Hosts without the registered Speech screen retain the standalone Voice section.
+
 ## Ownership
 
 `packages/server/src/server/otto/speech/` owns settings, compatibility selection,

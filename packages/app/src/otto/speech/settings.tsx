@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useRouter } from "expo-router";
+import { useHostFeature } from "@/runtime/host-features";
+import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
 import { useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
   readSpeech,
@@ -8,6 +11,7 @@ import {
 } from "@getpaseo/plugin/otto/speech";
 import {
   SettingsCard,
+  SettingsDetailRow,
   SettingsRow,
   SettingsSection,
   SettingsCollapsibleRow,
@@ -152,6 +156,29 @@ function SpeechCredentialAction({ form }: { form: SpeechForm }) {
   );
 }
 
+function ProviderSetupRow({ hostId, disabled }: { hostId: string; disabled: boolean }) {
+  const router = useRouter();
+  const supported = useHostFeature(hostId, "speechSettings");
+  const open = useCallback(
+    () => router.replace(buildSettingsHostSectionRoute(hostId, "voice")),
+    [router, hostId],
+  );
+  if (!supported) return null;
+  return (
+    <SettingsDetailRow
+      label="Provider setup and local models"
+      hint={
+        disabled
+          ? "Save or discard pending speech changes first."
+          : "Manage downloads and provider options for dictation, listening and speaking."
+      }
+      testID="speech-provider-setup"
+      disabled={disabled}
+      onPress={open}
+    />
+  );
+}
+
 function Loaded({
   hostId,
   initial,
@@ -228,6 +255,7 @@ function Loaded({
             <SpeechApiFields form={form} endpoint="tts" />
             <SpeechCredentialAction form={form} />
           </SettingsCollapsibleRow>
+          <ProviderSetupRow hostId={hostId} disabled={state.dirty || state.busy || state.blocked} />
         </SettingsCard>
       </SettingsSection>
       <SpeechRecovery form={form} />

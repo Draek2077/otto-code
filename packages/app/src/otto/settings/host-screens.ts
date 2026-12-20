@@ -134,11 +134,18 @@ export function registeredHostScreens(
   );
 }
 
+export function hasSpeechSettings(screens: readonly HostScreen[]) {
+  return screens.some(
+    (screen) => screen.pluginId === "otto-speech" && screen.screenId === "speech",
+  );
+}
+
 export function sectionAvailable(
   section: string,
   screens: readonly HostScreen[],
   features: ReadonlySet<HostFeatureName>,
 ) {
+  if (section === "voice") return !hasSpeechSettings(screens);
   if (section === "teams") return features.has("ottoAgentTeams");
   if (section === "brain" || section === "connectors")
     return screens.some((screen) => screen.section === section);

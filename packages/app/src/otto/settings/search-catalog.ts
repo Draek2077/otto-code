@@ -532,7 +532,7 @@ export function settingsCatalog({
         if (owner && !visible.includes(owner)) continue;
         const group = owner ? categories.get(owner.section) : pluginGroup;
         if (!group) continue;
-        addPluginSettings(rows, group, plugin, screen.title);
+        addPluginSettings(rows, group, plugin, screen.title, features);
       }
     }
   }
@@ -543,6 +543,7 @@ function addPluginSettings(
   pluginGroup: SettingResult,
   plugin: NonNullable<SettingResult["plugin"]>,
   screenTitle: string,
+  features: ReadonlySet<HostFeatureName>,
 ) {
   const { serverId, pluginId, screenId } = plugin;
   const owner = hostScreen(pluginId, screenId);
@@ -562,7 +563,18 @@ function addPluginSettings(
     rows.push({
       ...entry,
       description: "Speech recognition, text to speech, voices and playback.",
+      keywords: entry.keywords + " voice dictation",
     });
+    if (features.has("speechSettings")) {
+      rows.push({
+        ...entry,
+        id: id + ":providers",
+        title: "Provider setup and local models",
+        label: "Provider setup and local models",
+        description: "Manage downloads and provider options for dictation, listening and speaking.",
+        keywords: entry.keywords + " voice advanced",
+      });
+    }
     rows.push({
       ...entry,
       id: id + ":turn",

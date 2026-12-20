@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { gotoAppShell, openSettings } from "./app";
 import { connectNewWorkspaceDaemonClient } from "./new-workspace";
 import { getServerId } from "./server-id";
-import { expectSettingsHeader, openHostSection, openSettingsHost } from "./settings";
+import { openSettingsHost } from "./settings";
 
 export type SpeechSiteLabel = "Speech-to-text" | "Listening" | "Speaking";
 type SpeechSiteId = "dictation.stt" | "voiceMode.stt" | "voiceMode.tts";
@@ -14,8 +14,12 @@ export async function openVoiceSettings(page: Page): Promise<void> {
   await gotoAppShell(page);
   await openSettings(page);
   await openSettingsHost(page, serverId);
-  await openHostSection(page, serverId, "voice");
-  await expectSettingsHeader(page, "Voice");
+  // OTTO(speech): the host's provider sheets are a detail of Speech.
+  await page.getByTestId("settings-host-section-agents").click();
+  await page.getByTestId("settings-feature-speech").getByRole("button").click();
+  await page.getByTestId("speech-provider-setup").getByRole("button").click();
+  await expect(page.getByTestId("voice-settings")).toBeVisible();
+  await expect(page.getByTestId("voice-settings").getByRole("switch")).toHaveCount(0);
 }
 
 function speechSiteRow(page: Page, label: SpeechSiteLabel): Locator {

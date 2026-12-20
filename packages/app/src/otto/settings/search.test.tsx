@@ -779,6 +779,34 @@ it("resolves release vocabulary to today's owners, including the registered Bitb
   );
 });
 
+it("offers a single voice destination as Otto Speech is enabled and disabled on this host", () => {
+  f.features = new Set(["pluginSettings", "ottoSpeech", "speechSettings"]);
+  f.plugins = [plugin("otto-speech", "speech", "Speech", "second")];
+  const view = render(<SettingsSectionRoute />);
+  expect(screen.getByTestId("settings-host-section-voice")).toBeTruthy();
+  f.plugins = [plugin("otto-speech", "speech", "Speech")];
+  view.rerender(<SettingsSectionRoute />);
+  expect(screen.queryByTestId("settings-host-section-voice")).toBeNull();
+  search("voice");
+  expect(results().getByText("Speech")).toBeTruthy();
+  search("local models");
+  fireEvent.click(results().getByText("Provider setup and local models"));
+  expect(f.replace).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      params: expect.objectContaining({
+        serverId: "test",
+        hostSection: "agents",
+        feature: "speech",
+        setting: expect.stringContaining("providers"),
+      }),
+    }),
+  );
+  search("");
+  f.plugins = [];
+  view.rerender(<SettingsSectionRoute />);
+  expect(screen.getByTestId("settings-host-section-voice")).toBeTruthy();
+});
+
 it("keeps built-ins and third-party settings in their own categories as registrations change", () => {
   f.plugins = [
     plugin("otto-brain", "brain", "Brain"),
