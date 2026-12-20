@@ -90,12 +90,32 @@ function SpeechStatus({ form }: { form: SpeechForm }) {
   const retry = useCallback(() => {
     void form.retry();
   }, [form]);
-  const readiness = state.origin.readiness;
+  // The host also serves clients with a standalone Voice page. Describe the
+  // acknowledged settings here without sending people to a different screen.
+  const { readiness, settings } = state.origin;
+  const voiceOff = !settings.voice.enabled;
   return (
     <SettingsCard>
-      <SettingsRow label="Recognition" hint={readiness.dictation.message} />
-      <SettingsRow label="Playback" hint={readiness.tts.message} />
-      <SettingsRow label="Live voice" hint={readiness.voice.message} />
+      <SettingsRow
+        label="Recognition"
+        hint={
+          settings.dictation.enabled || readiness.dictation.available
+            ? readiness.dictation.message
+            : "Dictation is off."
+        }
+      />
+      <SettingsRow
+        label="Playback"
+        hint={
+          voiceOff && !readiness.tts.available ? "Speech playback is off." : readiness.tts.message
+        }
+      />
+      <SettingsRow
+        label="Live voice"
+        hint={
+          voiceOff && !readiness.voice.available ? "Voice mode is off." : readiness.voice.message
+        }
+      />
       {readiness.downloading ? (
         <SettingsRow label="Downloading speech models" hint={readiness.missingModels.join(", ")} />
       ) : null}
