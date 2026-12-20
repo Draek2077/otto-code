@@ -34,7 +34,8 @@ export PASEO_CORS_ORIGINS="${PASEO_CORS_ORIGINS:-*}"
 
 # OTTO(dev-runtime): source-matched daemon, serialized builds before Electron launch.
 npm --prefix "$ROOT_DIR" run build:dev-runtime
-npm --prefix "$DESKTOP_DIR" run build:main
+echo "[Otto Desktop] Building Electron main process..."
+npm --silent --prefix "$DESKTOP_DIR" run build:main
 
 echo "══════════════════════════════════════════════════════"
 echo "  Otto Desktop Dev"

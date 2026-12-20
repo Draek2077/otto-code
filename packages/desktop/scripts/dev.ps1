@@ -9,8 +9,10 @@ $env:PATH = "$RootDir\node_modules\.bin;$env:PATH"
 # OTTO(dev-runtime): refresh the source-matched daemon before Electron manages it.
 npm --prefix $RootDir run build:dev-runtime
 if ($LASTEXITCODE) { throw 'Could not build the Otto development daemon.' }
-# Build the Electron main process
-npm run build:main
+# OTTO(identity): use the desktop product name for build progress.
+Write-Host '[Otto Desktop] Building Electron main process...'
+npm --silent run build:main
+if ($LASTEXITCODE) { throw 'Could not build the Otto Desktop main process.' }
 
 # Prefer Metro's stable default port so dev browser storage keeps the same
 # localhost origin across restarts. Fall back only when earlier ports are busy.

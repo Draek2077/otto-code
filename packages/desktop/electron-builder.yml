@@ -3,6 +3,11 @@ npmRebuild: false
 appId: ai.ottocode.desktop
 productName: Otto
 executableName: Otto
+# OTTO(identity): preserve 0.9.35's installed manifest, installer metadata and updater cache.
+# The source workspace and its internal dependencies keep their upstream names.
+extraMetadata:
+  name: "@otto-code/desktop"
+  description: "Monitor and control your local AI coding agents from anywhere."
 copyright: "Copyright © 2026 Draekz. Licensed under AGPL-3.0-or-later."
 protocols:
   - name: Otto agent link

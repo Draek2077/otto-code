@@ -40,6 +40,13 @@ relay boundary against the recorded Paseo base.
 | CLI command            | `packages/cli/package.json` installs `bin/paseo` as `otto`; the desktop app ships its launchers as `bin/otto` and `bin/otto.cmd`.                                                                                                                                                                                                                                                                                               |
 | Desktop scheme         | `otto` is both the OS deep-link scheme and the renderer origin (`otto://app`). The origin keys stored app state, so it must not change.                                                                                                                                                                                                                                                                                         |
 
+The desktop workspace is `@getpaseo/desktop`. Electron Builder applies
+`extraMetadata` from `packages/desktop/electron-builder.yml` to the installed
+manifest. That keeps the package name `@otto-code/desktop`, the updater cache
+and the installer description consistent with Otto 0.9.35. The desktop dev
+launchers label local build steps with the Otto product name. Direct npm
+workspace commands still report the source package names.
+
 ## Plugin compatibility
 
 Plugin requirements compare against `OTTO_PASEO_BASE_VERSION`, independently of Otto's

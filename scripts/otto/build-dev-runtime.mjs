@@ -16,9 +16,11 @@ for (const name of [
   "server",
   "cli",
 ]) {
+  // Label the Otto component while retaining the real upstream workspace for npm.
+  console.log(`[Otto Desktop] Building ${name}...`);
   const result = spawnSync(
     process.execPath,
-    [npm, "run", "build", `--workspace=@getpaseo/${name}`],
+    [npm, "--silent", "run", "build", `--workspace=@getpaseo/${name}`],
     {
       cwd: root,
       stdio: "inherit",
@@ -26,5 +28,8 @@ for (const name of [
     },
   );
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) {
+    console.error(`[Otto Desktop] ${name} build failed (${result.signal ?? result.status}).`);
+    process.exit(result.status ?? 1);
+  }
 }

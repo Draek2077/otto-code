@@ -94,6 +94,30 @@ function createFakeMacBundle(options: {
 }
 
 describe("desktop packaging", () => {
+  it("keeps Otto 0.9.35's installed identity independent of the upstream workspace", async () => {
+    const { AppInfo, Packager } = requireFromTest(
+      "electron-builder",
+    ) as typeof import("electron-builder");
+    const packager = new Packager({
+      projectDir: packageRoot,
+      config: join(packageRoot, "electron-builder.yml"),
+    });
+    await packager.validateConfig();
+    const app = new AppInfo(packager, null);
+    expect(packager.originalMetadata.name).toBe("@getpaseo/desktop");
+    expect(app.name).toBe("@otto-code/desktop");
+    expect(app.productName).toBe("Otto");
+    expect(app.productFilename).toBe("Otto");
+    expect(app.id).toBe("ai.ottocode.desktop");
+    expect(app.updaterCacheDirName).toBe("@otto-codedesktop-updater");
+    expect(app.description).toBe("Monitor and control your local AI coding agents from anywhere.");
+    expect(packager.config.publish).toMatchObject({
+      provider: "github",
+      owner: "Draek2077",
+      repo: "otto-code",
+    });
+  }, 20_000);
+
   it("uses an Electron runtime whose Squirrel handoff explicitly wakes ShipIt", () => {
     const pkg = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")) as {
       devDependencies?: Record<string, string>;
