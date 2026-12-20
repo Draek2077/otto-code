@@ -145,6 +145,9 @@ export function createChatWaitTool(
     return chat;
   }
   return {
+    group: "orchestration",
+    scope: "both",
+    permission: "workspace.read",
     name: "wait_for_chats",
     title: "Wait for chats",
     description:

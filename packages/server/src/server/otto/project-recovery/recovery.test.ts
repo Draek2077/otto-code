@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test, vi } from "vitest";
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { AgentManager } from "../../agent/agent-manager.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,12 +23,12 @@ import { invokeOttoBuiltin } from "../plugin-rpc.js";
 
 const scratch: string[] = [];
 afterEach(async () => {
-  for (const dir of scratch.splice(0)) await rm(dir, { recursive: true, force: true });
+  for (const dir of scratch.splice(0)) await removeTempDir(dir);
 });
 const stamp = "2026-01-01T00:00:00.000Z";
 const times = { createdAt: stamp, updatedAt: stamp };
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "otto-reconnect-"));
+  const home = await createTempDir(join(tmpdir(), "otto-reconnect-"), { cleanup: "manual" });
   scratch.push(home);
   const old = join(home, "before"),
     next = join(home, "after");
@@ -184,8 +185,8 @@ async function expectPlacement(
 ) {
   const cwd = join(root, "child");
   const projects = await stores.projects.list();
-  const workspaces = await stores.workspaces.list();
-  const chats = await stores.agents.list();
+  const workspaces = await stores.workspaces.listAll();
+  const chats = await stores.agents.listAll();
   expect(projects).toMatchObject([{ projectId: "p", rootPath: root }]);
   expect(workspaces).toMatchObject([{ projectId: "p", workspaceId: "w", cwd }]);
   expect(chats).toMatchObject([
@@ -401,7 +402,7 @@ test("only closes idle members and rejects startup, running, pending, changing o
     workspaceId: "w",
     lifecycle: "idle",
     pendingPermissions: new Map(),
-    pendingReplacement: false,
+    pendingTurnClaim: null,
   };
   const external = { ...idle, id: "other", workspaceId: "other", lifecycle: "running" };
   const never = () => false;
@@ -411,7 +412,8 @@ test("only closes idle members and rejects startup, running, pending, changing o
   for (const changed of [
     { lifecycle: "initializing" },
     { lifecycle: "running" },
-    { pendingReplacement: true },
+    { pendingTurnClaim: "replacement" as const },
+    { pendingTurnClaim: "queued_follow_up" as const },
     { pendingPermissions: new Map([["request", 1]]) },
     { id: "closed", workspaceId: "other" },
   ]) {

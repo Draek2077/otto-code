@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 // Mobile diff view — counterpart of the desktop diff pane. Maps to the "diff"
 // reference screenshot: Changes/Files tabs, the branch + uncommitted scope rows,
 // a new-file header, a hunk header, and the added lines of atoms.tsx (every row

@@ -3,7 +3,7 @@ import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { getLanguageForFile } from "@getpaseo/highlight";
 import { useTranslation } from "react-i18next";
-import type { FileEditorSnapshot, FileLineSeparator } from "@/file-pane/editor/model";
+import type { FileEditorSnapshot, FileLineSeparator } from "@/file-panels/source/editor/model";
 import type { EditorSurface } from "./surface";
 import { editorStatusLayout } from "./status-layout";
 
@@ -31,12 +31,14 @@ function ProblemCount({ severity, count }: { severity: number; count: number }) 
 }
 export function EditorStatus({
   snapshot,
+  size,
   surface,
   filename,
   cursor,
   vimMode,
 }: {
   snapshot: FileEditorSnapshot;
+  size: number;
   surface: EditorSurface;
   filename: string;
   cursor: { line: number; column: number };
@@ -57,7 +59,6 @@ export function EditorStatus({
     return total;
   }, [state.observation]);
   const eol = endings[snapshot.lineSeparator];
-  const size = snapshot.observedVersion.status === "ready" ? snapshot.observedVersion.size : null;
   // Retain Paseo's buffer count without recounting on cursor/diagnostic updates.
   const lines = useMemo(
     () => (snapshot.content.match(/\r\n|\r|\n/gu)?.length ?? 0) + 1,

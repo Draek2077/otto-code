@@ -1,20 +1,36 @@
-import { useTerminalDirectory } from "@/otto/terminal/directory"; // OTTO(terminal-paths)
-import { useCallback } from "react";
+import { useRetainedPanelActive } from "@/components/retained-panel";
+import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Terminal } from "lucide-react-native";
+import Terminal from "lucide-react-native/icons/terminal";
 import { Text, View } from "react-native";
 import invariant from "tiny-invariant";
 import type { ListTerminalsResponse } from "@getpaseo/protocol/messages";
 import { deriveTerminalActivityStatusBucket } from "@getpaseo/protocol/terminal-activity";
-import { TerminalPane } from "@/components/terminal-pane";
+import { openUrlInWorkspaceBrowser } from "@/desktop/browser/open-url-in-workspace";
 import { usePaneContext, usePaneFocus } from "@/panels/pane-context";
+import { createLazyPanel } from "@/panels/lazy-panel";
+import { PanelLoading } from "@/panels/panel-loading";
 import { definePanel, type PanelDescriptor } from "@/panels/panel-registry";
+import { terminalTabLabel } from "@/panels/tab-labels";
 import { queryClient } from "@/data/query-client";
 import { buildTerminalsQueryKey } from "@/screens/workspace/terminals/state";
-import { usePanelStore } from "@/stores/panel-store";
+import { showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectory, useWorkspaceFields } from "@/stores/session-store-hooks";
+import { openWorkspaceExplorerDirectory } from "@/file-explorer/workspace-tree";
+import { useOpenOutsideWorkspaceFolder } from "@/workspace/open-in-file-manager/outside-folder";
+import type { TerminalLocalFileLinkTarget } from "@/terminal/local-links/terminal-local-link-provider";
+import type { OpenFileDisposition } from "@/workspace/file-open";
+import { createInlinePathOpener } from "@/assistant-file-links";
+
+// The pane pulls in xterm, so it loads the first time a terminal tab renders instead of
+// shipping in the entry bundle.
+const TerminalPane = createLazyPanel(
+  async () => (await import("@/components/terminal-pane")).TerminalPane,
+  <PanelLoading testID="terminal-panel-loading" />,
+);
 
 type ListTerminalsPayload = ListTerminalsResponse["payload"];
 
@@ -24,14 +40,6 @@ const CENTERED_PADDED_STYLE = {
   justifyContent: "center",
   padding: 16,
 } as const;
-
-function trimNonEmpty(value: string | null | undefined): string | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
 
 function useTerminalPanelDescriptor(
   target: { kind: "terminal"; terminalId: string },
@@ -62,9 +70,7 @@ function useTerminalPanelDescriptor(
   );
   const terminal =
     terminalsQuery.data?.terminals.find((entry) => entry.id === target.terminalId) ?? null;
-  const label =
-    trimNonEmpty(terminal?.title ?? terminal?.name ?? null) ??
-    t("workspace.tabs.fallback.terminal");
+  const label = terminalTabLabel(terminal, t("workspace.tabs.fallback.terminal"));
 
   return {
     label,
@@ -77,27 +83,63 @@ function useTerminalPanelDescriptor(
 }
 
 function TerminalPanel() {
-  const { serverId, workspaceId, target, openFileInWorkspace } = usePaneContext();
+  const { workspace, target, openFileInWorkspace } = usePaneContext();
+  const { serverId, workspaceId } = workspace;
   const { isWorkspaceFocused, isPaneFocused } = usePaneFocus();
+  const active = useRetainedPanelActive() && isWorkspaceFocused;
   const workspaceFields = useWorkspaceFields(serverId, workspaceId, (w) => ({
     workspaceDirectory: w.workspaceDirectory,
-    isGitCheckout: w.projectKind === "git",
   }));
   const workspaceDirectory = workspaceFields?.workspaceDirectory || null;
-  const isGitCheckout = workspaceFields?.isGitCheckout ?? false;
-  const openDirectory = useTerminalDirectory({
-    serverId,
-    workspaceId,
-    root: workspaceDirectory,
-    isGit: isGitCheckout,
-  }); // OTTO(terminal-paths)
-  const openCompactFileExplorer = usePanelStore((state) => state.openCompactFileExplorer);
+  const isCompact = useIsCompactFormFactor();
+  const client = useSessionStore((state) => state.sessions[serverId]?.client ?? null);
+  const openOutsideDirectory = useOpenOutsideWorkspaceFolder(serverId);
+  const openDirectory = useCallback(
+    (directoryPath: string) =>
+      openWorkspaceExplorerDirectory({
+        workspace,
+        workspaceRoot: workspaceDirectory,
+        directoryPath,
+        isCompact,
+        onOutsideDirectory: openOutsideDirectory,
+      }),
+    [workspace, workspaceDirectory, isCompact, openOutsideDirectory],
+  );
+  const pathOpener = useMemo(
+    () =>
+      createInlinePathOpener({
+        preserveResolvedFilePath: true,
+        pendingOpens: "all",
+        workspaceRoot: workspaceDirectory ?? "",
+        client,
+        openFile: (location, disposition) => openFileInWorkspace({ location, disposition }),
+        openDirectory,
+        openOutsideDirectory,
+      }),
+    [client, openDirectory, openFileInWorkspace, openOutsideDirectory, workspaceDirectory],
+  );
+  useLayoutEffect(() => {
+    return () => pathOpener.cancel();
+  }, [pathOpener, active]);
+  const handleOpenPath = useCallback(
+    (linkTarget: TerminalLocalFileLinkTarget, disposition: OpenFileDisposition) => {
+      if (active) void pathOpener.open(linkTarget, disposition);
+    },
+    [active, pathOpener],
+  );
   const handleOpenFileExplorer = useCallback(() => {
     if (!workspaceDirectory) {
       return;
     }
-    openCompactFileExplorer({ serverId, cwd: workspaceDirectory, isGit: isGitCheckout });
-  }, [isGitCheckout, openCompactFileExplorer, serverId, workspaceDirectory]);
+    showExplorerSidebar({
+      isCompact,
+      workspaceKey: workspace.key,
+    });
+  }, [isCompact, workspace.key, workspaceDirectory]);
+  const handleOpenBrowserUrl = useCallback(
+    (url: string) => openUrlInWorkspaceBrowser({ serverId, workspaceId, url }),
+    [serverId, workspaceId],
+  );
   invariant(target.kind === "terminal", "TerminalPanel requires terminal target");
 
   if (!workspaceDirectory) {
@@ -115,9 +157,9 @@ function TerminalPanel() {
       terminalId={target.terminalId}
       isWorkspaceFocused={isWorkspaceFocused}
       isPaneFocused={isPaneFocused}
-      onOpenDirectory={openDirectory} // OTTO(terminal-paths)
       onOpenFileExplorer={handleOpenFileExplorer}
-      onOpenWorkspaceFile={openFileInWorkspace}
+      onOpenPath={handleOpenPath}
+      onOpenBrowserUrl={handleOpenBrowserUrl}
     />
   );
 }

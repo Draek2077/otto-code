@@ -6,7 +6,8 @@ import {
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
 } from "react-native";
-import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
+import type { EditingTextInputHandle } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { BrowserHistoryModel } from "../history-model";
 import { styles } from "./styles";
@@ -86,7 +87,7 @@ function AddressInput({
   );
   return (
     <View style={styles.address}>
-      <EditingTextInput
+      <FormTextInput
         ref={input}
         initialValue={url}
         onChangeText={changed}

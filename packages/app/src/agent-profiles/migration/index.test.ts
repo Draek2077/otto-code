@@ -102,6 +102,9 @@ const PREFERENCES_KEY = "@paseo:create-agent-preferences";
 function migrationStorage() {
   return new MemoryStorage({
     [PREFERENCES_KEY]: {
+      // OTTO(storage): 0.9.35 stored role choices and favorites in one object.
+      lastPersonalityByRole: { chatter: "reviewer" },
+      suppressPersonalitySwitchWarning: false,
       favoriteModels: [
         { provider: "claude", modelId: "opus" },
         { provider: "claude", modelId: "sonnet" },

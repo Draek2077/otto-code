@@ -15,7 +15,6 @@ import { SelectField } from "../ui/select-field";
 import type { SelectFieldOption } from "@/components/ui/select-field";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
-import { settingsStyles } from "@/styles/settings";
 import type { BrainScreenTheme as Theme } from "../theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 
@@ -534,11 +533,11 @@ function DiscoveredBundleSheet({ view }: { view: QuantPickerViewState }) {
       {projector ? (
         <View style={styles.rowResponsive}>
           <View style={styles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <Text style={styles.itemTitle}>
               Vision projector · {formatBytes(projector.sizeBytes)}
             </Text>
-            <Text style={settingsStyles.rowHint}>Adds image understanding</Text>
-            <Text style={settingsStyles.rowHint}>{projector.file}</Text>
+            <Text style={styles.itemDescription}>Adds image understanding</Text>
+            <Text style={styles.itemDescription}>{projector.file}</Text>
           </View>
           <Switch
             value={(projector.installed ?? false) || projectorPending}

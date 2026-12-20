@@ -8,6 +8,7 @@ export const Line = Stub;
 export const LinearGradient = Stub;
 export const RadialGradient = Stub; // OTTO(chat-identity): the shared activity ring uses SVG gradients.
 export const Path = Stub;
+export const Pattern = Stub; // OTTO(editor): image transparency grid.
 export const Rect = Stub;
 export const Stop = Stub;
 export const SvgCss = Stub;

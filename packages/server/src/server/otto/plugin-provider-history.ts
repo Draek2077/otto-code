@@ -1,6 +1,7 @@
 import { z } from "zod";
+import type { TimelineTextSnapshot } from "../agent/plugin-provider.js";
 import path from "node:path";
-import { readFileSync, statSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import {
   ProviderEventSchema,
   type ProviderPersistence,
@@ -24,16 +25,16 @@ interface ProviderHistoryInput {
   home?: string;
   mapItem: (
     item: ProviderTimelineItem,
-    snapshots: Map<string, ProviderTimelineItem>,
+    snapshots: Map<string, TimelineTextSnapshot>,
   ) => AgentTimelineItem | null;
 }
 
-export function ottoProviderHistory({
+export async function ottoProviderHistory({
   provider,
   persistence,
   mapItem,
   home,
-}: ProviderHistoryInput): AgentStreamEvent[] | null {
+}: ProviderHistoryInput): Promise<AgentStreamEvent[] | null> {
   let data = persistence?.data;
   if (
     data &&
@@ -47,9 +48,9 @@ export function ottoProviderHistory({
       );
     const pointer = z.object({ id: z.uuid() }).parse(data);
     const file = path.join(home, "otto-openai-compatible", "sessions", `${pointer.id}.json`);
-    if (statSync(file).size > 128 * 1024 * 1024)
+    if ((await stat(file)).size > 128 * 1024 * 1024)
       throw new Error("The Otto conversation archive exceeds 128 MiB.");
-    data = z.json().parse(JSON.parse(readFileSync(file, "utf8")));
+    data = z.json().parse(JSON.parse(await readFile(file, "utf8")));
   }
   if (
     !data ||
@@ -59,7 +60,7 @@ export function ottoProviderHistory({
   )
     return null;
   const saved = savedTimeline.parse(data);
-  const snapshots = new Map<string, ProviderTimelineItem>();
+  const snapshots = new Map<string, TimelineTextSnapshot>();
   return saved.timeline.flatMap((raw): AgentStreamEvent[] => {
     const event = ProviderEventSchema.parse({
       type: "timeline.item",

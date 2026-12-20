@@ -32,8 +32,8 @@ Use built-in Otto tools or the CLI. Both let an agent launch and coordinate work
 
 Enable Otto tools so agents running inside Otto can manage agents and workspaces on their host directly.
 
-1. Open **Settings → your host → Agents**.
-2. Turn on **Enable Otto tools**. Tool injection is off by default.
+1. Open **Settings → Host → Tools & prompts**.
+2. Make sure that **Enable tools** is on. It is on by default.
 3. Start a new agent, or reload an existing agent so it receives the tools.
 4. Ask:
 
@@ -45,7 +45,7 @@ See the [MCP reference](/docs/mcp) for tool configuration and the full catalog. 
 
 ### CLI
 
-Agents with shell access can also use the Otto CLI. This route does not require enabling tool injection. With Otto installed, a running host, and Codex configured:
+Agents with shell access can also use the Otto CLI. This route does not require **Enable tools**. With Otto installed, a running host, and Codex configured:
 
 ```bash
 otto run --provider codex --background \
@@ -79,7 +79,7 @@ it to implement the parser change, run the focused tests, and report back here.
 
 The orchestrator discovers the provider and model IDs, starts the worker, and receives a notification when it finishes. You can keep talking to the orchestrator in the meantime.
 
-The `create_chat` tool requires explicit relationship and workspace choices. A subagent remains attached to its parent even in another workspace; a detached root starts independently. The CLI uses the calling agent context for its defaults, as described above.
+Use `create_agent` to delegate work. By default, a child runs in the caller's workspace. To isolate changes, create the workspace first and pass its `workspaceId` when launching the agent.
 
 ## Where the work appears
 

@@ -1,8 +1,9 @@
 import { router, usePathname } from "expo-router";
 import { useCallback } from "react";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
+import { usePanelStore } from "@/stores/panel-store";
 import { rememberPluginContributionHost } from "../contribution-host";
-import { resolvePluginIcon } from "../icons";
+import { pluginIconComponent } from "../icons";
 import { buildPluginSurfaceRoute, hostIdFromPathname } from "../routes";
 import { selectPluginSidebarTarget, type PluginSidebarGroup } from "../sidebar-groups";
 
@@ -29,11 +30,12 @@ export function LegacyPluginSidebarRow({
   const navigate = useCallback(() => {
     rememberPluginContributionHost(group.key, target.plugin.serverId);
     onBeforeNavigate?.();
+    usePanelStore.getState().showMobileAgent();
     router.push(route);
   }, [group.key, onBeforeNavigate, route, target.plugin.serverId]);
   return (
     <SidebarHeaderRow
-      icon={resolvePluginIcon(group.icon)}
+      icon={pluginIconComponent(group.icon)}
       label={group.title}
       onPress={navigate}
       isActive={isActive}

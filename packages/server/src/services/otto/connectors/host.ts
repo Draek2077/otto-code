@@ -404,6 +404,9 @@ export class ConnectorHost {
     return current.entry.verification.tools
       .filter((tool) => !current.entry.disabledTools.includes(tool.name))
       .map((tool) => ({
+        group: "plugin",
+        scope: "both",
+        permission: tool.readOnly ? "workspace.read" : "workspace.write",
         name: connectorToolName(id, tool.name),
         title: `${current.entry.label}: ${tool.name}`,
         annotations: { readOnlyHint: tool.readOnly },

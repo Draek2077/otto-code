@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls = vi.hoisted(() => ({ render: vi.fn(), feedback: vi.fn() }));
 vi.mock("@tanstack/react-start/server-entry", () => ({ default: { fetch: calls.render } }));
 vi.mock("~/canonical-url", () => ({ getCanonicalRedirect: () => null }));
-vi.mock("~/docs", () => ({ getDoc: () => undefined }));
+vi.mock("~/docs", async () => ({
+  ...(await vi.importActual<typeof import("~/docs")>("~/docs")),
+  getDoc: () => undefined,
+}));
 vi.mock("~/feedback-intake", () => ({
   FEEDBACK_INTAKE_PATH: "/api/feedback",
   handleFeedbackRequest: calls.feedback,

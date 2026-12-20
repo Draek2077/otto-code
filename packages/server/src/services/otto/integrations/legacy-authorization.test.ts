@@ -1,5 +1,6 @@
+import { createTempDir } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { legacyIntegrationAccount } from "./legacy-authorization.js";
@@ -8,7 +9,9 @@ describe("preserved integration account metadata", () => {
   it("reads only the exact integration/connection label without modifying the legacy registry", async () => {
     const scratch = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
     await mkdir(scratch, { recursive: true });
-    const home = await mkdtemp(path.join(scratch, "connector-legacy-accounts-"));
+    const home = await createTempDir(path.join(scratch, "connector-legacy-accounts-"), {
+      cleanup: "manual",
+    });
     const file = path.join(home, "integration-authorizations.json");
     const bytes = JSON.stringify([
       {

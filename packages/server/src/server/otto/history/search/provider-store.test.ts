@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -16,11 +17,13 @@ const databaseModule = "node:sqlite";
 const compressionModule = "node:zlib";
 afterEach(async () => {
   vi.unstubAllEnvs();
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "otto-history-providers-"));
+  const root = await createTempDir(join(tmpdir(), "otto-history-providers-"), {
+    cleanup: "manual",
+  });
   roots.push(root);
   const cwd = join(root, "repo");
   const codex = join(root, "codex");

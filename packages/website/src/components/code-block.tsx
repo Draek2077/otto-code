@@ -1,3 +1,4 @@
+// OTTO(website): Use the shared Otto site palette for commands and examples.
 import * as React from "react";
 
 interface CodeBlockProps {

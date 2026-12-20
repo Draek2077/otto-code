@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import {
@@ -21,12 +22,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected Schedule fixture cleanup");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "schedule-registry-"));
+  const root = await createTempDir(path.join(parent, "schedule-registry-"), { cleanup: "manual" });
   roots.push(root);
   const home = path.join(root, "home");
   const projectRoot = path.join(root, "project");

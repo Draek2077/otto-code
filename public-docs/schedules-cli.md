@@ -12,6 +12,8 @@ category: Schedules
 
 `otto schedule` creates and manages [schedules](/docs/schedules) from your terminal, useful for headless boxes and scripts.
 
+Run workspaces are archived when each run ends by default. Pass `--no-archive-on-finish` to `otto schedule create` or `otto schedule update` to [keep subsequent run workspaces](/docs/schedules#keep-run-workspaces) active; it is the **Archive on finish** option in the app.
+
 ## Create
 
 Overnight refactor on Codex:
@@ -84,6 +86,7 @@ otto schedule pause <id>
 otto schedule resume <id>
 otto schedule run-once <id>
 otto schedule update <id> --every 10m --max-runs 6
+otto schedule update <id> --no-archive-on-finish
 otto schedule delete <id>
 ```
 

@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,13 +14,13 @@ afterEach(async () => {
   for (const root of pending.splice(0)) {
     if (!root.startsWith(`${scratch}${path.sep}`))
       throw new Error("Fixture escaped scratch directory");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 
 async function fixture() {
   await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(path.join(scratch, "case-"));
+  const root = await createTempDir(path.join(scratch, "case-"), { cleanup: "manual" });
   pending.push(root);
   const project: KnowledgeProject = { projectId: "project-a", rootPath: path.join(root, "repo") };
   await mkdir(project.rootPath);

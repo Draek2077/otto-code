@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EditorSearches } from "./search.js";
 import { EditorRenames } from "./rename.js";
@@ -15,7 +16,7 @@ const options = {
 it("searches bounded UTF-8 sources, reviews replacement, preserves dirty peers and BOM/CRLF, and safely undoes only its own changes", async () => {
   const base = path.resolve("../../.tmp/editor-search-fixtures");
   await mkdir(base, { recursive: true });
-  const root = await mkdtemp(path.join(base, "search-"));
+  const root = await createTempDir(path.join(base, "search-"), { cleanup: "manual" });
   const file = path.join(root, "example.ts"),
     original = "\uFEFFconst café = 'café';\r\n";
   const searches = new EditorSearches();
@@ -51,7 +52,7 @@ it("searches bounded UTF-8 sources, reviews replacement, preserves dirty peers a
     ).rejects.toThrow("changed");
   } finally {
     await edits.close();
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 it("rejects malformed regex and terminates pathological regex without blocking the daemon event loop", async () => {

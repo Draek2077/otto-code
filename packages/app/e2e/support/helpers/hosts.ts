@@ -1,9 +1,12 @@
 // OTTO(storage): browser fixtures seed the physical Otto storage keys.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { buildSettingsSectionRoute } from "@/utils/host-routes";
 import { identityForeground, type IdentityColorName } from "@/styles/identity-colors";
 import { openSettings } from "./app";
+import { ottoBuiltinPlugins } from "../../../../server/src/server/otto/builtin-plugins"; // OTTO(plugins)
 import { buildSeededHost } from "./daemon-registry";
-import { clickSettingsBackToWorkspace, openHostSection, selectSettingsHost } from "./settings";
+import { expectAppRoute } from "./route-assertions";
+import { clickSettingsBackToWorkspace, openClientHostSettings } from "./settings";
 
 const REGISTRY_KEY = "@otto:daemon-registry";
 const SEED_NONCE_KEY = "@otto:e2e-seed-nonce";
@@ -24,15 +27,27 @@ export async function addOfflineHostAndReload(
   page: Page,
   input: { serverId: string; label: string; primaryLabel?: string },
 ): Promise<void> {
-  const offlineHost = buildSeededHost({
-    serverId: input.serverId,
-    label: input.label,
-    endpoint: "127.0.0.1:59999",
-    nowIso: new Date().toISOString(),
-  });
+  await addOfflineHostsAndReload(page, [input], { primaryLabel: input.primaryLabel });
+}
+
+/** Adds several unreachable hosts with one reload. See `addOfflineHostAndReload`. */
+export async function addOfflineHostsAndReload(
+  page: Page,
+  hosts: Array<{ serverId: string; label: string }>,
+  options: { primaryLabel?: string } = {},
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const offlineHosts = hosts.map((host) =>
+    buildSeededHost({
+      serverId: host.serverId,
+      label: host.label,
+      endpoint: "127.0.0.1:59999",
+      nowIso,
+    }),
+  );
 
   await page.evaluate(
-    ({ host, keys, primaryLabel }) => {
+    ({ hosts: added, keys, primaryLabel }) => {
       const nonce = localStorage.getItem(keys.nonce);
       if (!nonce) {
         throw new Error("Expected the e2e seed nonce before overriding the host registry.");
@@ -42,38 +57,71 @@ export async function addOfflineHostAndReload(
       if (primaryLabel && registry[0]) {
         registry[0].label = primaryLabel;
       }
-      if (!registry.some((entry) => entry.serverId === host.serverId)) {
-        registry.push(host);
+      for (const host of added) {
+        if (!registry.some((entry) => entry.serverId === host.serverId)) {
+          registry.push(host);
+        }
       }
       localStorage.setItem(keys.registry, JSON.stringify(registry));
       localStorage.setItem(keys.disableSeedOnce, nonce);
     },
     {
-      host: offlineHost,
+      hosts: offlineHosts,
       keys: {
         registry: REGISTRY_KEY,
         nonce: SEED_NONCE_KEY,
         disableSeedOnce: DISABLE_DEFAULT_SEED_ONCE_KEY,
       },
-      primaryLabel: input.primaryLabel,
+      primaryLabel: options.primaryLabel,
     },
   );
 
   await page.reload();
 }
 
+// OTTO(plugins): only the explicitly provisioned loopback fixtures receive
+// the shipped plugin decisions. Never replace a decision a test has changed.
+async function seedFixturePlugins(page: Page, serverIds: string[]) {
+  await page.evaluate(
+    ({ ids, plugins }) => {
+      const key = "@otto:plugin-execution-approvals";
+      const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+      for (const id of ids) {
+        if (!Object.hasOwn(saved, id)) {
+          saved[id] = Object.fromEntries(plugins.map((plugin) => [plugin, "approved"]));
+        }
+      }
+      localStorage.setItem(key, JSON.stringify(saved));
+    },
+    { ids: serverIds, plugins: ottoBuiltinPlugins },
+  );
+}
+
 export async function addConnectedHostAndReload(
   page: Page,
-  input: { serverId: string; label: string; port: number; primaryLabel?: string },
+  input: {
+    serverId: string;
+    label: string;
+    port: number;
+    primaryLabel?: string;
+    destination?: string;
+  },
 ): Promise<void> {
-  await addConnectedHostsAndReload(page, [input], { primaryLabel: input.primaryLabel });
+  await addConnectedHostsAndReload(page, [input], {
+    primaryLabel: input.primaryLabel,
+    destination: input.destination,
+  });
 }
 
 export async function addConnectedHostsAndReload(
   page: Page,
   inputs: Array<{ serverId: string; label: string; port: number }>,
-  options?: { primaryLabel?: string },
+  options?: { primaryLabel?: string; destination?: string },
 ): Promise<void> {
+  await seedFixturePlugins(
+    page,
+    inputs.map((input) => input.serverId),
+  );
   const connectedHosts = inputs.map((input) =>
     buildSeededHost({
       serverId: input.serverId,
@@ -111,7 +159,8 @@ export async function addConnectedHostsAndReload(
     },
   );
 
-  await page.reload();
+  if (options?.destination) await page.goto(options.destination);
+  else await page.reload();
 }
 
 export async function waitForConnectedHost(
@@ -120,9 +169,24 @@ export async function waitForConnectedHost(
 ): Promise<void> {
   await page.getByTestId("sidebar-hosts-trigger").click();
   const host = page.getByTestId(`sidebar-host-row-${input.serverId}`);
-  await expect(host).toContainText(input.endpoint, { timeout: 30_000 });
+  const escapedEndpoint = input.endpoint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Local daemons render "Local" without repeating localhost:<port>; remote hosts render the endpoint.
+  await expect(host).toContainText(new RegExp(`${escapedEndpoint}|Local`), { timeout: 30_000 });
+  await expect(host).toContainText(/\d+(?:\.\d+)?(?:µs|ms|s)/, { timeout: 30_000 });
   await page.keyboard.press("Escape");
   await expect(host).not.toBeVisible();
+}
+
+/** The cog beside Add host in the sidebar host picker. */
+export function manageHostsButton(page: Page): Locator {
+  return page.getByRole("button", { name: "Manage hosts", exact: true });
+}
+
+/** Settings is on the Hosts screen and the picker that led there is gone. */
+export async function expectHostsSettingsOpen(page: Page): Promise<void> {
+  await expectAppRoute(page, buildSettingsSectionRoute("hosts"));
+  await expect(page.getByTestId("client-hosts-section")).toBeVisible();
+  await expect(manageHostsButton(page)).toHaveCount(0);
 }
 
 export async function openSidebarDisplayPreferences(page: Page): Promise<void> {
@@ -155,8 +219,7 @@ export async function selectAllHostsFilter(page: Page): Promise<void> {
 
 export async function openHostAppearanceSettings(page: Page, serverId: string): Promise<void> {
   await openSettings(page);
-  await selectSettingsHost(page, serverId);
-  await openHostSection(page, serverId, "host");
+  await openClientHostSettings(page, serverId);
   await expect(page.getByTestId("host-appearance-preview")).toBeVisible({ timeout: 15_000 });
 }
 
@@ -181,6 +244,12 @@ export async function chooseHostColor(page: Page, colorName: string): Promise<vo
   await page.getByRole("button", { name: /^Color, / }).click();
   await page.getByRole("menuitem", { name: colorName, exact: true }).click();
   await expect(page.getByRole("button", { name: `Color, ${colorName}` })).toBeVisible();
+}
+
+export async function chooseHostIcon(page: Page, iconName: string): Promise<void> {
+  await page.getByTestId("host-appearance-icon").click();
+  await page.getByRole("menuitem", { name: iconName, exact: true }).click();
+  await expect(page.getByRole("button", { name: `Icon, ${iconName}` })).toBeVisible();
 }
 
 export async function chooseHostBadgeDisplay(
@@ -259,6 +328,20 @@ export async function expectHostAppearancePreview(
   );
 }
 
+export async function expectHostSelectorStatusIcon(
+  trigger: Locator,
+  options?: { color?: IdentityColorName },
+): Promise<void> {
+  const icon = trigger.getByTestId("host-status-icon");
+  await expect(icon).toBeVisible({ timeout: 15_000 });
+  await expect(icon.getByTestId("host-status-icon-dot")).toBeVisible();
+  const svg = icon.locator("svg");
+  await expect(svg).toBeVisible();
+  if (options?.color) {
+    await expect(svg).toHaveAttribute("stroke", identityForeground(options.color, "light"));
+  }
+}
+
 // The auto-seed fixture rewrites the host registry on every navigation. Setting the
 // disable-once flag to the current nonce makes it skip exactly one reload, which is what proves
 // the appearance survived rather than being reseeded.
@@ -282,6 +365,7 @@ export async function addRetainedFixtureHostAndReload(input: {
   label: string;
   port: number;
 }): Promise<void> {
+  await seedFixturePlugins(input.page, [input.serverId]);
   const host = buildSeededHost({
     serverId: input.serverId,
     label: input.label,
@@ -320,4 +404,26 @@ export async function addRetainedFixtureHostAndReload(input: {
   );
 
   await input.page.reload();
+}
+
+export async function disconnectAllHostsAndReload(page: Page): Promise<void> {
+  await page.evaluate(
+    ({ registryKey, nonceKey, disableSeedKey }) => {
+      const nonce = localStorage.getItem(nonceKey);
+      if (!nonce) throw new Error("Expected the e2e seed nonce");
+      const hosts = JSON.parse(localStorage.getItem(registryKey) ?? "[]");
+      for (const host of hosts) {
+        host.connections = [{ id: "offline", type: "directTcp", endpoint: "127.0.0.1:59999" }];
+        host.preferredConnectionId = "offline";
+      }
+      localStorage.setItem(registryKey, JSON.stringify(hosts));
+      localStorage.setItem(disableSeedKey, nonce);
+    },
+    {
+      registryKey: REGISTRY_KEY,
+      nonceKey: SEED_NONCE_KEY,
+      disableSeedKey: DISABLE_DEFAULT_SEED_ONCE_KEY,
+    },
+  );
+  await page.reload();
 }

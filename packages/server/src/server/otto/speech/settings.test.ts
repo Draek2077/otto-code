@@ -1,13 +1,10 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pino from "pino";
-import {
-  savePersistedConfig,
-  loadPersistedConfig,
-  type PersistedConfig,
-} from "../../persisted-config.js";
+import { savePersistedConfig, loadPersistedConfig } from "../../persisted-config.js";
 import { SpeechHost } from "./host.js";
 import { ManagedSpeechRuntime } from "./managed-runtime.js";
 import { patchSpeechSettings, speechSettings, speechCredential } from "./settings.js";
@@ -17,12 +14,13 @@ const homes: string[] = [];
 const runtimes: ManagedSpeechRuntime[] = [];
 const logger = pino({ level: "silent" });
 const keep = { stt: { kind: "keep" }, tts: { kind: "keep" } } as const;
-function fixture(config: PersistedConfig = {}, env: NodeJS.ProcessEnv = {}) {
+function fixture(config: unknown = {}, env: NodeJS.ProcessEnv = {}) {
   const root = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
   mkdirSync(root, { recursive: true });
-  const home = mkdtempSync(path.join(root, "speech-settings-"));
+  const home = createTempDirSync(path.join(root, "speech-settings-"), { cleanup: "manual" });
   homes.push(home);
-  savePersistedConfig(home, config);
+  // Simulate an existing user home, including legacy keys no longer written by new hosts.
+  writeFileSync(path.join(home, "config.json"), JSON.stringify(config));
   const disabled = { provider: "local", explicit: true, enabled: false } as const;
   const runtime = new ManagedSpeechRuntime(
     {
@@ -43,7 +41,7 @@ function fixture(config: PersistedConfig = {}, env: NodeJS.ProcessEnv = {}) {
 }
 afterEach(async () => {
   for (const runtime of runtimes.splice(0)) await runtime.stop();
-  for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
+  for (const home of homes.splice(0)) removeTempDirSync(home);
 });
 
 describe("host speech settings", () => {
@@ -142,7 +140,13 @@ describe("host speech settings", () => {
       tts: { stored: true, effectiveSource: "stored" },
     });
     expect(JSON.stringify(snapshot)).not.toContain("fixture-secret");
-    expect(snapshot.choices.ttsModels.map((entry) => entry.voices.length)).toEqual([53, 53, 11]);
+    const choices = new Map(
+      snapshot.choices.ttsModels.map((entry) => [entry.id, entry.voices.length]),
+    );
+    expect(choices.get("kokoro-multi-lang-v1_0")).toBe(53);
+    expect(choices.get("kokoro-int8-multi-lang-v1_0")).toBe(53);
+    expect(choices.get("kokoro-en-v0_19")).toBe(11);
+    expect(choices.get("piper-en-gb-alba")).toBe(1);
   });
   it("keeps shared credentials, unrelated settings, thresholds and inactive provider fields", async () => {
     const { home } = fixture({
@@ -169,19 +173,100 @@ describe("host speech settings", () => {
       credentials: { stt: { kind: "remove" }, tts: { kind: "replace", value: "new-tts" } },
       overrides: [],
     });
-    expect(result.providers?.openai).toEqual({
+    expect(result.providers?.ottoSpeech).toEqual({
+      dictationConfidence: 0.25,
+      voice: "CloudCaseSensitive",
       apiKey: "shared",
       stt: {},
       tts: { apiKey: "new-tts" },
     });
-    expect(result.features?.dictation?.stt?.confidenceThreshold).toBe(0.25);
+    expect(result.features?.dictation?.stt).toMatchObject({ provider: "local" });
     expect(result.features?.voiceMode?.llm).toEqual({ provider: "custom", model: "custom-model" });
-    expect(result.features?.voiceMode?.tts).toEqual({ voice: "CloudCaseSensitive", speed: 0.75 });
+    expect(result.features?.voiceMode?.tts).toEqual({ provider: "local", speed: 0.75 });
     expect(result.daemon?.appendSystemPrompt).toBe("Retain this prompt");
     expect(speechCredential(result, {}, "stt")).toEqual({
       stored: false,
       effectiveSource: "shared",
     });
+  });
+  it("leaves distinct recognition endpoints and models intact on an unrelated edit", () => {
+    const { home } = fixture({
+      features: {
+        dictation: {
+          stt: {
+            provider: "openai",
+            model: "first",
+            apiKey: "dict-key",
+            baseUrl: "https://first.test/v1",
+          },
+        },
+        voiceMode: {
+          stt: {
+            provider: "openai",
+            model: "second",
+            apiKey: "voice-key",
+            baseUrl: "https://second.test/v1",
+          },
+        },
+      },
+    });
+    const persisted = loadPersistedConfig(home);
+    const previous = speechSettings(home, {}, persisted);
+    const next = structuredClone(previous);
+    next.voice.enabled = !previous.voice.enabled;
+    const updated = patchSpeechSettings({
+      persisted,
+      previous,
+      next,
+      credentials: keep,
+      overrides: [],
+    });
+    expect(updated.features?.dictation?.stt).toEqual(persisted.features?.dictation?.stt);
+    expect(updated.features?.voiceMode?.stt).toEqual(persisted.features?.voiceMode?.stt);
+    expect(JSON.stringify(previous)).not.toContain("-key");
+  });
+  it("keeps each recognition key paired with its own URL across local mode and a restart", () => {
+    const dictation = {
+      provider: "openai",
+      model: "first",
+      apiKey: "dict-key",
+      baseUrl: "https://first.test/v1",
+    };
+    const voice = {
+      provider: "openai",
+      model: "second",
+      apiKey: "voice-key",
+      baseUrl: "https://second.test/v1",
+    };
+    const { home } = fixture({
+      features: { dictation: { stt: dictation }, voiceMode: { stt: voice } },
+    });
+    const persisted = loadPersistedConfig(home);
+    const previous = speechSettings(home, {}, persisted);
+    const next = structuredClone(previous);
+    const local = speechSettings(home, {}, {}).dictation;
+    next.dictation = { ...next.dictation, provider: "local", model: local.model };
+    next.voice.stt = { ...next.voice.stt, provider: "local", model: local.model };
+    const disabled = patchSpeechSettings({
+      persisted,
+      previous,
+      next,
+      credentials: keep,
+      overrides: [],
+    });
+    savePersistedConfig(home, disabled);
+    const reloaded = loadPersistedConfig(home);
+    const restored = patchSpeechSettings({
+      persisted: reloaded,
+      previous: speechSettings(home, {}, reloaded),
+      next: previous,
+      credentials: keep,
+      overrides: [],
+    });
+    expect(restored.features?.dictation?.stt).toMatchObject(dictation);
+    expect(restored.features?.voiceMode?.stt).toMatchObject(voice);
+    expect(restored.providers?.ottoSpeech?.dictationStt).toBeUndefined();
+    expect(restored.providers?.ottoSpeech?.voiceStt).toBeUndefined();
   });
   it("refuses a stale form without changing either credential or config bytes", async () => {
     const { host, home } = fixture();

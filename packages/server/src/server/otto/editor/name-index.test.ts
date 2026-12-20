@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EditorNameIndex } from "./name-index.js";
 import type { EditorDocument } from "@getpaseo/plugin/otto/editor";
@@ -8,7 +9,7 @@ describe("bounded name-only editor navigation", () => {
   it("indexes actual source, overlays the current draft, and invalidates changed disk records", async () => {
     const base = path.resolve("../../.tmp/editor-index-fixtures");
     await mkdir(base, { recursive: true });
-    const root = await mkdtemp(path.join(base, "project-"));
+    const root = await createTempDir(path.join(base, "project-"), { cleanup: "manual" });
     const index = new EditorNameIndex();
     const file = path.join(root, "main.ts");
     const other = path.join(root, "other.ts");
@@ -45,7 +46,7 @@ describe("bounded name-only editor navigation", () => {
       index.release(root);
     } finally {
       index.close();
-      await rm(root, { recursive: true, force: true });
+      await removeTempDir(root);
     }
   });
 });

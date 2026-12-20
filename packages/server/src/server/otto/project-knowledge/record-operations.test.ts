@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
@@ -14,12 +15,12 @@ const fixtures: string[] = [];
 afterEach(async () => {
   for (const root of fixtures.splice(0)) {
     if (!root.startsWith(scratch)) throw new Error("Fixture escaped scratch");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(path.join(scratch, "case-"));
+  const root = await createTempDir(path.join(scratch, "case-"), { cleanup: "manual" });
   fixtures.push(root);
   const service = new KnowledgeService({
     resolver: new KnowledgeStoreResolver({

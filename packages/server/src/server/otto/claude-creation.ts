@@ -15,7 +15,7 @@ export function resolveClaudeCreation(
   input: ResolveAgentCreateConfigInput,
 ): ResolveAgentCreateConfigResult {
   if (input.requestedMode === "dontAsk")
-    return { modeId: "dontAsk", featureValues: input.featureValues };
+    return { modeId: "dontAsk", providerOptions: input.providerOptions };
   const resolved = resolveDefaultAgentCreateConfig(input);
   if (
     !input.unattended ||

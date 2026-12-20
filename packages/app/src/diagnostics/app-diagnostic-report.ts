@@ -1,3 +1,4 @@
+import { RELAY_ROUTE_ID_PATTERN } from "@getpaseo/protocol/connection-offer";
 import type { ServerInfoStatusPayload } from "@getpaseo/protocol/messages";
 import type { HostRuntimeSnapshot } from "@/runtime/host-runtime";
 import type { HostConnection, HostProfile } from "@/types/host-connection";
@@ -47,7 +48,7 @@ export function formatHostRuntimeSection(input: {
         ? describeConnectionKind(snapshot.activeConnection.type)
         : "none",
     },
-    { label: "Last online", value: snapshot?.lastOnlineAt ?? "never" },
+    { label: "Last online", value: snapshot?.lastOnlineAt ?? "unknown" },
     { label: "Last error", value: snapshot?.lastError ?? "none" },
     {
       label: "Agent directory",
@@ -102,24 +103,33 @@ export function describeConnectionKind(type: HostConnection["type"] | string): s
       return "local pipe";
     case "relay":
       return "relay";
+    case "routed":
+      return "routed";
     default:
       return "unknown";
   }
 }
 
+const RELAY_ROUTE_ID_GLOBAL_PATTERN = new RegExp(
+  `\\b${RELAY_ROUTE_ID_PATTERN.source.slice(1, -1)}\\b`,
+  "g",
+);
+
 export function redactAppDiagnosticReport(report: string, hosts: HostProfile[]): string {
-  let redacted = report;
+  let redacted = report
+    .replace(/(?:otto|paseo):\/\/\S+/gi, "otto://[redacted]") // OTTO(identity)
+    .replace(RELAY_ROUTE_ID_GLOBAL_PATTERN, "rt-[redacted]")
+    .replace(/\b(?:preimage|grant)\.v1\.[^\s"']+/gi, "[redacted]");
   for (const value of collectSensitiveHostValues(hosts)) {
     redacted = redacted.split(value).join("[redacted]");
   }
   return redacted
-    .replace(/(?:otto|paseo):\/\/\S+/gi, "otto://[redacted]") // OTTO(identity)
     .replace(
-      /([?&](?:password|token|secret|key|publicKey|daemonPublicKeyB64)=)[^&\s"']+/gi,
+      /([?&](?:password|token|secret|key|publicKey|daemonPublicKeyB64|route|routeId|routeSecret)=)[^&\s"']+/gi,
       "$1[redacted]",
     )
     .replace(
-      /((?:password|token|secret|authorization|api[_-]?key|daemonPublicKeyB64|relayKey)\s*[:=]\s*)("[^"]+"|'[^']+'|[^\s,}]+)/gi,
+      /(["']?(?:password|token|secret|authorization|api[_-]?key|daemonPublicKeyB64|relayKey|routeId|routeSecret|secretB64Url)["']?\s*[:=]\s*)("[^"]+"|'[^']+'|[^\s,}]+)/gi,
       "$1[redacted]",
     );
 }
@@ -135,6 +145,9 @@ function collectSensitiveHostValues(hosts: HostProfile[]): string[] {
       } else if (connection.type === "relay") {
         values.add(connection.relayEndpoint);
         values.add(connection.daemonPublicKeyB64);
+        if (connection.routeId) {
+          values.add(connection.routeId);
+        }
       } else if (connection.type === "directSocket" || connection.type === "directPipe") {
         values.add(connection.path);
       }

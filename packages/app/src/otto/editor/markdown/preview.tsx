@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { View } from "react-native";
-import { FileMarkdownPreview } from "@/file-pane/markdown-preview";
+import { FileMarkdownPreview } from "@/file-panels/markdown-preview";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { markdownNoteTargets, type MarkdownNoteTarget } from "./annotation-source";

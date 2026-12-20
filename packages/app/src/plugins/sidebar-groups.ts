@@ -9,6 +9,7 @@ import type {
   PluginSidebarItemContribution,
   PluginSidebarSection,
 } from "./types";
+import type { PluginIcon } from "@getpaseo/plugin/client";
 
 export interface PluginSidebarTarget {
   plugin: InstalledPlugin;
@@ -26,7 +27,6 @@ interface PluginSidebarGroupBase {
   pluginId: string;
   contributionId: string;
   title: string;
-  icon?: string; // OTTO(sidebar-icons): settings use the contribution's feature icon.
 }
 
 /**
@@ -34,10 +34,11 @@ interface PluginSidebarGroupBase {
  * `addSidebarItem` row: the app draws it with its registered icon and it opens its sidebar route.
  */
 export type PluginSidebarGroup =
-  | (PluginSidebarGroupBase & { kind: "item"; targets: PluginSidebarTarget[] })
+  // OTTO(sidebar-icons): settings use the registered feature icon.
+  | (PluginSidebarGroupBase & { kind: "item"; icon?: string; targets: PluginSidebarTarget[] })
   | (PluginSidebarGroupBase & {
       kind: "legacy";
-      icon: string;
+      icon: PluginIcon;
       targets: PluginLegacySidebarTarget[];
     });
 
@@ -64,7 +65,7 @@ export function groupPluginSidebarItems(
           key,
           pluginId: plugin.id,
           contributionId: item.id,
-          title: item.title,
+          title: plugin.i18n.resolve(item.title, plugin.locale),
           icon: item.icon,
           targets: [{ plugin, item }],
         });
@@ -80,7 +81,7 @@ export function groupPluginSidebarItems(
           key,
           pluginId: plugin.id,
           contributionId: item.id,
-          title: item.title,
+          title: plugin.i18n.resolve(item.title, plugin.locale),
           icon: item.icon,
           targets: [{ plugin, item }],
         });

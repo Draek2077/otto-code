@@ -1,3 +1,4 @@
+// OTTO(release): use the Otto stable and beta publishing pipeline on main.
 import { getReleaseInfoFromSourceTag } from "./release-version-utils.mjs";
 
 function usageAndExit(code = 1) {

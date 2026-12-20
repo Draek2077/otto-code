@@ -1,4 +1,5 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
@@ -10,7 +11,9 @@ async function withPluginHost(
   options: Parameters<typeof createTestPaseoDaemon>[0],
   check: (client: DaemonClient, directory: string) => Promise<void>,
 ) {
-  const directory = await mkdtemp(path.join(tmpdir(), "otto-plugin-version-"));
+  const directory = await createTempDir(path.join(tmpdir(), "otto-plugin-version-"), {
+    cleanup: "manual",
+  });
   try {
     await writeFile(
       path.join(directory, "paseo-plugin.json"),
@@ -42,7 +45,7 @@ async function withPluginHost(
       await daemon.close();
     }
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 }
 

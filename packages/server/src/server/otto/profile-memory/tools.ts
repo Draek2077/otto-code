@@ -25,6 +25,9 @@ export function memoryTools(
   const result = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
   return [
     {
+      group: "plugin",
+      scope: "both",
+      permission: "workspace.write",
       name: "remember_lesson",
       title: "Remember a lesson",
       description:
@@ -42,6 +45,9 @@ export function memoryTools(
       },
     },
     {
+      group: "plugin",
+      scope: "both",
+      permission: "workspace.read",
       name: "review_lessons",
       title: "Review lessons",
       description:
@@ -50,6 +56,9 @@ export function memoryTools(
       handler: async () => result(await memory.forCaller(target())),
     },
     {
+      group: "plugin",
+      scope: "both",
+      permission: "workspace.write",
       name: "revise_lesson",
       title: "Revise a lesson",
       description:

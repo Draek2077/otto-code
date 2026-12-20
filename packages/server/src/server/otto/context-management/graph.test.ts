@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile, readFile, readdir } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, realpath, writeFile, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
@@ -15,7 +16,9 @@ const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.u
 const fixtures: string[] = [];
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(path.join(temporary, "context-graph-"));
+  const directory = await createTempDir(path.join(temporary, "context-graph-"), {
+    cleanup: "manual",
+  });
   fixtures.push(directory);
   const root = path.join(directory, "project"),
     home = path.join(directory, "home");
@@ -29,7 +32,7 @@ afterEach(async () => {
     const relative = path.relative(temporary, directory);
     if (relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped scratch root");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 

@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -49,7 +50,7 @@ function session(): AgentSession {
 }
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "case-"));
+  const root = await createTempDir(path.join(parent, "case-"), { cleanup: "manual" });
   const logger = createTestLogger();
   const storage = new AgentStorage(path.join(root, "agents"), logger);
   const launches: Partial<AgentSessionConfig>[] = [];
@@ -98,7 +99,7 @@ async function fixture() {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   });
   return {
     root,

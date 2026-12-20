@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import { GitBranch } from "lucide-react-native";
+import GitBranch from "lucide-react-native/icons/git-branch";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 const label = process.env.EXPO_PUBLIC_PASEO_DEV_BUILD_LABEL?.trim();
 const Branch = withUnistyles(GitBranch, (theme) => ({ color: theme.colors.accentForeground }));

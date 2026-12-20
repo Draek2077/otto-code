@@ -1,8 +1,9 @@
 import { ActivityIndicator, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, CircleAlert } from "lucide-react-native";
-import { ProjectIconView } from "@/components/project-icon-view";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
+import { projectIconInitial, ProjectIconView } from "@/components/project-icon-view";
 import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
 import { densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
@@ -12,13 +13,13 @@ import {
   type ProjectStatusBadgeContent,
   type ProjectStatusBadgeDotBucket,
 } from "@/utils/project-status-badge-content";
-import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import {
   STATUS_INDICATOR_ALERT_SIZE,
   STATUS_INDICATOR_FILLED_DOT_SIZE,
 } from "@/utils/status-indicator-geometry";
 import { StatusRing } from "@/components/status-ring";
+import { StatusWaitingRing } from "@/components/status-ring/waiting";
 import { getStatusRingOffset } from "@/components/status-ring/geometry";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 
@@ -54,8 +55,8 @@ const needsInputColorMapping = (theme: Theme) => ({
 });
 
 /**
- * Leading slot of a sidebar project row: chevron on hover, archive spinner while removing,
- * otherwise the project icon carrying the project's aggregate workspace status.
+ * Leading slot of a sidebar project row: archive spinner while removing, otherwise the project
+ * icon carrying the project's aggregate workspace status.
  */
 export function ProjectLeadingVisual({
   displayName,
@@ -63,31 +64,19 @@ export function ProjectLeadingVisual({
   statusBucket,
   projectViewKey,
   backdrop,
-  chevron = null,
-  showChevron = false,
-  isArchiving = false,
   hasActiveChat = false,
+  isArchiving = false,
 }: {
   displayName: string;
   iconDataUri: string | null;
   /** Aggregate status of the project's workspaces; null when it shouldn't be surfaced. */
   statusBucket: SidebarStateBucket | null;
+  hasActiveChat?: boolean; // OTTO(chat-identity): activity is independent of the highest priority status.
   projectViewKey: string;
   /** The row's current background, so the status badge can knock out of it. */
   backdrop: SidebarSurfaceBackdrop;
-  chevron?: "expand" | "collapse" | null;
-  showChevron?: boolean;
   isArchiving?: boolean;
-  hasActiveChat?: boolean; // OTTO(chat-identity): explicit root-chat activity from the same workspace entries.
 }) {
-  if (showChevron && chevron !== null) {
-    return (
-      <View style={styles.projectLeadingVisualSlot}>
-        <ProjectInlineChevron chevron={chevron} />
-      </View>
-    );
-  }
-
   if (isArchiving) {
     return (
       <View style={styles.projectLeadingVisualSlot} testID="project-status-indicator-archiving">
@@ -98,11 +87,11 @@ export function ProjectLeadingVisual({
 
   return (
     <ProjectStatusIndicator
-      hasActiveChat={hasActiveChat}
       iconDataUri={iconDataUri}
       displayName={displayName}
       projectViewKey={projectViewKey}
       statusBucket={statusBucket}
+      hasActiveChat={hasActiveChat}
       backdrop={backdrop}
     />
   );
@@ -121,22 +110,23 @@ export function ProjectStatusIndicator({
   backdrop,
   loading = false,
   hasActiveChat = false,
+  archived = false,
   testID,
 }: {
   iconDataUri: string | null;
   displayName: string;
   projectViewKey: string;
   statusBucket: SidebarStateBucket | null;
+  hasActiveChat?: boolean; // OTTO(chat-identity): activity is independent of the highest priority status.
   /** The row's current background, so the status badge can knock out of it. */
   backdrop: SidebarSurfaceBackdrop;
   loading?: boolean;
-  hasActiveChat?: boolean; // OTTO(chat-identity): motion does not replace the semantic status.
+  /** An archived workspace has no status: no badge, and the icon recedes with the row. */
+  archived?: boolean;
   testID?: string;
 }) {
   const { t } = useTranslation();
-  const placeholderInitial = projectIconPlaceholderLabelFromDisplayName(displayName)
-    .charAt(0)
-    .toUpperCase();
+  const placeholderInitial = projectIconInitial(displayName);
   // A row that's still starting up and a row that's working are both "busy", and at this size
   // there's no room to draw the difference — so `loading` just resolves to the running bucket
   // and they share one badge.
@@ -154,12 +144,14 @@ export function ProjectStatusIndicator({
       }
     >
       <View style={styles.projectIconBox}>
-        <ProjectIcon
-          iconDataUri={iconDataUri}
-          placeholderInitial={placeholderInitial}
-          projectViewKey={projectViewKey}
-        />
-        {hasActiveChat ? (
+        <View style={archived && archivedRowRecedes(backdrop) && archivedMarkStyles.receded}>
+          <ProjectIcon
+            iconDataUri={iconDataUri}
+            placeholderInitial={placeholderInitial}
+            projectViewKey={projectViewKey}
+          />
+        </View>
+        {!archived && hasActiveChat ? (
           <View
             role="status"
             accessibilityLabel={getStatusBucketLabel(statusBucket ?? "running", t)}
@@ -169,13 +161,13 @@ export function ProjectStatusIndicator({
             <StatusRing backdrop={backdrop} centerBucket={statusBucket ?? "running"} />
           </View>
         ) : null}
-        {!hasActiveChat && badgeContent !== null && badgeBucket !== null ? (
+        {archived || hasActiveChat || badgeContent === null || badgeBucket === null ? null : (
           <ProjectStatusBadge
             content={badgeContent}
             statusBucket={badgeBucket}
             backdrop={backdrop}
           />
-        ) : null}
+        )}
       </View>
     </View>
   );
@@ -191,8 +183,19 @@ function ProjectStatusBadge({
   backdrop: SidebarSurfaceBackdrop;
 }) {
   const { t } = useTranslation();
-  // OTTO(chat-identity): creation/indexing/aggregate status alone never animates.
-  // Only the parent's explicit root-chat activity branch mounts the blue ring.
+  // OTTO(chat-identity): only a confirmed active chat animates. Waiting keeps its own ring.
+  if (content.kind === "dot" && content.bucket === "waiting") {
+    return (
+      <View
+        role="status"
+        accessibilityLabel={getStatusBucketLabel(statusBucket, t)}
+        style={styles.statusRingAnchor}
+        testID="project-status-badge"
+      >
+        <StatusWaitingRing backdrop={backdrop} />
+      </View>
+    );
+  }
   return (
     <View
       role="status"
@@ -246,19 +249,9 @@ function ProjectIcon({
   );
 }
 
-function ProjectInlineChevron({ chevron }: { chevron: "expand" | "collapse" | null }) {
-  if (chevron === null) {
-    return null;
-  }
-  if (chevron === "collapse") {
-    return <ChevronDown size={14} color="#9ca3af" />;
-  }
-  return <ChevronRight size={14} color="#9ca3af" />;
-}
-
 function getStatusDotColorStyle(bucket: ProjectStatusBadgeDotBucket): ViewStyle {
   if (bucket === "failed") return styles.statusDotFailed;
-  if (bucket === "running") return styles.statusDotRunning;
+  if (bucket === "running" || bucket === "waiting") return styles.statusDotRunning;
   return styles.statusDotAttention;
 }
 

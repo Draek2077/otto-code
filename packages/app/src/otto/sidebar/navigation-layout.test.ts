@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SidebarNavItem } from "@/sidebar-nav/model";
 import {
+  type WorkspaceNavigationItem,
   isWorkspaceHeaderAction,
   sidebarShortcutColumns,
   workspaceHeaderActions,
 } from "./navigation-layout";
 
-const items: SidebarNavItem<"header">[] = [
+const items: WorkspaceNavigationItem[] = [
   { kind: "builtin", key: "new-workspace", id: "new-workspace", visible: true },
   { kind: "builtin", key: "history", id: "history", visible: true },
   { kind: "builtin", key: "search", id: "search", visible: true },

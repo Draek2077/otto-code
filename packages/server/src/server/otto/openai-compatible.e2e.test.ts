@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -13,7 +14,7 @@ import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 test("the bundled Otto provider publishes shared client settings and completes a normal daemon chat", async () => {
   const scratch = fileURLToPath(new URL("../../../../../.tmp/", import.meta.url));
   await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(path.join(scratch, "otto-provider-e2e-"));
+  const root = await createTempDir(path.join(scratch, "otto-provider-e2e-"), { cleanup: "manual" });
   await writeFile(path.join(root, ".git"), "gitdir: fixture");
   await writeFile(path.join(root, "AGENTS.md"), "OTTO_REPOSITORY_INSTRUCTION_PROOF");
   const prompts: Array<{
@@ -194,6 +195,6 @@ test("the bundled Otto provider publishes shared client settings and completes a
     await daemon.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 }, 60_000);

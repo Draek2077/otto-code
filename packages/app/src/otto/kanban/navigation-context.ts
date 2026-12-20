@@ -30,6 +30,9 @@ export function kanbanProjectContext(
         ...input,
         params: { ...params, projectHostId: plugin.serverId, projectId },
       };
+    // The active workspace on this host may legitimately have no project.
+    // Never substitute a remembered board for a standalone workspace.
+    return input;
   }
   return input;
 }

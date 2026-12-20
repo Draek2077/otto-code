@@ -37,30 +37,26 @@ try {
 $env:EXPO_DEV_URL = "http://localhost:$($env:EXPO_PORT)"
 $env:EXPO_PUBLIC_PASEO_DEV_BUILD_LABEL = (git -C $RootDir branch --show-current).Trim()
 
-$env:PASEO_DEV_ROOT = $RootDir
+# OTTO(dev-isolation): resolve inherited aliases before computing Electron's dev directory.
+. "$RootDir/scripts/dev-home.ps1"
+$DevEnvironment = Initialize-OttoDevEnvironment
+$env:PASEO_DAEMON_ENDPOINT = $DevEnvironment.Endpoint
+if (-not $env:PASEO_DEV_ROOT) { $env:PASEO_DEV_ROOT = $RootDir }
 $env:PASEO_DEV_RUNTIME_FALLBACK_ROOT = $RootDir
 $DevRuntime = node "$ScriptDir\dev-runtime.mjs" | ConvertFrom-Json
 $env:PASEO_ELECTRON_FLAGS = $DevRuntime.electronFlags
 $env:PASEO_ELECTRON_USER_DATA_DIR = $DevRuntime.userDataDir
 Remove-Item Env:\PASEO_DEV_RUNTIME_FALLBACK_ROOT -ErrorAction SilentlyContinue
 
-# Allow any origin in dev so Electron on random ports works.
-# SECURITY: wildcard CORS is unsafe in production — only acceptable here because
-# the daemon binds to localhost and this script is never used for production.
-$env:PASEO_CORS_ORIGINS = "*"
-
-# OTTO(dev-isolation): share the root launcher's Otto home and port.
-. "$RootDir/scripts/dev-home.ps1"
-$DevEnvironment = Initialize-OttoDevEnvironment
 New-Item -ItemType Directory -Force -Path $env:PASEO_ELECTRON_USER_DATA_DIR | Out-Null
 
 Write-Host @"
 ======================================================
-  Paseo Desktop Dev (Windows)
+  Otto Desktop Dev (Windows)
 ======================================================
   Metro:      http://localhost:$($env:EXPO_PORT)
   Daemon:     $($env:PASEO_LISTEN) (isolated)
-  PASEO_HOME: $($env:PASEO_HOME)
+  Home:       $($env:PASEO_HOME)
   userData:   $($env:PASEO_ELECTRON_USER_DATA_DIR)
 ======================================================
 "@

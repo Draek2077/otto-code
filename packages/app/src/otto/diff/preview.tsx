@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { View } from "react-native";
 import { DiffViewer } from "@/components/diff-viewer";
 import { SettingsCard, SettingsCollapsibleRow, SettingsRow } from "@/components/settings";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
@@ -12,6 +13,7 @@ import {
 } from "./preview-scenarios";
 import type { DiffPresentation } from "./structural";
 
+const previewStyle = { height: 300 };
 const presentations: SegmentedControlOption<DiffPresentation>[] = [
   { value: "line", label: "Old diff", testID: "diff-preview-line" },
   { value: "structural", label: "New diff", testID: "diff-preview-structural" },
@@ -46,12 +48,14 @@ function PreviewRenderer({
           size="sm"
         />
       </SettingsRow>
-      <DiffViewer
-        diffLines={lines}
-        structuralSource={source}
-        previewPresentation={presentation}
-        maxHeight={300}
-      />
+      <View style={previewStyle}>
+        <DiffViewer
+          diffLines={lines}
+          structuralSource={source}
+          previewPresentation={presentation}
+          fillAvailableHeight
+        />
+      </View>
     </>
   );
 }

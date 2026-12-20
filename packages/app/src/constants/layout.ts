@@ -1,20 +1,35 @@
-import { useUnistyles } from "react-native-unistyles";
+import { bySizing, controlSizingForLayout, TOUCH_TARGET } from "@/components/ui/control-sizing";
 import { isWeb } from "@/constants/platform";
+import { useIsCompactViewport } from "@/shell-layout/viewport-context";
 
 export const FOOTER_HEIGHT = 75;
 
-// Shared header inner height (excluding safe area insets and border)
+// A bar of icon buttons: touch-sized it is one touch target tall, like an iOS navigation bar.
+export const BAR_HEIGHT = { touch: TOUCH_TARGET, pointer: 36 } as const;
+
+// Shared header inner height from `md` up (excluding safe area insets and border).
 // Used by both agent header (ScreenHeader) and explorer sidebar header
 // This ensures both headers have the same visual height
-export const HEADER_INNER_HEIGHT = 36;
+export const HEADER_INNER_HEIGHT = BAR_HEIGHT[controlSizingForLayout(false)];
 export const HEADER_INNER_HEIGHT_MOBILE = 56;
-export const WORKSPACE_SECONDARY_HEADER_HEIGHT = 36;
+// Of the mobile row, this much is padding and icon chrome; the rest holds title text and scales with it.
+const HEADER_MOBILE_TEXT_BLOCK = 28;
+/** Compact header row height. The title block grows with the system font scale; 1x stays 56pt. */
+export function compactHeaderInnerHeight(fontScale: number): number {
+  const scale = Math.max(1, fontScale);
+  return Math.ceil(
+    HEADER_INNER_HEIGHT_MOBILE - HEADER_MOBILE_TEXT_BLOCK + HEADER_MOBILE_TEXT_BLOCK * scale,
+  );
+}
+/** The tab rail and pane toolbars under the header. A breakpoint value for stylesheets. */
+export const WORKSPACE_SECONDARY_HEADER_HEIGHT = bySizing(BAR_HEIGHT);
 export const HEADER_TOP_PADDING_MOBILE = 8;
 
-export const COMPACT_FORM_FACTOR_WIDTH = 500;
+// Measured composer width; independent of the window's compact/wide breakpoint.
+export const COMPACT_CONTENT_WIDTH = 500;
 
-// Settings uses the canonical desktop list + detail layout. Its sidebar and
-// detail target must fit together before it can share width with app navigation.
+// Settings navigation can shrink below its preferred width to preserve the detail
+// minimum. Both targets must fit before Settings shares width with app navigation.
 export const SETTINGS_DESKTOP_SIDEBAR_WIDTH = 320;
 export const SETTINGS_DESKTOP_DETAIL_MIN_WIDTH = 400;
 export const SETTINGS_DESKTOP_SPLIT_MIN_WIDTH =
@@ -33,18 +48,17 @@ export {
   getIsElectronMac as getIsElectronRuntimeMac,
 } from "./platform";
 
-/** Compact layouts are the breakpoints below `md`. */
+/** Below md (600 points), sidebars overlay the workspace; wider layouts can dock them. */
 export function isCompactBreakpoint(breakpoint: string | undefined): boolean {
   return breakpoint === "xs" || breakpoint === "sm";
 }
 
 /**
- * Reactive hook — re-renders the component when the breakpoint changes.
+ * Reactive hook — re-renders the component when the atomic viewport crosses the 600pt boundary.
  * Always use this instead of reading UnistylesRuntime.breakpoint directly.
  */
 export function useIsCompactFormFactor(): boolean {
-  const { rt } = useUnistyles();
-  return isCompactBreakpoint(rt.breakpoint);
+  return useIsCompactViewport();
 }
 
 // SplitContainer relies on dnd-kit and DOM-backed accessibility helpers.

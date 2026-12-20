@@ -1,9 +1,33 @@
-import { PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
+import { PARENT_AGENT_ID_LABEL, PARENT_SERVER_ID_LABEL } from "@getpaseo/protocol/agent-labels";
 
 export interface CreateAgentCaller {
   id: string;
   cwd: string;
   workspaceId?: string;
+}
+
+/** The agent on whose behalf something is created, as far as background inheritance goes. */
+export interface BackgroundCaller {
+  background?: boolean;
+}
+
+/** Omitted, an agent inherits its caller agent's own background; without a caller it is visible. */
+export function inheritAgentBackground(
+  requested: boolean | undefined,
+  caller: BackgroundCaller | null | undefined,
+): boolean {
+  return requested ?? caller?.background === true;
+}
+
+/**
+ * Omitted, a new workspace inherits its caller's effective background. A background caller
+ * agent decides it here; otherwise `undefined` lets provisioning apply the caller workspace's value.
+ */
+export function inheritWorkspaceBackground(
+  requested: boolean | undefined,
+  caller: BackgroundCaller | null | undefined,
+): boolean | undefined {
+  return requested ?? (caller?.background === true ? true : undefined);
 }
 
 export interface CreateAgentPlacement {
@@ -25,21 +49,20 @@ export async function resolveCreateAgentIntent(input: {
   childAgentDefaultLabels?: Record<string, string>;
   resolveWorkspace: (workspaceId: string) => Promise<CreateAgentPlacement>;
   createWorkspace: () => Promise<CreateAgentPlacement>;
-  legacyDetached?: boolean;
+  detached?: boolean;
 }): Promise<CreateAgentIntent> {
-  const parentAgentId = input.legacyDetached ? null : (input.caller?.id ?? null);
+  const detached = input.detached === true;
+  const parentAgentId = detached ? null : (input.caller?.id ?? null);
   const placement = await resolvePlacement(input);
-  const labels = {
+  const labels: Record<string, string> = {
     ...input.childAgentDefaultLabels,
     ...input.labels,
     ...(parentAgentId ? { [PARENT_AGENT_ID_LABEL]: parentAgentId } : {}),
   };
 
-  // COMPAT(detachedCreate): legacy callers may still request detached creation.
-  // Added in v0.2.0; remove after 2027-01-17 once detached creation is outside the floor.
-  // The delete also strips a parent label injected through input.labels.
-  if (input.legacyDetached) {
+  if (detached) {
     delete labels[PARENT_AGENT_ID_LABEL];
+    delete labels[PARENT_SERVER_ID_LABEL];
   }
 
   return { ...placement, parentAgentId, labels };

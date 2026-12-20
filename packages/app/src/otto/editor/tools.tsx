@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Text } from "react-native";
-import { Code2 } from "lucide-react-native";
+import Code2 from "lucide-react-native/icons/code-xml";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import {

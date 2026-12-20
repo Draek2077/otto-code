@@ -23,9 +23,10 @@ import { ProviderOverrideSchema } from "./agent/provider-launch-config.js";
 import { AgentProviderSchema } from "@getpaseo/protocol/provider-manifest";
 import { hashDaemonPassword } from "./auth.js";
 import { resolveSpeechConfig } from "./speech/speech-config-resolver.js";
-import type { RequestedSpeechProviders } from "./speech/speech-types.js";
+import { readSpeechSettings } from "./speech/speech-settings.js";
 import { mergeHostnames, parseHostnamesEnv, type HostnamesConfig } from "./hostnames.js";
 import { resolveGitProcessPolicy } from "../utils/git-process-scheduler.js";
+import { normalizeDaemonToolGroups, type ResolvedDaemonToolsConfig } from "./tools-config.js";
 
 export {
   loadPersistedConfig,
@@ -35,8 +36,8 @@ export {
   editPersistedConfig,
   type PersistedConfig,
 } from "./persisted-config.js";
+export { getMainListenAddress } from "./listeners.js";
 
-const DEFAULT_PORT = OTTO_DEFAULT_DAEMON_PORT; // OTTO(identity)
 const DEFAULT_RELAY_ENDPOINT = "relay.paseo.sh:443";
 const DEFAULT_APP_BASE_URL = OTTO_APP_BASE_URL; // OTTO(identity)
 const DEFAULT_TRUSTED_PROXIES = ["loopback"];
@@ -114,6 +115,8 @@ export type CliConfigOverrides = Partial<{
   listen: string;
   relayEnabled: boolean;
   relayUseTls: boolean;
+  toolsEnabled: boolean;
+  // COMPAT(legacyMcpCliFlags): added in v0.18.2, remove after 2027-06-01.
   mcpEnabled: boolean;
   mcpInjectIntoAgents: boolean;
   webUiEnabled: boolean;
@@ -276,26 +279,67 @@ interface ResolveRelayInput {
 interface ResolvedRelay {
   enabled: boolean;
   enabledMutable: boolean;
+  requireProtectedSecurity: boolean;
   endpoint: string;
   publicEndpoint: string;
   useTls: boolean;
   publicUseTls: boolean;
 }
 
-interface ResolvedServiceProxy {
-  publicBaseUrl: string | null;
-  standaloneListen: string | null;
+type EnvConfigErrorReason = "invalid_boolean" | "whitespace_only";
+
+class EnvConfigError extends Error {
+  constructor(
+    readonly variable: string,
+    readonly reason: EnvConfigErrorReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = "EnvConfigError";
+  }
 }
 
-function resolveTlsFromEnv(
-  envValue: string | undefined,
-  persistedValue: boolean | undefined,
-  fallback: boolean,
-): boolean {
-  if (envValue !== undefined) {
-    return parseBooleanEnv(envValue) ?? false;
+function resolveTlsFromEnv(input: {
+  name: string;
+  envValue: string | undefined;
+  persistedValue: boolean | undefined;
+  fallback: boolean;
+}): boolean {
+  const envTls = parseTlsEnv({ name: input.name, value: input.envValue });
+  return envTls ?? input.persistedValue ?? input.fallback;
+}
+
+// Blank means unset. An unrecognized value throws: reading it as "false" would silently
+// downgrade a TLS connection that the persisted config asked for.
+function parseTlsEnv(input: { name: string; value: string | undefined }): boolean | undefined {
+  const { name, value } = input;
+  if (value === undefined || value.trim() === "") {
+    return undefined;
   }
-  return persistedValue ?? fallback;
+  const parsed = parseBooleanEnv(value);
+  if (parsed === undefined) {
+    throw new EnvConfigError(
+      name,
+      "invalid_boolean",
+      `Invalid ${name} value ${JSON.stringify(value)}. Use true, false, 1, 0, yes, no, on, or off.`,
+    );
+  }
+  return parsed;
+}
+
+function resolveRelayEndpoints(input: ResolveRelayInput): {
+  endpoint: string;
+  publicEndpoint: string;
+} {
+  const endpoint =
+    input.env.PASEO_RELAY_ENDPOINT ??
+    input.persisted.daemon?.relay?.endpoint ??
+    DEFAULT_RELAY_ENDPOINT;
+  const publicEndpoint =
+    input.env.PASEO_RELAY_PUBLIC_ENDPOINT ??
+    input.persisted.daemon?.relay?.publicEndpoint ??
+    endpoint;
+  return { endpoint, publicEndpoint };
 }
 
 function resolveRelayConfig(input: ResolveRelayInput): ResolvedRelay {
@@ -307,29 +351,25 @@ function resolveRelayConfig(input: ResolveRelayInput): ResolvedRelay {
     environmentEnabled ??
     input.persisted.daemon?.relay?.enabled ??
     input.enabledFallback;
-  const endpoint =
-    input.env.PASEO_RELAY_ENDPOINT ??
-    input.persisted.daemon?.relay?.endpoint ??
-    DEFAULT_RELAY_ENDPOINT;
-  const publicEndpoint =
-    input.env.PASEO_RELAY_PUBLIC_ENDPOINT ??
-    input.persisted.daemon?.relay?.publicEndpoint ??
-    endpoint;
+  const { endpoint, publicEndpoint } = resolveRelayEndpoints(input);
   const useTls =
     input.cliRelayUseTls ??
-    resolveTlsFromEnv(
-      input.env.PASEO_RELAY_USE_TLS,
-      input.persisted.daemon?.relay?.useTls,
-      endpoint === DEFAULT_RELAY_ENDPOINT,
-    );
-  const publicUseTls = resolveTlsFromEnv(
-    input.env.PASEO_RELAY_PUBLIC_USE_TLS,
-    input.persisted.daemon?.relay?.publicUseTls,
-    useTls,
-  );
+    resolveTlsFromEnv({
+      name: "PASEO_RELAY_USE_TLS",
+      envValue: input.env.PASEO_RELAY_USE_TLS,
+      persistedValue: input.persisted.daemon?.relay?.useTls,
+      fallback: endpoint === DEFAULT_RELAY_ENDPOINT,
+    });
+  const publicUseTls = resolveTlsFromEnv({
+    name: "PASEO_RELAY_PUBLIC_USE_TLS",
+    envValue: input.env.PASEO_RELAY_PUBLIC_USE_TLS,
+    persistedValue: input.persisted.daemon?.relay?.publicUseTls,
+    fallback: useTls,
+  });
   return {
     enabled,
     enabledMutable: input.cliRelayEnabled === undefined && environmentEnabled === undefined,
+    requireProtectedSecurity: input.persisted.daemon?.relay?.requireProtectedSecurity ?? true,
     endpoint,
     publicEndpoint,
     useTls,
@@ -343,39 +383,31 @@ interface ResolvedVoiceLlm {
   model: string | null;
 }
 
-function resolveServiceProxyPublicBaseUrl(value: string | null): string | null {
-  if (value === null) {
-    return null;
-  }
-  try {
-    return new URL(value).toString().replace(/\/$/, "");
-  } catch {
-    throw new Error(`Invalid PASEO_SERVICE_PROXY_PUBLIC_BASE_URL: ${value}`);
-  }
-}
-
-function resolveServiceProxyConfig(
+// COMPAT(serviceProxyRemoved): added in v0.19.0, remove after 2027-06-01.
+// Warn and ignore legacy serviceProxy config/env instead of failing daemon startup.
+function collectDeprecatedConfigWarnings(
   env: NodeJS.ProcessEnv,
   persisted: ReturnType<typeof loadPersistedConfig>,
-): ResolvedServiceProxy {
-  const enabledShim =
-    parseBooleanEnv(env.PASEO_SERVICE_PROXY_ENABLED) ?? persisted.daemon?.serviceProxy?.enabled;
-  // COMPAT(serviceProxyEnabled): added 2026-06-02, remove after 2026-12-02.
-  // `enabled=false` used to disable the separate service proxy listener. Localhost
-  // service proxying is now always enabled; this only suppresses optional layers.
-  const optionalLayersEnabled = enabledShim !== false;
-  const publicBaseUrl = optionalLayersEnabled
-    ? resolveServiceProxyPublicBaseUrl(
-        env.PASEO_SERVICE_PROXY_PUBLIC_BASE_URL ??
-          persisted.daemon?.serviceProxy?.publicBaseUrl ??
-          null,
-      )
-    : null;
-  const standaloneListen = optionalLayersEnabled
-    ? (env.PASEO_SERVICE_PROXY_LISTEN ?? persisted.daemon?.serviceProxy?.listen ?? null)
-    : null;
+): string[] {
+  const warnings: string[] = [];
+  const hasPersistedServiceProxy = persisted.daemon?.serviceProxy !== undefined;
+  const legacyEnvVars = [
+    "PASEO_SERVICE_PROXY_ENABLED",
+    "PASEO_SERVICE_PROXY_LISTEN",
+    "PASEO_SERVICE_PROXY_PUBLIC_BASE_URL",
+  ].filter((key) => env[key] !== undefined);
 
-  return { publicBaseUrl, standaloneListen };
+  if (hasPersistedServiceProxy) {
+    warnings.push(
+      "`daemon.serviceProxy` was removed in favor of tunnel providers and is now ignored.",
+    );
+  }
+  if (legacyEnvVars.length > 0) {
+    warnings.push(
+      `${legacyEnvVars.join(", ")} ${legacyEnvVars.length === 1 ? "was" : "were"} removed in favor of tunnel providers and ${legacyEnvVars.length === 1 ? "is" : "are"} now ignored.`,
+    );
+  }
+  return warnings;
 }
 
 interface ResolvedWebUi {
@@ -465,11 +497,11 @@ function resolveTrustedProxiesConfig(
 }
 
 // PASEO_LISTEN can be:
-// - host:port (TCP)
+// - host:port (TCP), with optional comma-separated extra TCP listeners
 // - /path/to/socket (Unix socket)
 // - unix:///path/to/socket (Unix socket)
-// Default is TCP at 127.0.0.1:6767
-function resolveListenAddress(
+// OTTO(identity): default is TCP at 127.0.0.1:6868.
+export function resolveListenAddress(
   env: NodeJS.ProcessEnv,
   cli: CliConfigOverrides | undefined,
   persisted: ReturnType<typeof loadPersistedConfig>,
@@ -478,20 +510,37 @@ function resolveListenAddress(
     cli?.listen ??
     env.PASEO_LISTEN ??
     persisted.daemon?.listen ??
-    `127.0.0.1:${env.PORT ?? DEFAULT_PORT}`
+    `127.0.0.1:${env.PORT ?? OTTO_DEFAULT_DAEMON_PORT}`
   );
+}
+
+// An empty value means no password is configured. A whitespace-only value is rejected so a
+// typo cannot leave the daemon running without authentication.
+function parsePasswordEnv(value: string | undefined): string | undefined {
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+  const password = value.trim();
+  if (password === "") {
+    throw new EnvConfigError(
+      "PASEO_PASSWORD",
+      "whitespace_only",
+      "PASEO_PASSWORD contains only whitespace. Set a password, or unset PASEO_PASSWORD to run without one.",
+    );
+  }
+  return password;
 }
 
 function resolveAuthConfig(
   env: NodeJS.ProcessEnv,
   persisted: ReturnType<typeof loadPersistedConfig>,
 ): PaseoDaemonConfig["auth"] {
-  const envPassword = env.PASEO_PASSWORD?.trim();
+  const envPassword = parsePasswordEnv(env.PASEO_PASSWORD);
   if (envPassword) {
-    return { password: hashDaemonPassword(envPassword) };
+    return { password: hashDaemonPassword(envPassword), managedByEnv: true };
   }
   return persisted.daemon?.auth?.password
-    ? { password: persisted.daemon.auth.password }
+    ? { password: persisted.daemon.auth.password, managedByEnv: false }
     : undefined;
 }
 
@@ -514,8 +563,41 @@ function resolveAppendSystemPrompt(persisted: ReturnType<typeof loadPersistedCon
   return persisted.daemon?.appendSystemPrompt ?? "";
 }
 
-function resolveBrowserToolsEnabled(persisted: ReturnType<typeof loadPersistedConfig>): boolean {
-  return persisted.daemon?.browserTools?.enabled ?? false;
+function resolveUsageEnabled(persisted: ReturnType<typeof loadPersistedConfig>): boolean {
+  return persisted.daemon?.usage?.enabled !== false;
+}
+
+function resolveToolsEnabledFromCli(cli: CliConfigOverrides | undefined): boolean | undefined {
+  if (cli?.toolsEnabled !== undefined) return cli.toolsEnabled;
+  // COMPAT(legacyMcpCliFlags): added in v0.18.2, remove after 2027-06-01.
+  if (cli?.mcpEnabled === false || cli?.mcpInjectIntoAgents === false) return false;
+  if (cli?.mcpInjectIntoAgents === true) return true;
+  return undefined;
+}
+
+function resolveToolsEnabledFromPersisted(
+  persisted: ReturnType<typeof loadPersistedConfig>,
+): boolean {
+  const explicit = persisted.daemon?.tools?.enabled;
+  if (explicit !== undefined) return explicit;
+  // COMPAT(legacyToolsConfig): added in v0.18.2, remove after 2027-06-01.
+  const legacyMcp = persisted.daemon?.mcp;
+  if (legacyMcp?.enabled === false || legacyMcp?.injectIntoAgents === false) return false;
+  return true;
+}
+
+function resolveToolsConfig(
+  cli: CliConfigOverrides | undefined,
+  persisted: ReturnType<typeof loadPersistedConfig>,
+): ResolvedDaemonToolsConfig {
+  const enabled = resolveToolsEnabledFromCli(cli) ?? resolveToolsEnabledFromPersisted(persisted);
+  return {
+    enabled,
+    groups: normalizeDaemonToolGroups(
+      persisted.daemon?.tools?.groups,
+      persisted.daemon?.browserTools?.enabled,
+    ),
+  };
 }
 
 /**
@@ -536,11 +618,18 @@ function resolveStaticLoadConfigSettings(
   cli: CliConfigOverrides | undefined,
   persisted: ReturnType<typeof loadPersistedConfig>,
 ) {
+  const tools = resolveToolsConfig(cli, persisted);
+  // COMPAT(legacyToolsConfig): added in v0.18.2, remove after 2027-06-01.
+  const mcpEnabled =
+    cli?.mcpEnabled ??
+    (persisted.daemon?.tools?.enabled !== undefined ? true : persisted.daemon?.mcp?.enabled) ??
+    true;
   return {
-    mcpEnabled: cli?.mcpEnabled ?? persisted.daemon?.mcp?.enabled ?? true,
-    mcpInjectIntoAgents:
-      cli?.mcpInjectIntoAgents ?? persisted.daemon?.mcp?.injectIntoAgents ?? false,
-    browserToolsEnabled: resolveBrowserToolsEnabled(persisted),
+    tools,
+    mcpEnabled,
+    mcpInjectIntoAgents: tools.enabled,
+    usageEnabled: resolveUsageEnabled(persisted),
+    browserToolsEnabled: tools.groups.browser,
     autoArchiveAfterMerge: persisted.daemon?.autoArchiveAfterMerge ?? false,
     appendSystemPrompt: resolveAppendSystemPrompt(persisted),
     ...resolveProfileLists(persisted),
@@ -560,32 +649,48 @@ interface ResolveConfigFromPersistedOptions {
   relayEnabledFallback?: boolean;
 }
 
+// Startup values, including authentication, never enter runtime settings resolution.
+export type ResolvedDaemonSettings = Pick<
+  PaseoDaemonConfig,
+  | "corsAllowedOrigins"
+  | "hostnames"
+  | "trustedProxies"
+  | "tools"
+  | "mcpEnabled"
+  | "mcpInjectIntoAgents"
+  | "usageEnabled"
+  | "browserToolsEnabled"
+  | "git"
+  | "autoArchiveAfterMerge"
+  | "enableTerminalAgentHooks"
+  | "appendSystemPrompt"
+  | "terminalProfiles"
+  | "agentProfiles"
+  | "agentTeams" // OTTO(agent-teams)
+  | "skillSelection"
+  | "pluginsEnabled"
+  | "plugins"
+  | "relayEnabled"
+  | "relayRequireProtectedSecurity"
+  | "appBaseUrl"
+  | "idleRuntimeCleanup"
+  | "resumeOnStartup"
+  | "resumePrompt"
+  | "providerCatalogRefreshTimeoutMs"
+  | "metadataGeneration"
+  | "providerOverrides"
+>;
+
 export function resolveConfigFromPersisted(
   paseoHome: string,
   persisted: PersistedConfig,
   options?: ResolveConfigFromPersistedOptions,
 ): PaseoDaemonConfig {
-  const resolvedOptions = options ?? {};
-  const env = configurationEnvironment(resolvedOptions.env ?? process.env);
-  const cli = resolvedOptions.cli;
+  const env = configurationEnvironment(options?.env ?? process.env);
+  const cli = options?.cli;
   const relayEnabledFallback =
-    resolvedOptions.relayEnabledFallback ?? persisted.daemon?.relay?.enabled === undefined;
-
-  const listen = resolveListenAddress(env, cli, persisted);
-  const {
-    mcpEnabled,
-    mcpInjectIntoAgents,
-    browserToolsEnabled,
-    autoArchiveAfterMerge,
-    appendSystemPrompt,
-    terminalProfiles,
-    agentProfiles,
-    agentTeams, // OTTO(agent-teams)
-    hostnames,
-    trustedProxies,
-    appBaseUrl,
-  } = resolveStaticLoadConfigSettings(env, cli, persisted);
-
+    options?.relayEnabledFallback ?? persisted.daemon?.relay?.enabled === undefined;
+  const { overrideControlledPaths, ...settings } = resolveReloadableConfig(persisted, options);
   const relay = resolveRelayConfig({
     env,
     persisted,
@@ -593,69 +698,34 @@ export function resolveConfigFromPersisted(
     cliRelayUseTls: cli?.relayUseTls,
     enabledFallback: relayEnabledFallback,
   });
-  const serviceProxy = resolveServiceProxyConfig(env, persisted);
-  const webUi = resolveWebUiConfig(paseoHome, env, cli, persisted);
-
-  const { openai, speech } = resolveSpeechConfig({
-    paseoHome,
-    env,
-    persisted,
-  });
-
+  const { openai, speech } = resolveSpeechConfig({ paseoHome, env, persisted });
   const voiceLlm = resolveVoiceLlmConfig(env, persisted);
-  const providerOverrides = extractProviderOverrides(
-    persisted.agents?.providers as Record<string, unknown> | undefined,
-  );
-
-  const overrideControlledPaths = resolveOverrideControlledPaths(env, cli, speech.providers);
-
   return {
-    listen,
+    ...settings,
+    listen: resolveListenAddress(env, cli, persisted),
     paseoHome,
     desktopManaged: env.PASEO_DESKTOP_MANAGED === "1",
     worktreesRoot: resolveWorktreesRoot(paseoHome, persisted),
-    corsAllowedOrigins: resolveCorsAllowedOrigins(env, persisted),
-    hostnames,
-    trustedProxies,
-    mcpEnabled,
-    mcpInjectIntoAgents,
-    browserToolsEnabled,
-    git: resolveGitProcessConfig(env, persisted),
-    autoArchiveAfterMerge,
-    enableTerminalAgentHooks: persisted.daemon?.enableTerminalAgentHooks ?? false,
-    appendSystemPrompt,
-    terminalProfiles,
-    agentProfiles,
-    agentTeams, // OTTO(agent-teams)
-    skillSelection: persisted.agents?.skills?.selection,
-    pluginsEnabled: persisted.pluginsEnabled ?? false,
-    plugins: persisted.plugins,
     pluginRegistries: persisted.pluginRegistries,
     pluginRegistryUrl: env.PASEO_PLUGIN_REGISTRY,
     mcpDebug: env.MCP_DEBUG === "1",
     isDev: resolvePaseoNodeEnv(env) === "development",
     agentStoragePath: path.join(paseoHome, "agents"),
-    staticDir: "public",
     agentClients: {},
-    relayEnabled: relay.enabled,
     relayEnabledMutable: relay.enabledMutable,
     relayEndpoint: relay.endpoint,
     relayPublicEndpoint: relay.publicEndpoint,
     relayUseTls: relay.useTls,
     relayPublicUseTls: relay.publicUseTls,
-    serviceProxy,
-    webUi,
-    appBaseUrl,
+    deprecatedConfigWarnings: collectDeprecatedConfigWarnings(env, persisted),
+    webUi: resolveWebUiConfig(paseoHome, env, cli, persisted),
     auth: resolveAuthConfig(env, persisted),
     openai,
     speech,
     voiceLlmProvider: voiceLlm.provider,
     voiceLlmProviderExplicit: voiceLlm.providerExplicit,
     voiceLlmModel: voiceLlm.model,
-    agentProviderSettings: extractAgentProviderSettings(providerOverrides),
-    providerCatalogRefreshTimeoutMs: persisted.agents?.catalogRefreshTimeoutMs,
-    metadataGeneration: persisted.agents?.metadataGeneration,
-    providerOverrides,
+    agentProviderSettings: extractAgentProviderSettings(settings.providerOverrides),
     log: resolveLogConfigFromEnv(env, persisted),
     configReload: {
       env: { ...env },
@@ -664,6 +734,41 @@ export function resolveConfigFromPersisted(
       relayEnabledFallback,
       startupPersisted: persisted,
     },
+  };
+}
+
+export function resolveReloadableConfig(
+  persisted: PersistedConfig,
+  options?: ResolveConfigFromPersistedOptions,
+): ResolvedDaemonSettings & { overrideControlledPaths: string[] } {
+  const env = configurationEnvironment(options?.env ?? process.env);
+  const cli = options?.cli;
+  const relay = resolveRelayConfig({
+    env,
+    persisted,
+    cliRelayEnabled: cli?.relayEnabled,
+    cliRelayUseTls: cli?.relayUseTls,
+    enabledFallback:
+      options?.relayEnabledFallback ?? persisted.daemon?.relay?.enabled === undefined,
+  });
+  return {
+    ...resolveStaticLoadConfigSettings(env, cli, persisted),
+    corsAllowedOrigins: resolveCorsAllowedOrigins(env, persisted),
+    git: resolveGitProcessConfig(env, persisted),
+    enableTerminalAgentHooks: persisted.daemon?.enableTerminalAgentHooks ?? false,
+    skillSelection: persisted.agents?.skills?.selection,
+    pluginsEnabled: persisted.pluginsEnabled ?? false,
+    plugins: persisted.plugins,
+    relayEnabled: relay.enabled,
+    relayRequireProtectedSecurity: relay.requireProtectedSecurity,
+    idleRuntimeCleanup: persisted.agents?.idleRuntimeCleanup ?? true,
+    ...resolveRestartRecoveryConfig(persisted.agents),
+    providerCatalogRefreshTimeoutMs: persisted.agents?.catalogRefreshTimeoutMs,
+    metadataGeneration: persisted.agents?.metadataGeneration,
+    providerOverrides: extractProviderOverrides(
+      persisted.agents?.providers as Record<string, unknown> | undefined,
+    ),
+    overrideControlledPaths: resolveOverrideControlledPaths(env, cli, persisted),
   };
 }
 
@@ -684,13 +789,13 @@ function parsePositiveGitOverride(value: string | undefined): boolean {
 function resolveOverrideControlledPaths(
   env: NodeJS.ProcessEnv,
   cli: CliConfigOverrides | undefined,
-  speechProviders: RequestedSpeechProviders,
+  persisted: PersistedConfig,
 ): string[] {
   return Array.from(
     new Set([
       ...resolveDaemonOverrideControlledPaths(env, cli),
       ...resolveLogOverrideControlledPaths(env),
-      ...resolveSpeechOverrideControlledPaths(env, speechProviders),
+      ...resolveSpeechOverrideControlledPaths(env, persisted),
     ]),
   ).sort();
 }
@@ -714,6 +819,7 @@ function resolveCoreDaemonOverridePaths(
   if (cli?.listen !== undefined || env.PASEO_LISTEN !== undefined) {
     paths.push("daemon.listen");
   }
+  if (cli?.toolsEnabled !== undefined) paths.push("daemon.tools.enabled");
   if (cli?.mcpEnabled !== undefined) paths.push("daemon.mcp.enabled");
   if (cli?.mcpInjectIntoAgents !== undefined) paths.push("daemon.mcp.injectIntoAgents");
   // Hostname sources append instead of replacing one another, so a launch value
@@ -746,10 +852,16 @@ function resolveRelayOverridePaths(
   if (env.PASEO_RELAY_PUBLIC_ENDPOINT !== undefined) {
     paths.push("daemon.relay.publicEndpoint");
   }
-  if (cli?.relayUseTls !== undefined || env.PASEO_RELAY_USE_TLS !== undefined) {
+  if (
+    cli?.relayUseTls !== undefined ||
+    parseTlsEnv({ name: "PASEO_RELAY_USE_TLS", value: env.PASEO_RELAY_USE_TLS }) !== undefined
+  ) {
     paths.push("daemon.relay.useTls");
   }
-  if (env.PASEO_RELAY_PUBLIC_USE_TLS !== undefined) {
+  if (
+    parseTlsEnv({ name: "PASEO_RELAY_PUBLIC_USE_TLS", value: env.PASEO_RELAY_PUBLIC_USE_TLS }) !==
+    undefined
+  ) {
     paths.push("daemon.relay.publicUseTls");
   }
   return paths;
@@ -760,15 +872,6 @@ function resolveServiceAndWebUiOverridePaths(
   cli: CliConfigOverrides | undefined,
 ): string[] {
   const paths: string[] = [];
-  const serviceProxyEnabled = parseBooleanEnv(env.PASEO_SERVICE_PROXY_ENABLED);
-  if (serviceProxyEnabled !== undefined) paths.push("daemon.serviceProxy.enabled");
-  if (env.PASEO_SERVICE_PROXY_LISTEN !== undefined || serviceProxyEnabled === false) {
-    paths.push("daemon.serviceProxy.listen");
-  }
-  if (env.PASEO_SERVICE_PROXY_PUBLIC_BASE_URL !== undefined || serviceProxyEnabled === false) {
-    paths.push("daemon.serviceProxy.publicBaseUrl");
-  }
-
   if (cli?.webUiEnabled !== undefined || parseBooleanEnv(env.PASEO_WEB_UI_ENABLED) !== undefined) {
     paths.push("features.webUi.enabled");
   }
@@ -799,69 +902,20 @@ function resolveLogOverrideControlledPaths(env: NodeJS.ProcessEnv): string[] {
   return paths;
 }
 
-function isEnabledSpeechProvider(
-  provider: RequestedSpeechProviders[keyof RequestedSpeechProviders],
-  expected: "local" | "openai",
-): boolean {
-  return provider.enabled !== false && provider.provider === expected;
+export function resolveSpeechOverrideControlledPaths(
+  // OTTO(speech)
+  env: NodeJS.ProcessEnv,
+  persisted: PersistedConfig,
+): string[] {
+  const paths = Object.keys(readSpeechSettings(persisted, env).envOverrides);
+  if (env.PASEO_VOICE_LLM_PROVIDER !== undefined) paths.push("features.voiceMode.llm.provider");
+  if (env.PASEO_LOCAL_MODELS_DIR !== undefined) paths.push("providers.local.modelsDir");
+  return paths;
 }
 
-export function resolveSpeechOverrideControlledPaths(
-  // OTTO(speech): reuse the same environment ownership after a provider change.
-  env: NodeJS.ProcessEnv,
-  providers: RequestedSpeechProviders,
-): string[] {
-  const paths: string[] = [];
-  const add = (envName: string, ...configPaths: string[]) => {
-    if (env[envName] !== undefined) paths.push(...configPaths);
+function resolveRestartRecoveryConfig(agents: PersistedConfig["agents"]) {
+  return {
+    resumeOnStartup: agents?.resumeOnStartup ?? false,
+    resumePrompt: agents?.resumePrompt ?? "Resume working.",
   };
-
-  add("PASEO_DICTATION_ENABLED", "features.dictation.enabled");
-  add("PASEO_DICTATION_STT_PROVIDER", "features.dictation.stt.provider");
-  if (
-    env.PASEO_DICTATION_LOCAL_STT_MODEL !== undefined &&
-    isEnabledSpeechProvider(providers.dictationStt, "local")
-  ) {
-    paths.push("features.dictation.stt.model");
-  }
-  add("PASEO_DICTATION_LANGUAGE", "features.dictation.stt.language");
-  add("PASEO_VOICE_MODE_ENABLED", "features.voiceMode.enabled");
-  add("PASEO_VOICE_LLM_PROVIDER", "features.voiceMode.llm.provider");
-  add("PASEO_VOICE_STT_PROVIDER", "features.voiceMode.stt.provider");
-  if (
-    env.PASEO_VOICE_LOCAL_STT_MODEL !== undefined &&
-    isEnabledSpeechProvider(providers.voiceStt, "local")
-  ) {
-    paths.push("features.voiceMode.stt.model");
-  }
-  add("PASEO_VOICE_LANGUAGE", "features.voiceMode.stt.language");
-  add("PASEO_VOICE_TURN_DETECTION_PROVIDER", "features.voiceMode.turnDetection.provider");
-  add("PASEO_VOICE_TTS_PROVIDER", "features.voiceMode.tts.provider");
-  if (
-    env.PASEO_VOICE_LOCAL_TTS_MODEL !== undefined &&
-    isEnabledSpeechProvider(providers.voiceTts, "local")
-  ) {
-    paths.push("features.voiceMode.tts.model");
-  }
-  add("PASEO_VOICE_LOCAL_TTS_SPEAKER_ID", "features.voiceMode.tts.speakerId");
-  add("PASEO_VOICE_LOCAL_TTS_SPEED", "features.voiceMode.tts.speed");
-  add("PASEO_LOCAL_MODELS_DIR", "providers.local.modelsDir");
-  const openAiDictationStt = isEnabledSpeechProvider(providers.dictationStt, "openai");
-  const openAiVoiceStt = isEnabledSpeechProvider(providers.voiceStt, "openai");
-  if (env.STT_CONFIDENCE_THRESHOLD !== undefined && (openAiDictationStt || openAiVoiceStt)) {
-    paths.push("features.dictation.stt.confidenceThreshold");
-  }
-  if (env.STT_MODEL !== undefined) {
-    if (openAiDictationStt) paths.push("features.dictation.stt.model");
-    if (openAiVoiceStt) paths.push("features.voiceMode.stt.model");
-  }
-  if (isEnabledSpeechProvider(providers.voiceTts, "openai")) {
-    add("TTS_MODEL", "features.voiceMode.tts.model");
-    add("TTS_VOICE", "features.voiceMode.tts.voice");
-    add("TTS_SPEED", "features.voiceMode.tts.speed"); // OTTO(speech)
-  }
-  if (env.PASEO_DICTATION_LANGUAGE !== undefined && env.PASEO_VOICE_LANGUAGE === undefined) {
-    paths.push("features.voiceMode.stt.language");
-  }
-  return paths;
 }

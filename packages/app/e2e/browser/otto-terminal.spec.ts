@@ -8,7 +8,7 @@ import { readTerminalSettings, saveTerminalSettings } from "@getpaseo/plugin/ott
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
-import { prepareDroppedPathForTerminal } from "../../src/terminal/drop/terminal-file-drop";
+import { prepareTerminalPath } from "../../src/terminal/drop/terminal-path";
 import { buildTerminalWorkspaceUrl, getTerminalBufferText } from "../support/helpers/terminal-perf";
 
 async function terminalFontLoaded(page: Page) {
@@ -129,7 +129,7 @@ for (const compact of [false, true]) {
       await expect(page.getByTestId("terminal-check-alternate-screen")).toContainText("PASS");
       await page.screenshot({ path: testInfo.outputPath("terminal-settings.png") });
       const droppedPath = "/tmp/a$(printf WRONG) '& #.txt";
-      const quoted = prepareDroppedPathForTerminal(droppedPath, { platform: "linux" });
+      const quoted = prepareTerminalPath(droppedPath);
       const drop = await client.createTerminal(workspace.repoPath, "Literal filename", undefined, {
         workspaceId: workspace.workspaceId,
         command: "/bin/sh",

@@ -17,7 +17,7 @@ test("closed chats remain inspectable from the canonical registry without preten
   const current = record("stored", {
     persistence: { provider: "codex", sessionId: "historical-native-session" },
   });
-  const registry = { get: vi.fn(async () => current), list: vi.fn(async () => [current]) };
+  const registry = { get: vi.fn(async () => current), listAll: vi.fn(async () => [current]) };
   const projection = contextAgents({ getAgent: () => null, listAgents: () => [] }, registry);
   const expected = {
     id: "stored",
@@ -42,7 +42,7 @@ test("live metadata and actual cwd win once over a stale stored sibling", async 
     config: { title: "Current chat" },
     session: { id: "live-session" },
   };
-  const registry = { get: vi.fn(async () => old), list: vi.fn(async () => [old]) };
+  const registry = { get: vi.fn(async () => old), listAll: vi.fn(async () => [old]) };
   const projection = contextAgents({ getAgent: () => live, listAgents: () => [live] }, registry);
   const expected = {
     id: "same",
@@ -61,7 +61,7 @@ test("archived and missing records are not revived by Context browsing", async (
   const archived = record("archived", { archivedAt: "2026-10-25T01:00:00Z" });
   const projection = contextAgents(
     { getAgent: () => null, listAgents: () => [] },
-    { get: async (id) => (id === "archived" ? archived : null), list: async () => [archived] },
+    { get: async (id) => (id === "archived" ? archived : null), listAll: async () => [archived] },
   );
   expect(await projection.list()).toEqual([]);
   expect(await projection.get("archived")).toBeNull();
@@ -74,7 +74,7 @@ test("projection retains internal/workspace authority flags and never returns pe
   });
   const projection = contextAgents(
     { getAgent: () => null, listAgents: () => [] },
-    { get: async () => current, list: async () => [current] },
+    { get: async () => current, listAll: async () => [current] },
   );
   expect(await projection.get("internal")).toMatchObject({
     internal: true,

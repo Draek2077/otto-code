@@ -81,13 +81,13 @@ describe("Workflow launch ceilings", () => {
         {
           ...config,
           mcpServers: {
-            paseo: { type: "http", url: "http://fixture" },
+            otto: { type: "http", url: "http://fixture/_internal/mcp/agents" },
             unknown: { type: "http", url: "http://unknown" },
           },
         },
         context,
       );
-      expect(Object.keys(launch.mcpServers ?? {})).toEqual(["paseo"]);
+      expect(Object.keys(launch.mcpServers ?? {})).toEqual(["otto"]);
       expect(context.ottoWorkflowPolicy).toEqual({ access: "read" });
       expect(config).not.toHaveProperty("ottoWorkflowPolicy");
     } finally {
@@ -121,7 +121,7 @@ describe("Workflow launch ceilings", () => {
     ])
       expect(await options.canUseTool!(name, {}, context)).toMatchObject({ behavior: "deny" });
     expect(await options.canUseTool!("Read", {}, context)).toMatchObject({ behavior: "allow" });
-    expect(await options.canUseTool!("mcp__paseo__submit_output", {}, context)).toMatchObject({
+    expect(await options.canUseTool!("mcp__otto__submit_output", {}, context)).toMatchObject({
       behavior: "allow",
     });
   });

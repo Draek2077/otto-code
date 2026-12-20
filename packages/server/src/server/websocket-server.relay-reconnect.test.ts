@@ -1,3 +1,4 @@
+import { createWorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import { SessionDelivery } from "./session/owned-subscriptions/index.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Server as HTTPServer } from "http";
@@ -10,7 +11,10 @@ import type { ScheduleService } from "./schedule/service.js";
 import type { CheckoutDiffManager } from "./checkout-diff-manager.js";
 import type { WorkspaceAutoName } from "./workspace-auto-name.js";
 import { asInternals, createStub } from "./test-utils/class-mocks.js";
-import { createProviderSnapshotManagerStub } from "./test-utils/session-stubs.js";
+import {
+  createProviderSnapshotManagerStub,
+  createTestProjectConfigResources,
+} from "./test-utils/session-stubs.js";
 import {
   asUint8Array,
   decodeTerminalStreamFrame,
@@ -71,6 +75,18 @@ const sessionMock = vi.hoisted(() => {
     wantsSourceEvent = (source: object) => !this.delivery.isModern(source);
     getSessionId = vi.fn(() => "mock-session-id");
     getPermissions = vi.fn(() => this.args.permissions as string[]);
+    setPermissions = (permissions: string[]) => {
+      this.args.permissions = permissions;
+    };
+    private routed = false;
+    setRouted = (routed: boolean) => {
+      this.routed = routed;
+    };
+    isRouted = () => this.routed;
+    setHostSource = (sourceId: string) => {
+      this.args.sourceId = sourceId;
+    };
+    getHostSourceId = () => this.args.sourceId as string;
     allowsInbound = vi.fn(() => true);
     allowsPermission = vi.fn(() => true);
     publish = vi.fn((message: unknown) => {
@@ -242,7 +258,7 @@ function createServer(options?: {
   speechReadiness?: SpeechReadinessSnapshot | null;
   logger?: ReturnType<typeof createLogger>;
   startPaused?: boolean;
-  auth?: { password: string; localCredential: () => string | null };
+  auth?: { password: string };
 }) {
   const speechReadiness = options?.speechReadiness ?? null;
   const daemonConfigStore = {
@@ -256,6 +272,9 @@ function createServer(options?: {
     "srv_test",
     createStub<AgentManager>({
       subscribe: vi.fn(() => () => {}),
+      onStop: () => () => {},
+      setQueuedFollowUpHook: vi.fn(),
+      releasePendingTurnClaim: vi.fn(),
       setAgentAttentionCallback: vi.fn(),
       getAgent: vi.fn(() => null),
       getMetricsSnapshot: vi.fn(() => ({
@@ -266,13 +285,18 @@ function createServer(options?: {
         erroredAgents: 0,
       })),
     }),
-    createStub<AgentStorage>({}),
+    createStub<AgentStorage>({ onRecordChange: () => () => {} }),
     createStub<DownloadTokenStore>({}),
     "/tmp/paseo-test",
     createStub<DaemonConfigStore>(daemonConfigStore),
     null,
-    { allowedOrigins: new Set(), startPaused: options?.startPaused },
+    {
+      allowedOrigins: new Set(),
+      startPaused: options?.startPaused,
+      ...createTestProjectConfigResources(),
+    },
     createWorkspaceAutoNameStub(),
+    createWorkspaceRuntimeStore(),
     options?.auth,
     speechReadiness
       ? {
@@ -307,7 +331,6 @@ function createServer(options?: {
       })),
       dispose: vi.fn(),
     }),
-    undefined,
     undefined,
     undefined,
     undefined,
@@ -473,16 +496,12 @@ function holdNextSessionMessage(session: (typeof sessionMock.instances)[number])
 function holdSessionCleanup(session: (typeof sessionMock.instances)[number]): {
   finish: () => void;
 } {
-  let finish = () => {};
-  session.cleanup.mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        finish = resolve;
-      }),
-  );
-  return {
-    finish: () => finish(),
-  };
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  session.cleanup.mockImplementationOnce(() => pending);
+  return { finish };
 }
 
 describe("relay external socket reconnect behavior", () => {
@@ -531,11 +550,10 @@ describe("relay external socket reconnect behavior", () => {
       await server.close();
     }
   });
-  test("admits a hello password and an old relay hello, but rejects a wrong password", async () => {
+  test("admits a relay hello password, but rejects a wrong or missing password", async () => {
     const server = createServer({
       auth: {
         password: "$2b$12$OLxyuuP9uLK30Uzc4wQX0O6liuU/Q1t5P2b0Ebf36mULvpVK3DRZW",
-        localCredential: () => "local-token",
       },
     });
     try {
@@ -553,7 +571,8 @@ describe("relay external socket reconnect behavior", () => {
       const legacySocket = new MockSocket();
       await server.attachExternalSocket(legacySocket, { transport: "relay" });
       legacySocket.emit("message", JSON.stringify(createHelloMessage("relay-legacy")));
-      await vi.waitFor(() => expect(sentServerInfoEnvelopes(legacySocket)).toHaveLength(1));
+      await vi.waitFor(() => expect(legacySocket.readyState).toBe(3));
+      expect(sentServerInfoEnvelopes(legacySocket)).toHaveLength(0);
 
       const wrongSocket = new MockSocket();
       await server.attachExternalSocket(wrongSocket, { transport: "relay" });
@@ -574,6 +593,67 @@ describe("relay external socket reconnect behavior", () => {
       );
     } finally {
       await server.close();
+    }
+  });
+
+  test("rejects localCredential on non-loopback direct TCP and admits stale localCredential on passwordless daemons", async () => {
+    const protectedServer = createServer({
+      auth: {
+        password: "$2b$12$OLxyuuP9uLK30Uzc4wQX0O6liuU/Q1t5P2b0Ebf36mULvpVK3DRZW",
+      },
+    });
+    const passwordlessServer = createServer({
+      auth: {
+        password: "",
+      },
+    });
+    try {
+      const nonLoopbackRequest = {
+        headers: {
+          host: "192.168.1.50:6767",
+          origin: "http://192.168.1.50:6767",
+          "user-agent": "vitest",
+        },
+        socket: { remoteAddress: "192.168.1.50" },
+        url: "/ws",
+      };
+      const protectedSocket = new MockSocket();
+      await asInternals<WebSocketServerInternals>(protectedServer).attachSocket(
+        protectedSocket,
+        nonLoopbackRequest,
+      );
+      protectedSocket.emit(
+        "message",
+        JSON.stringify({
+          ...createHelloMessage("nonloopback-local-cred"),
+          auth: { kind: "localCredential", token: "local-token" },
+        }),
+      );
+      await vi.waitFor(() => expect(protectedSocket.readyState).toBe(3));
+      expect(sentServerInfoEnvelopes(protectedSocket)).toHaveLength(0);
+      const passwordlessStaleSocket = new MockSocket();
+      await asInternals<WebSocketServerInternals>(passwordlessServer).attachSocket(
+        passwordlessStaleSocket,
+        nonLoopbackRequest,
+      );
+      passwordlessStaleSocket.emit(
+        "message",
+        JSON.stringify({
+          ...createHelloMessage("passwordless-stale-local-cred"),
+          auth: { kind: "localCredential", token: "stale-token" },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(sentServerInfoEnvelopes(passwordlessStaleSocket)).toHaveLength(1),
+      );
+      expect(
+        parseServerInfoStatusPayload(
+          sentServerInfoEnvelopes(passwordlessStaleSocket)[0]?.message?.payload,
+        )?.localCredentialAuth,
+      ).toBe(false);
+    } finally {
+      await protectedServer.close();
+      await passwordlessServer.close();
     }
   });
   beforeEach(() => {
@@ -696,6 +776,15 @@ describe("relay external socket reconnect behavior", () => {
     });
 
     await server.close();
+  });
+
+  test("closing a live session at shutdown does not schedule another cleanup after reconnect grace", async () => {
+    const server = createServer();
+    await attachRelayAndHello({ server, socket: new MockSocket(), clientId: "shutdown-client" });
+    const session = sessionMock.instances[0];
+    await server.close();
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(session.cleanup).toHaveBeenCalledTimes(1);
   });
 
   test("rejects sockets attached after shutdown begins", async () => {
@@ -1141,11 +1230,17 @@ describe("relay external socket reconnect behavior", () => {
     expect(serverInfo.features?.stableProjectIdentity).toBe(true);
     expect(serverInfo.features?.canonicalSubmittedPrompts).toBe(true);
     expect(serverInfo.features?.providersSnapshotCwd).toBe(true);
+    expect(serverInfo.features?.daemonToolsConfig).toBe(true);
     expect(serverInfo.features?.hopliteProvider).toBe(false);
+    expect(serverInfo.features?.fxProvider).toBe(false);
     expect(serverInfo.features?.pluginLogs).toBe(true);
+    expect(serverInfo.features?.pushNotificationPreferences).toBe(true);
     expect(serverInfo.features?.workspaceMarkUnread).toBe(true);
     expect(serverInfo.features?.["terminal-input-mode-replay"]).toBe(true);
     expect(serverInfo.features?.["terminal-size-ownership"]).toBe(true);
+    expect(serverInfo.features?.["terminal-palette-ownership"]).toBe(true);
+    expect(serverInfo.features?.["terminal-grapheme-widths"]).toBe(true);
+    expect(serverInfo.features?.agentMessageQueue).toBe(true);
     expect(serverInfo.features?.agentTurnIdentity).toBeUndefined();
     expect(serverInfo.permissions).toEqual(DAEMON_PERMISSIONS);
     await server.close();

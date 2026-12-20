@@ -14,9 +14,9 @@ Otto calls saved agent profiles **Personalities**. Open **Settings → your host
 to configure a named identity with its provider, model, mode, effort, instructions, and delegation
 guidance. See [Personalities](/docs/personalities) for the current controls and launch behavior.
 
-Agents discover these templates with `list_agent_profiles` and select one through
-`create_chat`'s `agentProfile` argument. They do not need to copy each setting into a separate launch
-request. Explicit launch settings can override individual saved values.
+Open the model picker in a draft to apply a Personality. You can adjust its model and other settings before sending. A saved system prompt applies when the chat starts. Editing the profile later leaves existing chats alone.
+
+Use the notes to describe the role. For example, assign one profile to review browser behavior and another to check data migrations. An orchestrator can read the available roles with `list_profiles` and pass `profileId` and the provider and model to `create_agent`.
 
 A [custom provider profile](/docs/custom-providers#multiple-profiles) is different: it configures a
 provider endpoint, command, credentials, or model catalog in the host's `agents.providers` map.

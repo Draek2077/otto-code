@@ -1,5 +1,5 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import {
-  mkdtemp,
   mkdir,
   readFile,
   writeFile,
@@ -7,7 +7,6 @@ import {
   lstat,
   link,
   readdir,
-  rm,
   symlink,
 } from "node:fs/promises";
 import path from "node:path";
@@ -35,7 +34,7 @@ vi.mock("node:fs/promises", async (load) => {
 describe("Workflow file ownership", () => {
   let root: string;
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), "otto-workflow-files-"));
+    root = await createTempDir(path.join(tmpdir(), "otto-workflow-files-"), { cleanup: "manual" });
   });
   afterEach(async () => {
     vi.mocked(rename).mockReset();
@@ -45,7 +44,7 @@ describe("Workflow file ownership", () => {
       !path.basename(root).startsWith("otto-workflow-files-")
     )
       throw new Error("Refusing unrelated fixture cleanup");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   });
   test("read discovery creates no directory", async () => {
     const directory = path.join(root, ".otto", "workflows");

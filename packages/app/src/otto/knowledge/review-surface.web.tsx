@@ -6,7 +6,7 @@ import { MarkdownRenderer } from "@/components/markdown/renderer";
 import { Button } from "@/components/ui/button";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { getOverlayRoot, useGlobalWebOverlayLayer } from "@/lib/overlay-root";
+import { getOverlayRoot, useGlobalOverlayLayer } from "@/lib/overlay-root";
 import type { ReviewSelection } from "./review-model";
 import type { ReviewSurfaceProps } from "./review-surface.types";
 import { reviewTextRuns, uniqueReviewSelection, type ReviewTextRun } from "./review-source";
@@ -64,7 +64,7 @@ function AnchoredNote({
   anchor: { left: number; top: number };
 }) {
   const compact = useIsCompactFormFactor();
-  const layer = useGlobalWebOverlayLayer("floating", Boolean(editor) && !compact);
+  const layer = useGlobalOverlayLayer("floating", Boolean(editor) && !compact);
   const frame = useMemo(
     () => ({
       position: "fixed" as const,

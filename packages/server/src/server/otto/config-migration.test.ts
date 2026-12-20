@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { createTempDirSync, removeTempDirSync } from "../../test-utils/temp-dir.js";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,7 +14,9 @@ import { OTTO_CONFIG_BACKUP_FILENAME, OTTO_CONFIG_FILENAME } from "./config-migr
 const homes: string[] = [];
 
 function homeWithConfig(config: unknown): string {
-  const home = mkdtempSync(path.join(tmpdir(), "otto-config-migration-"));
+  const home = createTempDirSync(path.join(tmpdir(), "otto-config-migration-"), {
+    cleanup: "manual",
+  });
   homes.push(home);
   writeFileSync(path.join(home, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   return home;
@@ -24,7 +27,7 @@ function readJson(file: string): Record<string, unknown> {
 }
 
 afterEach(() => {
-  for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
+  for (const home of homes.splice(0)) removeTempDirSync(home);
 });
 
 // The shape Otto 0.9 writes: Paseo keys mixed with Otto-only daemon settings,

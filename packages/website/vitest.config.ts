@@ -3,7 +3,10 @@ import { defineConfig } from "vitest/config";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
-  plugins: [tsConfigPaths()],
+  // OTTO(website): match the site build's alias scope.
+  plugins: [
+    tsConfigPaths({ projects: [fileURLToPath(new URL("./tsconfig.json", import.meta.url))] }),
+  ],
   test: {
     alias: {
       // `cloudflare:workers` only exists inside the Workers runtime; point it

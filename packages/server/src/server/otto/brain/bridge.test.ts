@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -27,7 +28,7 @@ function value(response: unknown): unknown {
 }
 test("the actual daemon bridge reaches a remote unloaded host without starting a model or changing its client home", async () => {
   const parent = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
-  const root = mkdtempSync(path.join(parent, "brain-bridge-"));
+  const root = createTempDirSync(path.join(parent, "brain-bridge-"), { cleanup: "manual" });
   const relative = path.relative(parent, root);
   if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
     throw new Error("Unexpected fixture cleanup path");
@@ -203,7 +204,7 @@ test("the actual daemon bridge reaches a remote unloaded host without starting a
   } finally {
     await bridge.close();
     await host.stop();
-    rmSync(root, { recursive: true, force: true });
+    removeTempDirSync(root);
   }
 });
 test("the actual built-in Brain contribution compiles its client-only renderer bridge", async () => {

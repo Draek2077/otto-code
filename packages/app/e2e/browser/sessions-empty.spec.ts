@@ -1,7 +1,6 @@
 // OTTO(storage): browser fixtures seed the physical Otto storage keys.
 import { randomUUID } from "node:crypto";
-import { metroTest as test } from "../support/fixtures";
-import { expectSessionsEmptyState, openSessions } from "../support/helpers/archive-tab";
+import { expect, metroTest as test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import { buildCreateAgentPreferences, buildSeededHost } from "../support/helpers/daemon-registry";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
@@ -22,8 +21,8 @@ test("Sessions shows an empty placeholder when the host has no history", async (
       endpoint: `127.0.0.1:${daemon.port}`,
       nowIso: new Date().toISOString(),
     });
-    await page.route(/:6767\b/, (route) => route.abort());
-    await page.routeWebSocket(/:6767\b/, async (webSocket) => {
+    await page.route(/:(?:6767|6868)\b/, (route) => route.abort());
+    await page.routeWebSocket(/:(?:6767|6868)\b/, async (webSocket) => {
       await webSocket.close({ code: 1008, reason: "Blocked developer daemon during e2e." });
     });
     await page.addInitScript(
@@ -36,8 +35,10 @@ test("Sessions shows an empty placeholder when the host has no history", async (
     );
 
     await gotoAppShell(page);
-    await openSessions(page);
-    await expectSessionsEmptyState(page);
+    await page.getByTestId("sidebar-history").click();
+    await expect(page).toHaveURL(/\/sessions(?:[/?#]|$)/);
+    await expect(page.getByTestId("sessions-empty")).toContainText("No sessions yet");
+    await expect(page.locator('[data-testid^="agent-row-"]')).toHaveCount(0);
   } finally {
     await workspace?.cleanup();
     await daemon.close();

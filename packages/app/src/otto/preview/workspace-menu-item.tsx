@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { MonitorPlay } from "lucide-react-native";
+import MonitorPlay from "lucide-react-native/icons/monitor-play";
 import { withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { ContextMenuItem } from "@/components/ui/context-menu";

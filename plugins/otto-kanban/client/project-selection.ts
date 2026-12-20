@@ -26,7 +26,9 @@ export function resolveProjectSelection(input: {
   return null;
 }
 
-export function projectHint(params: Record<string, string>): ProjectSelection | null {
+export function projectHint(
+  params: Readonly<Record<string, string | null | undefined>>,
+): ProjectSelection | null {
   return params.projectHostId && params.projectId
     ? { hostId: params.projectHostId, projectId: params.projectId }
     : null;

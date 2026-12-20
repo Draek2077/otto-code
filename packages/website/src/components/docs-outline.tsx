@@ -1,3 +1,4 @@
+// OTTO(website): Keep the reading outline shared by the public and embedded Otto manuals.
 import { useCallback, useEffect, useState } from "react";
 import { type DocHeading } from "~/docs";
 import { openEnclosingExamples } from "~/docs-example-target";

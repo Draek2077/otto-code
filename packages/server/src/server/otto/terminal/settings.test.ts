@@ -1,5 +1,6 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { TerminalSettingsStore } from "./settings.js";
 import { TerminalHost } from "./host.js";
@@ -14,12 +15,12 @@ const homes: string[] = [];
 function home() {
   const directory = path.resolve("../../.tmp/terminal-fixtures");
   mkdirSync(directory, { recursive: true });
-  const created = mkdtempSync(path.join(directory, "home-"));
+  const created = createTempDirSync(path.join(directory, "home-"), { cleanup: "manual" });
   homes.push(created);
   return created;
 }
 afterEach(() => {
-  for (const directory of homes.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of homes.splice(0)) removeTempDirSync(directory);
 });
 describe("host terminal preferences", () => {
   it("accepts future host preference fields without accepting unknown writes", () => {

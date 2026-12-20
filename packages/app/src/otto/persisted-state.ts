@@ -41,6 +41,9 @@ export function parseOttoPersistedState<T>(name: string, value: unknown, schema:
 
 function mergeUnknownFields(previous: unknown, projected: unknown, next: unknown): unknown {
   if (record(previous) && record(projected) && record(next)) {
+    // A draft promoted to a chat, or a tab retargeted to another panel, must
+    // never inherit fields from the previous target.
+    if (typeof projected.kind === "string" && projected.kind !== next.kind) return next;
     return Object.fromEntries([
       ...Object.entries(previous).filter(([key]) => !Object.hasOwn(projected, key)),
       ...Object.entries(next).map(([key, value]) => [
@@ -52,10 +55,22 @@ function mergeUnknownFields(previous: unknown, projected: unknown, next: unknown
   if (Array.isArray(previous) && Array.isArray(projected) && Array.isArray(next)) {
     return next.map((value) => {
       if (!record(value)) return value;
-      const idKey = ["id", "browserId", "agentId", "workspaceId", "serverId"].find(
+      const idKey = ["id", "tabId", "browserId", "agentId", "workspaceId", "serverId"].find(
         (key) => typeof value[key] === "string",
       );
-      if (!idKey) return value;
+      if (!idKey) {
+        // Split-node arrays carry their stable identity one level deeper.
+        const kind = value.kind;
+        if (kind !== "pane" && kind !== "group") return value;
+        const node = value[kind];
+        if (!record(node) || typeof node.id !== "string") return value;
+        const matches = (item: unknown) => {
+          if (!record(item) || item.kind !== kind) return false;
+          const candidate = item[kind];
+          return record(candidate) && candidate.id === node.id;
+        };
+        return mergeUnknownFields(previous.find(matches), projected.find(matches), value);
+      }
       return mergeUnknownFields(
         previous.find((item) => record(item) && item[idKey] === value[idKey]),
         projected.find((item) => record(item) && item[idKey] === value[idKey]),

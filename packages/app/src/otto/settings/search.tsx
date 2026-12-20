@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { ScrollView, Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,12 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { SearchField } from "@/components/ui/search-field";
 import type { AppSettings } from "@/hooks/use-settings";
 import type { SettingsView } from "@/navigation/settings-navigation";
-import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
+import { useSidebarArrangement, useSidebarLayout, sidebarPlaces } from "@/sidebar-nav";
+import { buildShortcutSections } from "@/core-actions";
+import { getDisplayPlatform, useKeybindings } from "@/keyboard";
+import { useInstalledPlugins } from "@/plugins/registry";
+import { usePluginShortcutSections } from "@/plugins/shortcuts";
+import type { useSettingsSidebarScroll } from "@/navigation/settings-presentation";
 import type { HostFeatureName } from "@/runtime/host-features";
 import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
@@ -43,9 +48,10 @@ export function useSettingsSearch({
   const flags = useSessionStore((state) =>
     serverId ? state.sessions[serverId]?.serverInfo?.features : undefined,
   );
-  const { items: header } = useSidebarNavItems("header");
-  const { items: footer } = useSidebarNavItems("footer");
+  const { arrangement } = useSidebarArrangement(useSidebarLayout());
   const visualizer = visualizerEnabled(settings);
+  const bindings = useKeybindings();
+  const pluginSections = usePluginShortcutSections(useInstalledPlugins());
   const { promptSuggestionsEnabled: suggestions, vimKeybindings: vim } = settings;
   const rows = useMemo(() => {
     const features = new Set<HostFeatureName>();
@@ -54,7 +60,13 @@ export function useSettingsSearch({
     }
     return settingsCatalog({
       t,
-      sidebar: [...header, ...footer],
+      sidebar: sidebarPlaces(arrangement).flatMap((place) => place.entries.map(({ item }) => item)),
+      shortcuts: buildShortcutSections({
+        bindings,
+        platform: getDisplayPlatform(),
+        translate: t,
+        sections: pluginSections,
+      }),
       sections,
       plugins,
       desktop,
@@ -66,8 +78,9 @@ export function useSettingsSearch({
     });
   }, [
     t,
-    header,
-    footer,
+    arrangement,
+    bindings,
+    pluginSections,
     sections,
     plugins,
     desktop,
@@ -112,7 +125,7 @@ function Result({
   offline: boolean;
 }) {
   // Host appearance belongs to the app. The remaining host rows need a live page.
-  const needsHost = row.plugin || (row.label && row.section !== "host");
+  const needsHost = row.plugin || (row.label && row.section !== "hosts");
   const disabled = Boolean(row.unavailable || (offline && needsHost));
   const press = useCallback(() => select(row), [row, select]);
   const state = useMemo(() => ({ disabled }), [disabled]);
@@ -142,12 +155,16 @@ function Result({
 
 export function SettingsSearchMenu({
   search,
+  guardNavigation,
+  sidebarScroll,
   wide,
   hostName,
   addHost,
   children,
 }: {
   search: SettingsSearchState;
+  guardNavigation: (navigate: () => void) => void;
+  sidebarScroll: ReturnType<typeof useSettingsSidebarScroll>;
   wide: boolean;
   hostName?: string;
   addHost(): void;
@@ -156,7 +173,7 @@ export function SettingsSearchMenu({
   const router = useRouter();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const scroll = useRef<ScrollView>(null);
+  const scroll = sidebarScroll.ref;
   const { rows, serverId, autoFocus } = search;
   const connected = useHostRuntimeIsConnected(serverId ?? "");
   const groups = useMemo(() => {
@@ -173,10 +190,13 @@ export function SettingsSearchMenu({
     }
     return grouped;
   }, [query, rows, t, hostName]);
-  const change = useCallback((text: string) => {
-    setQuery(text);
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  }, []);
+  const change = useCallback(
+    (text: string) => {
+      setQuery(text);
+      scroll.current?.scrollTo({ y: 0, animated: false });
+    },
+    [scroll],
+  );
   const select = useCallback(
     (item: SettingResult) => {
       const destination = settingDestination(item, serverId);
@@ -184,10 +204,12 @@ export function SettingsSearchMenu({
         if (!serverId && item.scope === "Host" && !item.unavailable) addHost();
         return;
       }
-      if (wide) router.replace(destination);
-      else router.push(destination);
+      guardNavigation(() => {
+        if (wide) router.replace(destination);
+        else router.push(destination);
+      });
     },
-    [addHost, serverId, router, wide],
+    [addHost, guardNavigation, serverId, router, wide],
   );
   let body = children;
   if (query.trim()) {
@@ -234,7 +256,7 @@ export function SettingsSearchMenu({
       </View>
       {wide ? (
         <ScrollView
-          ref={scroll}
+          {...sidebarScroll}
           style={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

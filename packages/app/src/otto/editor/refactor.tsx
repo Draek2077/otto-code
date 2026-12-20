@@ -27,7 +27,11 @@ export function useEditorRefactor(surface: EditorSurface, active: boolean) {
     form.submit((text) => {
       const draftId = generateDraftId();
       useDraftStore.getState().saveDraftInput({
-        draftKey: buildDraftStoreKey({ serverId: pane.serverId, agentId: draftId, draftId }),
+        draftKey: buildDraftStoreKey({
+          serverId: pane.workspace.serverId,
+          agentId: draftId,
+          draftId,
+        }),
         draft: { text, attachments: [] },
       });
       pane.openTab({ kind: "draft", draftId });

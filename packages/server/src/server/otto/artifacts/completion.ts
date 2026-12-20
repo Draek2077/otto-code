@@ -83,7 +83,7 @@ export function createArtifactCompletion<T>(
         cwd: request.cwd,
         provider: candidate.provider,
         requestedMode: undefined,
-        featureValues: undefined,
+        providerOptions: undefined,
         parent: null,
         unattended: true,
       });

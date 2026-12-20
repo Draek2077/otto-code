@@ -9,13 +9,16 @@ import { SettingsRow, SettingsCollapsibleRow } from "@/components/settings";
 import { matchingSettings, settingsCatalog } from "./search-catalog";
 import { SettingsPage } from "./search";
 import { HOST_SECTION_SLUGS, SETTINGS_SECTION_SLUGS } from "@/utils/host-routes";
-import { i18n } from "@/i18n/i18next";
+import { i18n, loadLocale } from "@/i18n/i18next";
 import SettingsIndexRoute from "@/app/settings";
 import SettingsSectionRoute from "@/app/settings/[section]";
 import SettingsHostRoute from "@/app/settings/hosts/[serverId]/[hostSection]";
 import { visualizerPreferenceDefaults } from "../visualizer/preferences";
 
 void i18n;
+vi.mock("react-native-keyboard-controller", async () => ({
+  KeyboardAwareScrollView: (await import("react-native")).ScrollView,
+}));
 vi.mock("lucide-react-native", async (original) => ({
   ...(await original<typeof import("lucide-react-native")>()),
   ...Object.fromEntries(
@@ -30,6 +33,7 @@ const f = vi.hoisted(() => ({
   desktop: false,
   connected: true,
   loading: false,
+  addHost: vi.fn(),
   params: {} as Record<string, string>,
   plugins: [] as unknown[],
   features: new Set<string>(),
@@ -56,10 +60,39 @@ vi.mock("react-native", async (original) => ({
 vi.mock("expo-router", () => ({
   useLocalSearchParams: () => f.params,
   useRouter: () => f,
+  useNavigation: () => ({ dispatch: vi.fn() }),
+  usePathname: () => "/settings",
   router: f,
   Redirect: ({ href }: { href: string }) => <span>{href}</span>,
 }));
-vi.mock("@react-navigation/native", () => ({ useFocusEffect: () => {} }));
+vi.mock("expo-router/react-navigation", () => ({
+  useFocusEffect: () => {},
+  usePreventRemove: () => {},
+}));
+vi.mock("@/screens/lazy-settings-screen", async () => {
+  const { default: SettingsScreen } = await import("@/screens/settings-screen");
+  const { ActionRegistryProvider } = await import("@/actions");
+  const { KeybindingRegistryProvider } = await import("@/keyboard");
+  const { createCoreRegistries } = await import("@/core-actions");
+  const { scopes, actions, keybindings } = createCoreRegistries();
+  const onContentLayout = vi.fn();
+  return {
+    LazySettingsScreen: ({ view }: Pick<React.ComponentProps<typeof SettingsScreen>, "view">) => (
+      <ActionRegistryProvider actions={actions} scopes={scopes}>
+        <KeybindingRegistryProvider keybindings={keybindings}>
+          <SettingsScreen view={view} onContentLayout={onContentLayout} />
+        </KeybindingRegistryProvider>
+      </ActionRegistryProvider>
+    ),
+  };
+});
+vi.mock("@/hosts/add-host", () => ({ useAddHost: () => f.addHost }));
+vi.mock("@/keyboard", async (original) => ({
+  ...(await original<typeof import("@/keyboard")>()),
+  useHardwareKeyboardPresent: () => !f.compact,
+}));
+vi.mock("@/plugins/shortcuts", () => ({ usePluginShortcutSections: () => [] }));
+vi.mock("@/onboarding", () => ({ useOpenOnboarding: () => null }));
 vi.mock("@/app/_layout", () => ({}));
 vi.mock("@/components/host-route-bootstrap-boundary", () => ({
   HostRouteBootstrapBoundary: ({ children }: React.PropsWithChildren) => children,
@@ -77,6 +110,7 @@ vi.mock("@/hooks/use-settings", () => ({
 }));
 vi.mock("@/runtime/host-runtime", () => ({
   useHosts: () => f.hosts,
+  getHostRuntimeStore: () => ({ getSnapshot: () => null, subscribe: () => () => {} }),
   useHostRuntimeIsConnected: () => f.connected,
 }));
 vi.mock("@/runtime/host-features", () => ({
@@ -86,28 +120,39 @@ vi.mock("@/plugins/registry", () => ({ useInstalledPlugins: () => f.plugins }));
 vi.mock("@/hooks/use-is-local-daemon", () => ({ useLocalDaemonServerId: () => null }));
 vi.mock("@/stores/navigation-active-workspace-store", () => ({
   useLastWorkspaceSelection: () => null,
+  navigateToLastWorkspace: vi.fn(),
 }));
 vi.mock("@/contexts/voice-context", () => ({ useVoiceAudioEngineOptional: () => null }));
-vi.mock("@/utils/app-version", () => ({ resolveAppVersion: () => "fixture" }));
-vi.mock("@/desktop/host", () => ({
+vi.mock("@/utils/app-version", async (original) => ({
+  ...(await original<typeof import("@/utils/app-version")>()),
+  resolveAppVersion: () => "fixture",
+}));
+vi.mock("@/desktop/host", async (original) => ({
+  ...(await original<typeof import("@/desktop/host")>()),
   isElectronRuntime: () => f.desktop,
   isElectronRuntimeMac: () => false,
 }));
 vi.mock("@/desktop/hooks/use-enable-built-in-daemon-option", () => ({
   useEnableBuiltInDaemonOption: () => ({ visible: false }),
 }));
-vi.mock("@/utils/desktop-window", () => ({
+vi.mock("@/utils/desktop-window", async (original) => ({
+  ...(await original<typeof import("@/utils/desktop-window")>()),
   WindowChromeRegion: ({ children }: React.PropsWithChildren) => children,
   WindowChromeSafeArea: () => null,
 }));
-vi.mock("@/components/desktop/titlebar-drag-region", () => ({ TitlebarDragRegion: () => null }));
+vi.mock("@/components/desktop/titlebar-drag-surface", () => ({
+  TitlebarDragSurface: ({ children }: React.PropsWithChildren) => children,
+}));
+vi.mock("@/devices", () => ({ PairDeviceHeaderAction: () => null }));
 vi.mock("@/components/headers/back-header", () => ({ BackHeader: () => null }));
 vi.mock("@/components/headers/menu-header", () => ({ MenuHeader: () => null }));
 vi.mock("@/components/sidebar/sidebar-header-row", () => ({ SidebarHeaderRow: () => null }));
 vi.mock("@/components/hosts/host-picker", () => ({ HostPicker: () => null }));
 vi.mock("@/components/host-status-dot", () => ({ HostStatusDot: () => null }));
 vi.mock("@/components/ui/combobox-trigger", () => ({ ComboboxTrigger: () => null }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: React.PropsWithChildren) => children,
   DropdownMenuContent: () => null,
@@ -122,13 +167,6 @@ vi.mock("@/components/ui/switch", () => ({
 vi.mock("@/components/settings/headings/settings-info-tip", () => ({
   SettingsInfoTip: () => null,
 }));
-vi.mock("@/components/add-host-method-modal", () => ({
-  AddHostMethodModal: ({ visible }: { visible: boolean }) =>
-    visible ? <span>Add a host</span> : null,
-}));
-vi.mock("@/components/add-host-modal", () => ({ AddHostModal: () => null }));
-vi.mock("@/components/add-remote-ssh-host-modal", () => ({ AddRemoteSshHostModal: () => null }));
-vi.mock("@/components/pair-link-modal", () => ({ PairLinkModal: () => null }));
 vi.mock("@/screens/settings/host-page", () => ({
   HostWorkspacesPage: () => <SettingsRow label="Automatic Git fetch" />,
 }));
@@ -136,12 +174,20 @@ vi.mock("@/screens/settings/plugins-page", () => ({}));
 vi.mock("@/screens/settings/metadata-generation-page", () => ({}));
 vi.mock("@/screens/projects-screen", () => ({}));
 vi.mock("@/screens/project-settings-screen", () => ({}));
-vi.mock("@/plugins/settings", () => ({
-  PluginSettingsContent: () => (
-    <SettingsCollapsibleRow label="Live voice recognition" testID="advanced">
-      <SettingsRow label="Turn detection" />
-    </SettingsCollapsibleRow>
-  ),
+vi.mock("@/plugins/gallery", () => ({
+  PluginGalleryMenu: () => null,
+  PluginPage: ({
+    serverId,
+    subject,
+  }: React.ComponentProps<typeof import("@/plugins/gallery").PluginPage>) =>
+    serverId === "test" &&
+    subject.kind === "installed" &&
+    subject.pluginId === "otto-speech" &&
+    subject.screenId === "speech" ? (
+      <SettingsCollapsibleRow label="Live voice recognition" testID="advanced">
+        <SettingsRow label="Turn detection" />
+      </SettingsCollapsibleRow>
+    ) : null,
 }));
 vi.mock("@/screens/settings/appearance/appearance-section", () => ({
   AppearanceSection: () => null,
@@ -178,20 +224,23 @@ vi.mock("@/desktop/components/integrations-section", () => ({ IntegrationsSectio
 vi.mock("@/desktop/updates/use-desktop-app-updater", () => ({}));
 vi.mock("@/components/community-links", () => ({}));
 vi.mock("@/stores/session-store", () => ({
-  useSessionStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      sessions: {
-        test: {
-          serverInfo: {
-            features: Object.fromEntries(Array.from(f.features, (key) => [key, true])),
+  useSessionStore: Object.assign(
+    (selector: (state: unknown) => unknown) =>
+      selector({
+        sessions: {
+          test: {
+            serverInfo: {
+              features: Object.fromEntries(Array.from(f.features, (key) => [key, true])),
+            },
           },
         },
-      },
-    }),
+      }),
+    { getState: () => ({ sessions: {} }), subscribe: () => () => {} },
+  ),
 }));
-vi.mock("@/diagnostics/store", () => ({}));
+vi.mock("@/diagnostics/store", () => ({ useAppDiagnosticStore: () => vi.fn() }));
 vi.mock("@/changelog", () => ({}));
-vi.mock("@/utils/confirm-dialog", () => ({}));
+vi.mock("@/utils/confirm-dialog", () => ({ confirmDialog: vi.fn() }));
 
 beforeEach(() => {
   vi.stubGlobal("React", React);
@@ -256,6 +305,8 @@ function plugin(id: string, screenId: string, title: string, serverId = "test") 
     id,
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
+    i18n: { resolve: (value: string) => value },
+    locale: "en",
     settingsScreens: [{ id: screenId, title }],
   };
 }
@@ -268,7 +319,7 @@ it("holds focus through typing, changing matches and empty results, then clears 
   view.rerender(<SettingsSectionRoute />);
   const input = screen.getByLabelText<HTMLInputElement>("Search settings");
   expect(document.activeElement).toBe(input);
-  const original = screen.getByText("Default send");
+  const original = screen.getByText(i18n.t("settings.general.language.label"));
   for (const text of ["c", "co", "CODE", "CODE   font", "font   CODE", ' "code font"  ']) {
     expect(search(text)).toBe(input);
     expect(input.value).toBe(text);
@@ -288,7 +339,7 @@ it("holds focus through typing, changing matches and empty results, then clears 
   expect(input.value).toBe("");
   expect(document.activeElement).toBe(input);
   expect(screen.queryByTestId("settings-search-results")).toBeNull();
-  expect(screen.getByText("Default send")).toBe(original);
+  expect(screen.getByText(i18n.t("settings.general.language.label"))).toBe(original);
   expect(f.replace).not.toHaveBeenCalled();
 });
 
@@ -351,9 +402,11 @@ it("scopes a compact plugin hit to the selected host and reveals its collapsed t
   expect(f.replace).not.toHaveBeenCalled();
   f.params = route.params;
   view.rerender(<PluginSettingsRoute />);
-  expect(screen.getByTestId("advanced-toggle").getAttribute("aria-expanded")).toBe("true");
+  expect(
+    within(screen.getByTestId("advanced-toggle")).getByRole("button").getAttribute("aria-expanded"),
+  ).toBe("true");
   expect(screen.getByTestId("settings-search-highlight").textContent).toBe("Turn detection");
-  fireEvent.click(screen.getByTestId("advanced-toggle"));
+  fireEvent.click(within(screen.getByTestId("advanced-toggle")).getByRole("button"));
   expect(screen.queryByText("Turn detection")).toBeNull();
 });
 
@@ -364,12 +417,20 @@ it("opens the real diff preview group only for its own row and leaves normal nav
   expect(f.replace).toHaveBeenCalledWith("/settings/editor?setting=preview-diff");
   f.params = { section: "editor", setting: "app-general-general-language" };
   view.rerender(<SettingsSectionRoute />);
-  expect(screen.getByTestId("diff-preview-toggle").getAttribute("aria-expanded")).toBe("false");
+  expect(
+    within(screen.getByTestId("diff-preview-toggle"))
+      .getByRole("button")
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
   expect(screen.queryByTestId("settings-search-highlight")).toBeNull();
   f.params = { section: "editor", setting: "preview-diff" };
   view.rerender(<SettingsSectionRoute />);
   expect(screen.getByTestId("settings-search-highlight").textContent).toBe("Preview renderer");
-  expect(screen.getByTestId("diff-preview-toggle").getAttribute("aria-expanded")).toBe("true");
+  expect(
+    within(screen.getByTestId("diff-preview-toggle"))
+      .getByRole("button")
+      .getAttribute("aria-expanded"),
+  ).toBe("true");
 });
 
 it("follows Host capabilities, exact host identity and an offline change", () => {
@@ -454,7 +515,7 @@ it("opens the add-host choice for a host category when no host is registered", (
   render(<SettingsSectionRoute />);
   search("providers");
   fireEvent.click(results().getByTestId("settings-search-result-section-providers"));
-  expect(screen.getByText("Add a host").textContent).toBe("Add a host");
+  expect(f.addHost).toHaveBeenCalledTimes(1);
   expect(f.replace).not.toHaveBeenCalled();
 });
 
@@ -522,7 +583,8 @@ it("targets the current Visualizer row and updates focus when the setting change
   expect(document.activeElement).toBe(screen.getByTestId("settings-search-highlight"));
 });
 
-it("finds a localized title while keeping the destination stable", () => {
+it("finds a localized title while keeping the destination stable", async () => {
+  await loadLocale("fr");
   const rows = settingsCatalog({
     t: i18n.getFixedT("fr"),
     desktop: false,
@@ -576,6 +638,7 @@ it("waits for a late storage row and does not focus a second project override wi
 
 it("indexes each desktop and host category once with resolved titles and descriptions", () => {
   f.desktop = true;
+  f.features.add("mcpServer");
   render(<SettingsSectionRoute />);
   const categories = new Set<string>();
   for (const scope of ["desktop", "app", "host"]) {

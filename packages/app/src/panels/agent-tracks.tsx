@@ -1,28 +1,35 @@
-import { memo, useCallback, useEffect, type ReactElement } from "react";
 import {
   ContextHealthPill,
   useComposerContextHealth,
 } from "@/otto/context-management/health-track"; // OTTO(context-health): owned observer and pill, existing composer bar.
+import type { AgentAddress } from "@getpaseo/protocol/addresses";
+import { isAgentBusy, isAgentTurnRunning } from "@getpaseo/protocol/agent-state-bucket";
+import { memo, useCallback, useMemo, useRef, type ReactElement } from "react";
+import type { View } from "react-native";
+import { BackgroundWorkTrack, createHostBackgroundWorkModel } from "@/background-work";
 import { WorkspaceDiffStatPill } from "@/composer/diff-stat-pill";
-import { useWorkspaceHasDiffStat } from "@/composer/workspace-diff-stat";
 import { AgentTaskList } from "@/composer/task-list";
 import { ComposerTrackBar } from "@/composer/tracks";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { usePaneContext } from "@/panels/pane-context";
 import { useSettings } from "@/hooks/use-settings";
-import { PluginComposerPills } from "@/plugins";
-import { useSessionStore } from "@/stores/session-store";
+import { PluginComposerPillItems, PluginComposerPills } from "@/plugins";
+import { AgentHeartbeatsTrack } from "@/schedules/agent-heartbeats-track";
+import { selectAgentTurnPresentation, useSessionStore } from "@/stores/session-store";
 import {
-  type ArchiveFinishedStatus,
+  useArchiveFinishedSubagents,
+  useArchiveProviderSubagent,
   useArchiveSubagent,
   useDetachSubagent,
-  useSubagentOpensInSheet,
-  type SubagentRow,
+  useSubagentSheetTab,
+  useSubagentsForParent,
 } from "@/subagents";
+import { ParentAgentPill } from "@/subagents/parent";
 import { SubagentsTrack } from "@/subagents/track";
+import { isInOtherWorkspace } from "@/subagents/workspace-meta";
 import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
+import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
 
@@ -34,63 +41,77 @@ import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
  * transcript. Each pill owns its action while tab placement stays behind the workspace boundary.
  */
 export const AgentTracks = memo(function AgentTracks({
-  serverId,
-  workspaceId,
   agentId,
-  cwd,
-  subagentRows,
-  tasks,
-  archiveFinishedStatus,
-  onArchiveFinished,
-  hasPluginComposerPills,
-  onContextHealthVisibility,
+  parentAgentId,
 }: {
-  serverId: string;
-  workspaceId: string;
   agentId: string;
-  cwd: string;
-  subagentRows: SubagentRow[];
-  tasks: TodoEntry[] | undefined;
-  archiveFinishedStatus: ArchiveFinishedStatus;
-  onArchiveFinished: () => void;
-  hasPluginComposerPills: boolean;
-  onContextHealthVisibility(visible: boolean): void; // OTTO(context-health): reserve transcript clearance only for a visible warning.
-}): ReactElement | null {
-  const { tabId } = usePaneContext();
+  parentAgentId: string | null;
+}): ReactElement {
+  const { workspace, tabId } = usePaneContext();
+  const { serverId, workspaceId } = workspace;
   const health = useComposerContextHealth(serverId, workspaceId, agentId); // OTTO(context-health)
-  const hasHealth = health.warning !== null;
-  useEffect(() => {
-    onContextHealthVisibility(hasHealth);
-    return () => onContextHealthVisibility(false);
-  }, [hasHealth, onContextHealthVisibility]); // OTTO(context-health)
-  const hasWorkspaceDiffStat = useWorkspaceHasDiffStat(serverId, workspaceId);
+  const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
+  const tasks = useSessionStore((state): TodoEntry[] | undefined =>
+    state.sessions[serverId]?.agentTasks.get(agentId),
+  );
+  const archiveFinishedSubagents = useArchiveFinishedSubagents({
+    serverId,
+    parentAgentId: agentId,
+    rows: subagentRows,
+  });
+  const backgroundWorkSummary = useSessionStore((state) => {
+    const session = state.sessions[serverId];
+    const agent = session?.agents.get(agentId) ?? session?.agentDetails.get(agentId);
+    return agent?.backgroundWork;
+  });
+  // The same turn state the tab reads, so a follow-up being sent turns both marks to running.
+  const backgroundWorkBucket = useSessionStore((state) => {
+    const session = state.sessions[serverId];
+    const agent = session?.agents.get(agentId) ?? session?.agentDetails.get(agentId);
+    const turnRunning =
+      selectAgentTurnPresentation(session, agentId).isActive ||
+      isAgentTurnRunning({ status: agent?.status });
+    if (turnRunning) return "running";
+    return agent && isAgentBusy(agent) ? "waiting" : null;
+  });
+  const backgroundModel = useMemo(
+    () => createHostBackgroundWorkModel(serverId, agentId),
+    [serverId, agentId],
+  );
   const isCompact = useIsCompactFormFactor();
   const openInSidePane = useSettings((settings) => settings.openInSidePane);
-  const workspaceKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
   const canDetachSubagents = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.agentDetach === true,
   );
-  const archiveSubagent = useArchiveSubagent({ serverId });
-  const detachSubagent = useDetachSubagent({ serverId });
+  const archiveSubagent = useArchiveSubagent();
+  const archiveProviderSubagent = useArchiveProviderSubagent(serverId);
+  const detachSubagent = useDetachSubagent();
   const openSubagentTarget = useCallback(
     (target: WorkspaceTabTarget) => {
       openPreferredWorkspaceTarget({
-        workspaceKey,
+        workspaceKey: workspace.key,
         target,
         source: "subagents",
         preferences: openInSidePane,
         parentTabId: tabId,
       });
     },
-    [openInSidePane, tabId, workspaceKey],
+    [openInSidePane, tabId, workspace.key],
   );
   const handleOpenSubagent = useCallback(
-    (subagentId: string) => {
-      const session = useSessionStore.getState().sessions[serverId];
+    ({ serverId: targetServerId, agentId: subagentId }: AgentAddress) => {
+      const session = useSessionStore.getState().sessions[targetServerId];
       const agent = session?.agents.get(subagentId) ?? session?.agentDetails.get(subagentId);
       // A subagent in another workspace lives in that workspace's tabs.
-      if (agent?.workspaceId && agent.workspaceId !== workspaceId) {
-        navigateToAgent({ serverId, agentId: subagentId });
+      if (
+        isInOtherWorkspace({
+          serverId,
+          workspaceId,
+          rowServerId: targetServerId,
+          rowWorkspaceId: agent?.workspaceId,
+        })
+      ) {
+        navigateToAgent({ serverId: targetServerId, agentId: subagentId });
         return;
       }
       openSubagentTarget({ kind: "agent", agentId: subagentId });
@@ -98,39 +119,27 @@ export const AgentTracks = memo(function AgentTracks({
     [openSubagentTarget, serverId, workspaceId],
   );
   const handleOpenProviderSubagent = useCallback(
-    (parentAgentId: string, subagentId: string) => {
-      openSubagentTarget({ kind: "provider_subagent", parentAgentId, subagentId });
+    (ownerAgentId: string, subagentId: string) => {
+      openSubagentTarget({
+        kind: "provider_subagent",
+        parentAgentId: ownerAgentId,
+        subagentId,
+      });
     },
     [openSubagentTarget],
   );
-  const opensInSheet = useSubagentOpensInSheet(workspaceKey);
+  const sheetTabFor = useSubagentSheetTab(workspace.key, tabId);
+  const trackViewportRef = useRef<View | null>(null);
   const handleOpenChanges = useCallback(() => {
-    if (!workspaceKey) {
-      return;
-    }
     openComposerChanges({
       isCompact,
-      workspaceKey,
-      checkout: { serverId, cwd, isGit: true },
+      workspaceKey: workspace.key,
       preferences: openInSidePane,
     });
-  }, [cwd, isCompact, openInSidePane, serverId, workspaceKey]);
-
-  if (
-    !hasWorkspaceDiffStat &&
-    !hasHealth && // OTTO(context-health)
-    !hasAgentTracks({
-      subagentRows,
-      tasks,
-      archiveFinishedStatus,
-      hasPluginComposerPills,
-    })
-  ) {
-    return null;
-  }
+  }, [isCompact, openInSidePane, workspace.key]);
 
   return (
-    <ComposerTrackBar>
+    <ComposerTrackBar trackViewportRef={trackViewportRef}>
       {health.warning ? (
         <ContextHealthPill
           serverId={serverId}
@@ -139,17 +148,32 @@ export const AgentTracks = memo(function AgentTracks({
           report={health.report}
         />
       ) : null}
+      <BackgroundWorkTrack
+        model={backgroundModel}
+        summary={backgroundWorkSummary}
+        bucket={backgroundWorkBucket}
+      />
+      <AgentHeartbeatsTrack serverId={serverId} agentId={agentId} />
+      {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
       <AgentTaskList tasks={tasks} />
       <SubagentsTrack
         serverId={serverId}
+        workspaceId={workspaceId}
         rows={subagentRows}
         onOpenSubagent={handleOpenSubagent}
         onOpenProviderSubagent={handleOpenProviderSubagent}
-        opensInSheet={opensInSheet}
+        sheetTabFor={sheetTabFor}
         onArchiveSubagent={archiveSubagent}
-        onArchiveFinished={onArchiveFinished}
-        archiveFinishedStatus={archiveFinishedStatus}
+        onArchiveProviderSubagent={archiveProviderSubagent}
+        onArchiveFinished={archiveFinishedSubagents.archiveFinished}
+        archiveFinishedStatus={archiveFinishedSubagents.status}
         onDetachSubagent={canDetachSubagents ? detachSubagent : undefined}
+      />
+      <PluginComposerPillItems
+        serverId={serverId}
+        workspaceId={workspaceId}
+        agentId={agentId}
+        fallbackAnchorRef={trackViewportRef}
       />
       <PluginComposerPills
         serverId={serverId}
@@ -165,22 +189,3 @@ export const AgentTracks = memo(function AgentTracks({
     </ComposerTrackBar>
   );
 });
-
-export function hasAgentTracks({
-  subagentRows,
-  tasks,
-  archiveFinishedStatus,
-  hasPluginComposerPills = false,
-}: {
-  subagentRows: readonly SubagentRow[];
-  tasks: readonly TodoEntry[] | undefined;
-  archiveFinishedStatus: ArchiveFinishedStatus;
-  hasPluginComposerPills?: boolean;
-}): boolean {
-  return (
-    subagentRows.length > 0 ||
-    Boolean(tasks?.length) ||
-    archiveFinishedStatus.kind !== "idle" ||
-    hasPluginComposerPills
-  );
-}

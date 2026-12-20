@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from "react";
-import { PanelsTopLeft } from "lucide-react-native";
+import PanelsTopLeft from "lucide-react-native/icons/panels-top-left";
 import { withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { ContextMenuItem } from "@/components/ui/context-menu";

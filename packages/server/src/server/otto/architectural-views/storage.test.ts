@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -26,12 +27,12 @@ afterEach(async () => {
     const relative = path.relative(path.resolve(fixtures), path.resolve(root));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped its root");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(fixtures, { recursive: true });
-  const root = await mkdtemp(path.join(fixtures, "store-"));
+  const root = await createTempDir(path.join(fixtures, "store-"), { cleanup: "manual" });
   owners.push(root);
   const store: ViewStore = {
     projectId: "project-a",

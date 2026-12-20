@@ -9,7 +9,7 @@ import type { WorkspaceGitFetchResult } from "../../workspace-git-fetch.js";
 interface FetchTarget {
   repoGitRoot: string;
   closed: boolean;
-  intervalId: ReturnType<typeof setInterval> | null;
+  intervalId?: ReturnType<typeof setInterval> | null;
 }
 interface FetchOperation<T> {
   promise: Promise<WorkspaceGitFetchResult>;
@@ -26,6 +26,7 @@ export class GitFetchControl<T extends FetchTarget> {
   private closed = false;
   constructor(
     private readonly ports: {
+      changed?(): void;
       active(target: T): boolean;
       run(target: T): Promise<WorkspaceGitFetchResult>;
       report(error: unknown, target: T): void;
@@ -71,6 +72,12 @@ export class GitFetchControl<T extends FetchTarget> {
     target.intervalId = setInterval(() => this.tick(target), this.policy.intervalSeconds * 1000);
     target.intervalId.unref?.();
   }
+  get enabled() {
+    return this.policy.enabled;
+  }
+  get intervalMs() {
+    return this.policy.intervalSeconds * 1000;
+  }
   setPolicy(policy: GitFetchPreferences) {
     if (
       policy.enabled === this.policy.enabled &&
@@ -78,6 +85,7 @@ export class GitFetchControl<T extends FetchTarget> {
     )
       return;
     this.policy = { ...policy };
+    this.ports.changed?.();
     // Changing a preference re-arms the existing cadence, never launches a fetch.
     for (const target of this.eligible) this.schedule(target);
   }

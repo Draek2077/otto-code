@@ -120,4 +120,35 @@ describe("desktop-updates helpers", () => {
     );
     expect(buildMacAppleSiliconDownloadUrl(null)).toBeNull();
   });
+
+  it("uses the Otto Beta tag for an unsigned Apple Silicon download", async () => {
+    const { buildMacAppleSiliconDownloadUrl } = await loadModuleForPlatform("web");
+
+    expect(buildMacAppleSiliconDownloadUrl("0.10.0-beta.1")).toBe(
+      "https://github.com/Draek2077/otto-code/releases/download/v0.10.0-beta.1/Otto-0.10.0-beta.1-arm64-unsigned.dmg",
+    );
+  });
+
+  it("links Beta changes to the installed Beta tag and falls back to releases while on Stable", async () => {
+    const { buildBetaChangesUrl } = await loadModuleForPlatform("web");
+
+    expect(buildBetaChangesUrl("0.21.8-beta.1801")).toBe(
+      "https://github.com/Draek2077/otto-code/releases/tag/v0.21.8-beta.1801",
+    );
+    expect(buildBetaChangesUrl("v0.21.8-beta.1801")).toBe(
+      "https://github.com/Draek2077/otto-code/releases/tag/v0.21.8-beta.1801",
+    );
+    expect(buildBetaChangesUrl("0.21.7")).toBe("https://github.com/Draek2077/otto-code/releases");
+    expect(buildBetaChangesUrl(null)).toBe("https://github.com/Draek2077/otto-code/releases");
+  });
+
+  it("tells a Stable user still running a Beta that it stays until Stable catches up", async () => {
+    const { resolveReleaseChannelStatus } = await loadModuleForPlatform("web");
+
+    expect(resolveReleaseChannelStatus("stable", "0.21.3")).toBe("stable");
+    expect(resolveReleaseChannelStatus("beta", "0.21.3")).toBe("beta");
+    expect(resolveReleaseChannelStatus("beta", "0.21.4-beta.1401")).toBe("beta");
+    expect(resolveReleaseChannelStatus("stable", "0.21.4-beta.1401")).toBe("leavingBeta");
+    expect(resolveReleaseChannelStatus("stable", null)).toBe("stable");
+  });
 });

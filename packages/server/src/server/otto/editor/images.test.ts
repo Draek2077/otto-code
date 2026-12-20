@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { EditorImageWrites } from "./images.js";
@@ -10,7 +11,7 @@ const png =
 async function fixture() {
   const base = path.resolve("../../.tmp/editor-image-fixtures");
   await mkdir(base, { recursive: true });
-  const owned = await mkdtemp(path.join(base, "paste-"));
+  const owned = await createTempDir(path.join(base, "paste-"), { cleanup: "manual" });
   const root = path.join(owned, "workspace");
   await mkdir(root);
   const file = path.join(root, "readme.md");
@@ -49,7 +50,7 @@ describe("Markdown assets on the selected host", () => {
       expect(await readdir(path.join(f.root, "assets"))).toHaveLength(2);
       expect(await readFile(f.file, "utf8")).toBe("# Document\n");
     } finally {
-      await rm(f.owned, { recursive: true, force: true });
+      await removeTempDir(f.owned);
     }
   });
   it("refuses malformed images and released demand without writing an asset", async () => {
@@ -67,7 +68,7 @@ describe("Markdown assets on the selected host", () => {
       ).rejects.toThrow("closed");
       expect(await readdir(f.root)).toEqual(["readme.md"]);
     } finally {
-      await rm(f.owned, { recursive: true, force: true });
+      await removeTempDir(f.owned);
     }
   });
   it("rejects an assets junction/symlink that leaves the workspace", async () => {
@@ -83,7 +84,7 @@ describe("Markdown assets on the selected host", () => {
       await expect(f.host.write("client", f.request, live)).rejects.toThrow("leaves");
       expect(await readdir(outside)).toEqual([]);
     } finally {
-      await rm(f.owned, { recursive: true, force: true });
+      await removeTempDir(f.owned);
     }
   });
 });

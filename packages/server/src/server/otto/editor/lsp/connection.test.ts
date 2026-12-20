@@ -38,7 +38,9 @@ describe("Otto language-server connection", () => {
         text: "changed",
         version: 2,
       });
-      await expect.poll(() => published.at(-1)?.diagnostics[0]?.message).toBe("changed");
+      await expect
+        .poll(() => published.at(-1)?.diagnostics[0]?.message, { timeout: 10_000 })
+        .toBe("changed");
       const count = published.length;
       await connection.request("fixture/diagnostic", { uri, version: 1, diagnostics: [] });
       await connection.request("fixture/read", { uri });

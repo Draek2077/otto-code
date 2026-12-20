@@ -1,3 +1,4 @@
+// OTTO(release): use the Otto stable and beta publishing pipeline on main.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";

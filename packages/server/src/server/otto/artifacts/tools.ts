@@ -48,6 +48,11 @@ export function createArtifactTools(ports: {
     inputSchema: S,
     run: (input: z.infer<S>, workspaceId: string, caller: ArtifactCaller) => Promise<unknown>,
   ): PaseoToolDefinition => ({
+    group: "plugin",
+    scope: "both",
+    permission: ["list_artifacts", "inspect_artifact", "get_artifact_data"].includes(name)
+      ? "workspace.read"
+      : "workspace.write",
     name,
     description,
     inputSchema: inputSchema.extend({

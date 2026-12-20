@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
+import { mkdir, writeFile, realpath } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import { nativeContextPlan, type NativeContextPlan } from "./native-plan.js";
 import { inspectNativeContext } from "./native-inventory.js";
@@ -10,7 +11,9 @@ const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.u
 const fixtures: string[] = [];
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const created = await mkdtemp(path.join(temporary, "native-context-"));
+  const created = await createTempDir(path.join(temporary, "native-context-"), {
+    cleanup: "manual",
+  });
   fixtures.push(created);
   const directory = await realpath(created);
   const root = path.join(directory, "project"),
@@ -58,7 +61,7 @@ async function fixture() {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 test("Codex first nonempty override wins and the combined byte cap truncates without splitting UTF-8", async () => {

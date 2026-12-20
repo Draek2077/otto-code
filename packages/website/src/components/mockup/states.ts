@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 /**
  * The states the hero mockup can be in, in pill order. Labels are copy — edit
  * them here and nothing else has to change.

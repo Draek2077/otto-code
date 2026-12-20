@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useFileExplorerActions } from "@/hooks/use-file-explorer-actions";
 import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { workspaceRef } from "@/workspace/ref";
 
 export function useTerminalDirectory(input: {
   serverId: string;
@@ -10,11 +10,11 @@ export function useTerminalDirectory(input: {
   root: string | null;
   isGit: boolean;
 }) {
-  const { serverId, workspaceId, root, isGit } = input;
+  const { serverId, workspaceId, root } = input;
+  const workspace = workspaceRef(serverId, workspaceId);
   const isCompact = useIsCompactFormFactor();
   const { revealDirectory } = useFileExplorerActions({
-    serverId,
-    workspaceId,
+    workspace,
     workspaceRoot: root,
   });
   return useCallback(
@@ -23,11 +23,10 @@ export function useTerminalDirectory(input: {
       void revealDirectory(directory);
       openExplorerSidebarView({
         isCompact,
-        workspaceKey: buildWorkspaceTabPersistenceKey({ serverId, workspaceId }),
-        checkout: { serverId, cwd: root, isGit },
+        workspaceKey: workspace.key,
         view: "files",
       });
     },
-    [isCompact, isGit, revealDirectory, root, serverId, workspaceId],
+    [isCompact, revealDirectory, root, workspace.key],
   );
 }

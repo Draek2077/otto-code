@@ -3,11 +3,83 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, type TestInfo } from "@playwright/test";
-import { pluginRequirements } from "./plugin-fixture";
+import { approveClientPluginsInUi } from "./plugin-execution-approval";
+import { copyPluginExample, pluginRequirements } from "./plugin-fixture";
 import { connectNewWorkspaceDaemonClient } from "./new-workspace";
 import { openAgentRoute, seedMockAgentWorkspace, type MockAgentWorkspace } from "./mock-agent";
+import { installDaemonWebSocketGate } from "./daemon-websocket-gate";
+import { expectReconnectingToastVisible } from "./workspace-ui";
+import { userScrollsTimelineToHistoryStart } from "./timeline-pagination";
+import { createWsTextFrameDecoder } from "./ws-frames";
 
 const PLUGIN_ID = "timeline-transform-e2e";
+
+/** Observe the app's real socket, including fresh sockets after a reload. */
+export function trackPluginChatRecovery(page: Page) {
+  const messages: {
+    type: string;
+    payload?: { plugins?: { id: string; clientBundle?: string }[] };
+  }[] = [];
+  page.on("websocket", (socket) => {
+    const collectWith = (decode: (payload: string | Buffer) => string | null) => {
+      return ({ payload }: { payload: string | Buffer }) => {
+        const text = decode(payload);
+        if (text === null) return;
+        try {
+          const frame = JSON.parse(text);
+          if (frame.type === "session") messages.push(frame.message);
+        } catch {
+          // ignore non-JSON frames
+        }
+      };
+    };
+    socket.on("framesent", collectWith(createWsTextFrameDecoder()));
+    socket.on("framereceived", collectWith(createWsTextFrameDecoder()));
+  });
+  return {
+    reset() {
+      messages.length = 0;
+    },
+    async expectCatalogWithoutRetransmission() {
+      await expect
+        .poll(() =>
+          messages.some(
+            (message) =>
+              message.type === "plugin.catalog.get.response" &&
+              message.payload?.plugins?.some((plugin) => plugin.id === PLUGIN_ID),
+          ),
+        )
+        .toBe(true);
+      const entry = messages
+        .find((message) => message.type === "plugin.catalog.get.response")
+        ?.payload?.plugins?.find((plugin) => plugin.id === PLUGIN_ID);
+      expect(entry).toBeDefined();
+      expect(entry).not.toHaveProperty("clientBundle");
+    },
+    async expectRecoveredWithoutRetransmission() {
+      await this.expectCatalogWithoutRetransmission();
+      await expect
+        .poll(() =>
+          messages.some(
+            (message) =>
+              message.type === "fetch_agent_timeline_response" ||
+              message.type === "agent.timeline.set_subscription.response",
+          ),
+        )
+        .toBe(true);
+    },
+  };
+}
+
+export async function reconnectPluginChat(
+  page: Page,
+  gate: Awaited<ReturnType<typeof installDaemonWebSocketGate>>,
+) {
+  await gate.drop();
+  await gate.waitForBlockedConnection();
+  await expectReconnectingToastVisible(page);
+  gate.restore();
+}
 export const ASSISTANT_TEXT =
   "Skill header\n\n# Instructions\n\nRead every paragraph and preserve the full message while this response is still streaming.";
 
@@ -48,7 +120,8 @@ export default function contribute(client) {
   return () => {};
 }`;
 
-const PROMPT_PLUGIN_ID = "timeline-prompt-e2e";
+export const PROMPT_PLUGIN_ID = "timeline-prompt-e2e";
+export const POPOVER_PLUGIN_ID = "timeline-popover-e2e";
 
 function promptClientSource(prompts?: readonly string[]): string {
   return `import React from "react";
@@ -79,7 +152,7 @@ export default function contribute(client) {
 }`;
 }
 
-async function withDirectoryPlugin(options: {
+export async function withDirectoryPlugin(options: {
   pluginId: string;
   source: string;
   run: () => Promise<void>;
@@ -115,17 +188,20 @@ export async function withTimelinePlugin(
 ): Promise<void> {
   info.setTimeout(120_000);
   await page.addInitScript(() => {
-    localStorage.setItem("@otto:app-settings", JSON.stringify({ toolCallDetailLevel: "overview" }));
+    localStorage.setItem(
+      "@otto:app-settings",
+      JSON.stringify({ chatDisplay: "collapseToolCalls" }),
+    );
   });
   const agent = await seedMockAgentWorkspace({
     repoPrefix: "timeline-plugin-",
     title: "Timeline plugin regression",
-    model: "ten-second-stream",
+    model: mode === "assistant" ? "e2e-fast-stream" : "ten-second-stream",
     featureValues:
       mode === "assistant"
         ? {
             mockStreamingAssistantResponse: ASSISTANT_TEXT,
-            mockStreamingAssistantIntervalMs: 300,
+            mockStreamingAssistantIntervalMs: 120,
           }
         : {},
   });
@@ -136,6 +212,7 @@ export async function withTimelinePlugin(
       run: async () => {
         try {
           await openAgentRoute(page, agent);
+          await approveClientPluginsInUi(page, [PLUGIN_ID]);
           await expect(
             page.getByRole("textbox", { name: "Message agent..." }).first(),
           ).toBeVisible();
@@ -167,6 +244,78 @@ export async function withPromptTimelinePlugin(
     pluginId: PROMPT_PLUGIN_ID,
     source: promptClientSource(prompts),
     run,
+  });
+}
+
+export const SAMPLE_COMMAND = "grep -E '^(" + "sample_event_".repeat(18) + "|example)$'";
+
+const COMMAND_PLUGIN_ID = "timeline-command-e2e";
+const COMMAND_CLIENT_SOURCE = `import React from "react";
+import { Icon } from "@getpaseo/plugin/client/ui";
+import { ScrollView, Text, View } from "react-native";
+import { z } from "zod";
+
+const header = { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 };
+const title = { fontSize: 13, lineHeight: 18, fontWeight: "600", flexShrink: 1 };
+
+function CommandCard({ item, theme }) {
+  const command = item.data.command;
+  const text = { ...title, color: theme.colors.foreground };
+  return <View testID="sample-command-evidence" style={{ padding: 12, backgroundColor: theme.colors.surface0 }}>
+    <View style={{ maxWidth: 520, minWidth: 0, gap: 6, padding: 12, borderWidth: 1, borderRadius: 8, borderColor: theme.colors.border }}>
+      <View style={header}>
+        <Icon name="ShieldAlert" size={14} color={theme.colors.foregroundMuted} />
+        <Text testID="sample-command-title" selectable style={text}>{command}</Text>
+      </View>
+      <Text style={{ color: theme.colors.foregroundMuted }}>Review the sample command.</Text>
+      <View style={header}>
+        <Icon name="ShieldAlert" size={14} color={theme.colors.foregroundMuted} />
+        <Text testID="sample-short-title" style={text}>Review command</Text>
+      </View>
+      <Text testID="sample-single-line" numberOfLines={1} style={text}>{command}</Text>
+      <ScrollView horizontal testID="sample-code-scroll">
+        <Text testID="sample-code" selectable style={{ ...text, fontFamily: "monospace", whiteSpace: "pre" }}>{command}</Text>
+      </ScrollView>
+      <ScrollView horizontal>
+        <Text testID="sample-no-wrap" style={{ ...text, whiteSpace: "nowrap", width: 160 }}>{command}</Text>
+      </ScrollView>
+    </View>
+  </View>;
+}
+
+export default function contribute(client) {
+  client.addTimelineTransformer({
+    id: "command",
+    query: { itemType: "user_message" },
+    transform({ item }) {
+      return { items: [{ type: "plugin", kind: "command", version: 1, data: { command: item.text } }] };
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "command", version: 1, schema: z.object({ command: z.string() }), Component: CommandCard,
+  });
+  return () => {};
+}`;
+
+export async function withCommandTimelinePlugin(page: Page, run: () => Promise<void>) {
+  await withDirectoryPlugin({
+    pluginId: COMMAND_PLUGIN_ID,
+    source: COMMAND_CLIENT_SOURCE,
+    run: async () => {
+      const agent = await seedMockAgentWorkspace({
+        repoPrefix: "timeline-command-",
+        title: "Review command",
+        initialPrompt: SAMPLE_COMMAND,
+      });
+      try {
+        await agent.client.waitForFinish(agent.agentId, 30_000);
+        await openAgentRoute(page, agent);
+        await approveClientPluginsInUi(page, [COMMAND_PLUGIN_ID]);
+        await run();
+      } finally {
+        await agent.cleanup();
+      }
+    },
   });
 }
 
@@ -271,4 +420,121 @@ export async function withPopoverTimelinePlugin(run: () => Promise<void>): Promi
     source: POPOVER_CLIENT_SOURCE,
     run,
   });
+}
+
+const THOUGHT =
+  "Need to find the scroll container, the layout effect that watches for new messages, and any gesture handler that might fight with programmatic scrolling. Probably a ref on the FlatList plus a near-bottom threshold.";
+
+/** Exercises the maintained inline-thinking renderer against real streamed reasoning. */
+export async function viewInlineThinkingExample(page: Page, info: TestInfo): Promise<void> {
+  info.setTimeout(120_000);
+  const example = await copyPluginExample("inline-thinking");
+  const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
+  const previous = await client.getDaemonConfig();
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "inline-thinking-",
+    title: "Inline thinking example",
+    model: "one-minute-stream",
+  });
+  try {
+    await client.patchDaemonConfig({ pluginsEnabled: true });
+    await client.installDirectoryPlugin(example.directory);
+    await openAgentRoute(page, agent);
+    await approveClientPluginsInUi(page, ["inline-thinking"]);
+    await expect(page.getByRole("textbox", { name: "Message agent..." }).first()).toBeVisible();
+    await requestPluginTimeline(agent);
+    const thought = page.getByText(/^Need to find the scroll container/);
+    await expect(thought).toBeVisible({ timeout: 60_000 });
+    await expect(thought).not.toHaveText(THOUGHT);
+    await info.attach("inline-thinking-streaming", {
+      body: await page.screenshot({ path: info.outputPath("inline-thinking-streaming.png") }),
+      contentType: "image/png",
+    });
+    await expect(thought).toHaveText(THOUGHT, { timeout: 30_000 });
+  } finally {
+    await client.removePlugin("inline-thinking");
+    await client.patchDaemonConfig({ pluginsEnabled: previous.config.pluginsEnabled ?? false });
+    await client.close();
+    await agent.cleanup();
+    await example.cleanup();
+  }
+}
+
+/** Reuse plugin-local IDs across distinct source messages in a real virtualized chat. */
+export async function withRepeatedOutputTimeline(
+  page: Page,
+  info: TestInfo,
+  run: () => Promise<void>,
+): Promise<void> {
+  info.setTimeout(120_000);
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "timeline-local-ids-",
+    title: "Repeated plugin output IDs",
+  });
+  try {
+    for (const label of ["First", "Second", "Third"]) {
+      await agent.client.sendAgentMessage(
+        agent.agentId,
+        `${label}: emit 1 coalesced agent stream updates`,
+      );
+      await agent.client.waitForFinish(agent.agentId, 15_000);
+    }
+    await withDirectoryPlugin({
+      pluginId: "timeline-local-ids",
+      source: `import React from "react";
+import { Text, View } from "react-native";
+import { z } from "zod";
+function Row({ item }) {
+  return <View style={{ height: item.data.tall ? 120 : 24 }}>
+    <Text>{item.data.label}</Text>
+  </View>;
+}
+export default function contribute(client) {
+  client.addTimelineTransformer({
+    id: "local-ids", query: { itemType: "user_message" },
+    transform({ item }) {
+      const label = item.text.split(":")[0];
+      return { items: Array.from({ length: 60 }, (_, index) => ({
+        type: "plugin", id: "part-" + index, kind: "reply", version: 1,
+        data: { label: label + " replacement " + index, tall: label === "Second" },
+      })) };
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "reply", version: 1,
+    schema: z.object({ label: z.string(), tall: z.boolean() }), Component: Row,
+  });
+  return () => {};
+}`,
+      run: async () => {
+        await openAgentRoute(page, agent);
+        await approveClientPluginsInUi(page, ["timeline-local-ids"]);
+        await expect(page.getByRole("textbox", { name: "Message agent..." }).first()).toBeVisible();
+        await run();
+      },
+    });
+  } finally {
+    await agent.cleanup();
+  }
+}
+
+export async function readOldestPluginReplacement(page: Page): Promise<void> {
+  await expect(page.getByText("Third replacement 59", { exact: true }).first()).toBeAttached();
+  await expect
+    .poll(async () => {
+      await userScrollsTimelineToHistoryStart(page);
+      return page.getByText("First replacement 0", { exact: true }).isVisible();
+    })
+    .toBe(true);
+}
+
+export async function expectOldestPluginReplacementReadable(page: Page): Promise<void> {
+  await expect(
+    page
+      .getByTestId("agent-chat-scroll")
+      .locator("[data-index]")
+      .getByText("First replacement 0", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message agent..." }).first()).toBeVisible();
+  await expect(page.getByText("Paseo ran into a problem.", { exact: true })).toHaveCount(0);
 }

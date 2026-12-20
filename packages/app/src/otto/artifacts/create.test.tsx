@@ -2,6 +2,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { subscribeToTestPlugin } from "@/otto/plugin-test-fixture";
 import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import { createArtifact, createArtifactWithEffort } from "@getpaseo/plugin/otto/artifacts";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
@@ -22,7 +23,9 @@ vi.mock("@getpaseo/plugin/client", async (original) => ({
   ...(await original<typeof import("@getpaseo/plugin/client")>()),
   usePaseo,
 }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/utils/copy-to-clipboard", () => ({}));
 vi.mock("./source", () => ({ ArtifactSourceDisclosure: () => null }));
 vi.mock("@/runtime/host-runtime", () => ({ useHostRuntimeIsConnected: () => true }));
@@ -184,7 +187,7 @@ function fixture() {
     };
   });
   const form = () => (
-    <PluginRpcProvider invoke={invoke}>
+    <PluginRpcProvider invoke={invoke} subscribe={subscribeToTestPlugin}>
       <ArtifactCreate scope={scope} active created={created} close={vi.fn()} />
     </PluginRpcProvider>
   );

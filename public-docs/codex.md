@@ -10,6 +10,8 @@ category: Providers
 
 # Codex
 
+See [Codex setup and available modes](/docs/supported-providers/codex) for the current provider guide.
+
 Otto runs Codex through the official `codex` CLI and its app-server interface.
 
 ## Does Codex cost extra in Otto?

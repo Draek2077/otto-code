@@ -2,14 +2,17 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import type { AgentProfile } from "@getpaseo/protocol/messages";
-import { FormPreferencesSchema } from "@/create-agent-preferences/preferences";
+// OTTO(storage): the favorites reader accepts the same historical formats as the form itself.
+import { StoredFormPreferencesSchema } from "@/create-agent-preferences/preferences";
 import { readValidatedJson, readValidatedString } from "@/storage/validated-storage";
 
 const PREFERENCES_KEY = "@paseo:create-agent-preferences";
 const COMPLETION_KEY_PREFIX = "@paseo:legacy-favorites-to-agent-profiles:v1:";
 const CATALOG_LOADING_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000, 4_000] as const;
 
-type LegacyFavorite = NonNullable<z.infer<typeof FormPreferencesSchema>["favoriteModels"]>[number];
+type LegacyFavorite = NonNullable<
+  z.infer<typeof StoredFormPreferencesSchema>["favoriteModels"]
+>[number];
 
 export interface LegacyFavoriteMigrationStorage {
   getItem(key: string): Promise<string | null>;
@@ -190,7 +193,7 @@ export class LegacyFavoriteProfileMigration {
     const preferences = await readValidatedJson(
       this.storage,
       PREFERENCES_KEY,
-      FormPreferencesSchema,
+      StoredFormPreferencesSchema,
     );
     const favorites = preferences?.favoriteModels ?? [];
     if (favorites.length === 0) {

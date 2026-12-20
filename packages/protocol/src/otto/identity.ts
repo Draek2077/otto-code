@@ -43,7 +43,7 @@ export const OTTO_MCP_SERVER_NAME = "otto";
 // The Paseo release Otto is built on. Paseo-facing compatibility checks (plugin
 // requirements) compare against this, not Otto's own version. Keep it equal to
 // scripts/otto/paseo-base.json; `npm run otto:seams:check` enforces that.
-export const OTTO_PASEO_BASE_VERSION = "0.12.0";
+export const OTTO_PASEO_BASE_VERSION = "0.22.1";
 
 // Otto 0.9 ran its own relay. Otto 0.10 uses Paseo's relay; saved pairings and
 // daemon settings that point here move to Paseo's default relay.

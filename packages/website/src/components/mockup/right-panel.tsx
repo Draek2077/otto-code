@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 import {
   CircleCheck,
   ChevronDown,

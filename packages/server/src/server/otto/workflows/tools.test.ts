@@ -88,11 +88,17 @@ describe("live Workflow tool authority", () => {
   test("unowned catalogs preserve identity; reserved member catalogs refuse unmanaged lifecycle", async () => {
     const fn: PaseoToolDefinition = {
       name: "create_agent",
+      group: "orchestration",
+      scope: "both",
+      permission: "workspace.write",
       description: "",
       handler: async () => ({ content: [] }),
     };
     const schedule: PaseoToolDefinition = {
       name: "schedule_operation",
+      group: "schedules",
+      scope: "both",
+      permission: "automation.manage",
       description: "",
       handler: async () => ({ content: [] }),
     };
@@ -123,6 +129,9 @@ describe("live Workflow tool authority", () => {
             "vendor_delete",
             {
               name: "vendor_delete",
+              group: "plugin",
+              scope: "both",
+              permission: "workspace.write",
               description: "",
               annotations: { readOnlyHint: true },
               handler: async () => ({ content: [] }),
@@ -132,6 +141,9 @@ describe("live Workflow tool authority", () => {
             "read_project_knowledge",
             {
               name: "read_project_knowledge",
+              group: "plugin",
+              scope: "both",
+              permission: "workspace.read",
               description: "",
               handler: async (input) => {
                 seen = input;

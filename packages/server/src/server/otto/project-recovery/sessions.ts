@@ -5,7 +5,7 @@ interface OwnedChat {
 interface LiveChat extends OwnedChat {
   lifecycle: string;
   pendingPermissions: { size: number };
-  pendingReplacement: boolean;
+  pendingTurnClaim: "replacement" | "queued_follow_up" | null;
 }
 
 // Check the entire set before closing even the first idle session. A chat
@@ -26,7 +26,7 @@ export function prepareChatSet(
       !owns(agent) ||
       agent.lifecycle === "initializing" ||
       agent.lifecycle === "running" ||
-      agent.pendingReplacement ||
+      agent.pendingTurnClaim ||
       agent.pendingPermissions.size ||
       busy(agent.id)
     )

@@ -24,6 +24,9 @@ export function architecturalViewTools(ports: {
     action: (input: z.infer<S>, workspaceId: string) => Promise<unknown>,
     readOnly: boolean,
   ): PaseoToolDefinition => ({
+    group: "plugin",
+    scope: "both",
+    permission: readOnly ? "workspace.read" : "workspace.write",
     name,
     description,
     inputSchema: schema,

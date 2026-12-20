@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { NotebookPen } from "lucide-react-native";
+import NotebookPen from "lucide-react-native/icons/notebook-pen";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";

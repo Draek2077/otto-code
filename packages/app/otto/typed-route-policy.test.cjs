@@ -15,7 +15,10 @@ function fixture(paths, root) {
   };
   const regenerated = [];
   const exports = {};
-  const source = fs.readFileSync(require.resolve("expo-router/build/typed-routes/index"), "utf8");
+  const source = fs.readFileSync(
+    require.resolve("@expo/router-server/build/typed-routes/index"),
+    "utf8",
+  );
   vm.runInNewContext(source, {
     exports,
     process: { env: { EXPO_ROUTER_APP_ROOT: root } },
@@ -25,8 +28,9 @@ function fixture(paths, root) {
     require: (name) => {
       if (name === "node:path") return paths;
       if (name === "expo-router/_ctx-shared") return { EXPO_ROUTER_CTX_IGNORE: /\.tsx?$/ };
-      if (name === "../testing-library/require-context-ponyfill") return () => context;
-      if (name === "../matchers") return { isTypedRoute: (file) => /\.tsx?$/.test(file) };
+      if (name === "expo-router/internal/testing") return { requireContext: () => context };
+      if (name === "expo-router/internal/routing")
+        return { isTypedRoute: (file) => /\.tsx?$/.test(file) };
       if (name === "./generate") return {};
       return require(name);
     },
@@ -46,23 +50,23 @@ test("Windows Metro events outside the route root never grow typed routes", asyn
     "D:\\other\\new.tsx",
     "C:\\repo\\packages\\app\\src",
   ]) {
-    await f.handle({ filePath, type: "add" });
+    await f.handle(filePath, "add");
   }
   assert.deepEqual([...f.files], ["./index.tsx"]);
   assert.equal(f.regenerated.length, 0);
 });
 test("Windows route add and delete use the same slash keys as initial enumeration", async () => {
   const f = fixture(path.win32, "C:\\repo\\app");
-  await f.handle({ filePath: "C:\\repo\\app\\h\\index.tsx", type: "add" });
+  await f.handle("C:\\repo\\app\\h\\index.tsx", "add");
   assert.deepEqual([...f.files], ["./index.tsx", "./h/index.tsx"]);
-  await f.handle({ filePath: "C:\\repo\\app\\h\\index.tsx", type: "delete" });
+  await f.handle("C:\\repo\\app\\h\\index.tsx", "delete");
   assert.deepEqual([...f.files], ["./index.tsx"]);
   assert.equal(f.regenerated.length, 2);
 });
 test("POSIX route events retain inside/outside root ownership", async () => {
   const f = fixture(path.posix, "/repo/app");
-  await f.handle({ filePath: "/repo/server/new.ts", type: "add" });
-  await f.handle({ filePath: "/repo/app/h/index.tsx", type: "add" });
+  await f.handle("/repo/server/new.ts", "add");
+  await f.handle("/repo/app/h/index.tsx", "add");
   assert.deepEqual([...f.files], ["./index.tsx", "./h/index.tsx"]);
   assert.equal(f.regenerated.length, 1);
 });

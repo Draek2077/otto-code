@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Layers } from "lucide-react-native";
+import Layers from "lucide-react-native/icons/layers";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import { ExpandableBadge } from "@/components/message";

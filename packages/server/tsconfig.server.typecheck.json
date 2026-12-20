@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.server.json",
+  "files": ["src/executable-resolution/which.d.ts"],
   "compilerOptions": {
     "rootDir": "../../"
   }

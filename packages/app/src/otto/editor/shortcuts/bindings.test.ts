@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildEffectiveBindings,
-  buildKeyboardShortcutHelpSections,
-  resolveKeyboardShortcut,
-} from "@/keyboard/keyboard-shortcuts";
+import { createRecordingCoreRegistries } from "@/core-actions/testing";
+import { buildShortcutSections } from "@/core-actions/internal/sections";
 import { buildEditorKeyBindings } from "./bindings";
-function match(scope: "other" | "code-editor" | "markdown-editor") {
-  return resolveKeyboardShortcut({
-    event: {
+function buildEffectiveBindings(overrides: Record<string, string | null> = {}) {
+  return createRecordingCoreRegistries(overrides).keybindings.getBindings();
+}
+function match(focusScope: "other" | "code-editor" | "markdown-editor") {
+  const core = createRecordingCoreRegistries();
+  core.keybindings.dispatchKeyDown(
+    {
       key: "b",
       code: "KeyB",
       ctrlKey: true,
@@ -16,20 +17,23 @@ function match(scope: "other" | "code-editor" | "markdown-editor") {
       shiftKey: false,
       repeat: false,
     },
-    context: { isMac: false, isDesktop: true, focusScope: scope, commandCenterOpen: false },
-    chordState: { candidateIndices: [], step: 0, timeoutId: null },
-    onChordReset() {},
-  }).match?.action;
+    { isMac: false, usesDesktopBindings: true, focusScope, commandCenterOpen: false },
+  );
+  return core.ranIds()[0];
 }
 describe("editor shortcuts through the existing Settings registry", () => {
   it("keeps general navigation outside the editor and gives the focused Markdown command priority", () => {
-    expect(match("other")).toBe("sidebar.toggle.left");
-    expect(match("code-editor")).toBe("editor.goToDefinition");
-    expect(match("markdown-editor")).toBe("editor.markdown.bold");
-    const sections = buildKeyboardShortcutHelpSections({ isMac: false, isDesktop: true });
+    expect(match("other")).toBe("paseo/sidebar.toggle.left");
+    expect(match("code-editor")).toBe("otto/editor.goToDefinition");
+    expect(match("markdown-editor")).toBe("otto/editor.markdown.bold");
+    const sections = buildShortcutSections({
+      bindings: buildEffectiveBindings(),
+      translate: (key) => key,
+      platform: { isMac: false, usesDesktopBindings: true },
+    });
     expect(
       sections.find((section) => section.id === "editor")?.rows.map((row) => row.id),
-    ).toContain("editor-rename-symbol");
+    ).toContain("otto/editor.renameSymbol");
   });
   it("retains old binding identities, unassignment, function-key aliases and every step of a rebound chord", () => {
     const keys = buildEditorKeyBindings(

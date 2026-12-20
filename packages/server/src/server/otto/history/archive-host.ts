@@ -21,7 +21,7 @@ export class ArchiveHost {
   private readonly port: ArchiveReviewPort;
 
   constructor(options: {
-    storage: Pick<AgentStorage, "list" | "inspectReviewedArchive">;
+    storage: Pick<AgentStorage, "listAll" | "inspectReviewedArchive">;
     manager: Pick<AgentManager, "getAgent" | "deleteReviewedArchive">;
     onRemoved(agentId: string, workspaceId?: string): Promise<void>;
     logger: Pick<Logger, "warn">;
@@ -30,7 +30,7 @@ export class ArchiveHost {
       scan: async () => {
         const records = [];
         let unavailable = 0;
-        for (const candidate of await options.storage.list()) {
+        for (const candidate of await options.storage.listAll()) {
           if (!isReviewableArchiveRecord(candidate)) continue;
           const review = options.manager.getAgent(candidate.id)
             ? null

@@ -30,7 +30,7 @@ A beta for the same release looks like this:
 v0.1.90-beta.1
 ```
 
-If a release needs more testing, we cut additional betas:
+If a release needs more testing, the next candidate keeps the same base version:
 
 ```
 v0.1.92-beta.1
@@ -42,9 +42,9 @@ When the release is ready, the final stable tag is `v0.1.92`, not `v0.1.93`. The
 
 ## Stable channel
 
-The stable channel is the default. Stable desktop releases roll out gradually over **36 hours** so that if something unexpected slips through, it doesn't hit everyone at once. Automatic update checks pick up the release as the rollout progresses; clicking **Check** in the app bypasses the rollout and installs immediately.
+Otto starts on **Stable**. Desktop releases normally roll out over **36 hours**. A particular release can have a shorter or longer rollout. Choose **Check** in **Settings → About → App updates** to bypass that delay. If a newer version is available, Otto offers to download or install it.
 
-Stable releases are what most users should run.
+In **Automatic updates**, choose **Auto** for background checks and downloads, **Notify** to decide when to download, or **Off** to check manually. Save your work before restarting.
 
 ## Beta channel
 
@@ -58,7 +58,7 @@ In the desktop app:
 
 1. Open **Settings**
 2. Go to **About**
-3. Under **Release channel**, select **Beta**
+3. Under **Release channel**, select **Beta** and confirm with **Use Beta**
 
 The app will check for beta updates from then on.
 
@@ -66,10 +66,10 @@ The app will check for beta updates from then on.
 
 Desktop releases and the CLI are usually available first. App Store and Play Store releases can lag behind because they go through review.
 
-There is no beta channel in the app stores right now; only stable builds are submitted. If you want early Android builds, download the APK from the [GitHub releases page](https://github.com/Draek2077/otto-code/releases).
+The desktop channel setting applies only to that computer. If you installed an Android APK directly, check the [Otto releases page](https://github.com/Draek2077/otto-code/releases) for a newer build.
 
 ## What to do if something breaks
 
-Beta builds are expected to have rough edges. If a beta causes problems, you can switch back to the stable channel in **Settings → About → Release channel**. The next stable update will install normally.
+Beta builds are expected to have rough edges. If a beta causes problems, you can switch back to the stable channel in **Settings → About → Release channel**. The next newer Stable release will install normally. Switching channels keeps the currently installed version until a newer build is available.
 
 If you need a fix that hasn't shipped to stable yet, stay on beta and report the issue. Most problems found in beta are fixed before the stable release.

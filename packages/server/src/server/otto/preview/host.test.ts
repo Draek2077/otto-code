@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from "node:fs/promises";
+import { mkdir, writeFile, realpath, symlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -22,12 +23,12 @@ async function fixture(alias = false) {
     new URL("../../../../../../.tmp/preview-host-fixtures/", import.meta.url),
   );
   await mkdir(root, { recursive: true });
-  const parent = await mkdtemp(path.join(root, "fixture-"));
+  const parent = await createTempDir(path.join(root, "fixture-"), { cleanup: "manual" });
   cleanups.push(async () => {
     const relative = path.relative(await realpath(root), await realpath(parent));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Preview fixture escaped its scratch root.");
-    await rm(parent, { recursive: true, force: true });
+    await removeTempDir(parent);
   });
   const physical = path.join(parent, "physical");
   await mkdir(physical);
@@ -68,7 +69,9 @@ async function fixture(alias = false) {
   });
   cleanups.push(() => manager.close());
   let failedList = false;
+  const browserHost = { browserHostId: "desktop", label: "Desktop", canOpenTabs: true };
   const tabs: Array<{
+    browserHost: typeof browserHost;
     browserId: string;
     workspaceId: string;
     url: string;
@@ -111,6 +114,7 @@ async function fixture(alias = false) {
       if (input.command.command !== "new_tab" || !input.workspaceId)
         throw new Error("Unexpected fixture operation");
       const tab = {
+        browserHost,
         browserId: randomUUID(),
         workspaceId: input.workspaceId,
         url: input.command.args.url ?? "about:blank",
@@ -124,6 +128,7 @@ async function fixture(alias = false) {
         ok: true,
         result: {
           command: "new_tab",
+          browserHost,
           browserId: tab.browserId,
           workspaceId: tab.workspaceId,
           url: tab.url,
@@ -158,7 +163,7 @@ async function fixture(alias = false) {
       const relative = path.relative(await realpath(parent), await realpath(cwd));
       if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
         throw new Error("Preview directory escaped its fixture.");
-      await rm(cwd, { recursive: true });
+      await removeTempDir(cwd);
     },
     file: path.join(cwd, ".claude", "launch.json"),
     spawn,

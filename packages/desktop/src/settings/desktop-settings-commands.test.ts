@@ -1,3 +1,4 @@
+// OTTO(release-channel): Otto publishes Stable and Beta to its own release feed.
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettingsStore } from "./desktop-settings";

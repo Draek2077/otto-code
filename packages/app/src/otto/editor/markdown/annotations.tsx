@@ -20,8 +20,8 @@ export function useDocumentNotes(file: string, workspaceRoot?: string) {
   const owned = Boolean(resolved?.relativePath);
   const identity = resolved?.relativePath ?? file;
   const scopeKey = buildWorkspaceAttachmentScopeKey({
-    serverId: pane.serverId,
-    workspaceId: pane.workspaceId,
+    serverId: pane.workspace.serverId,
+    workspaceId: pane.workspace.workspaceId,
     cwd: workspaceRoot ?? "",
   });
   const attachments = useWorkspaceAttachmentsStore(

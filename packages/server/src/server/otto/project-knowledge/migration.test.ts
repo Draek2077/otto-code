@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, readFile, rm, writeFile, symlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile, symlink } from "node:fs/promises";
 import { afterEach, expect, it } from "vitest";
 import type { KnowledgeStore } from "./store-resolver.js";
 import { copyKnowledgeStore } from "./migration.js";
@@ -13,12 +14,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "case-"));
+  const root = await createTempDir(path.join(parent, "case-"), { cleanup: "manual" });
   roots.push(root);
   const from: KnowledgeStore = {
     projectId: "project-a",

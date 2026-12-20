@@ -12,7 +12,7 @@ export function EditorHistoryItems({
   selection?: boolean;
 }) {
   const pane = usePaneContext();
-  const supported = useHostFeature(pane.serverId, "ottoFileHistory");
+  const supported = useHostFeature(pane.workspace.serverId, "ottoFileHistory");
   const history = useCallback(
     () => pane.openTab({ kind: "file_history", path: surface.file }),
     [pane, surface.file],

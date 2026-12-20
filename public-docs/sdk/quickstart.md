@@ -1,9 +1,9 @@
 ---
 title: SDK quickstart
-description: Connect to a Otto daemon, run one coding agent, and read its reply.
+description: Connect to an Otto daemon, run one coding agent, and read its reply.
 nav: Quickstart
 order: 51
-category: TypeScript SDK
+category: Getting started
 ---
 
 <!-- OTTO(website): retain Otto public site and manual content. -->
@@ -19,16 +19,16 @@ Requires Node.js 22 or newer.
 ## Connect
 
 ```ts
-import { createOttoClient } from "@otto-code/client";
+import { createPaseoClient } from "@otto-code/client";
 
-const client = createOttoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 ```
 
 `connect()` resolves once the daemon has identified itself. If the daemon has a password, pass it:
 
 ```ts
-const client = createOttoClient({
+const client = createPaseoClient({
   url: "wss://devbox.example.com/ws",
   password: "my-secret",
 });

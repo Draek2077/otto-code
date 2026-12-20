@@ -58,7 +58,7 @@ export function createKanbanCatalogTools(ports: KanbanCatalogPorts) {
     if (!selected)
       throw new KanbanToolScopeError("Supply workspaceId when using Kanban outside a chat.");
     const workspace = await registry.get(selected);
-    if (!workspace || workspace.archivedAt)
+    if (!workspace?.projectId || workspace.archivedAt)
       throw new KanbanToolScopeError("Select an active workspace for Kanban.");
     if (caller.workspaceId) {
       const origin =

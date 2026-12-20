@@ -17,7 +17,7 @@ import { ScheduleError } from "./files.js";
 export interface ScheduleNativePolicyPorts extends ScheduleStorePorts {
   resolveRole?: ResolveRole;
   storage: Pick<AgentStorage, "get">;
-  workspaces: Pick<WorkspaceRegistry, "get" | "list">;
+  workspaces: Pick<WorkspaceRegistry, "get" | "listAll">;
   providers: Pick<ProviderSnapshotManager, "hasProvider" | "getProvider">;
 }
 /** Uses canonical project/workspace and provider owners. No credential store,
@@ -82,7 +82,7 @@ export class ScheduleNativePolicy {
     }
     const roots = [
       project.rootPath,
-      ...(await this.ports.workspaces.list())
+      ...(await this.ports.workspaces.listAll())
         .filter((item) => item.projectId === project.projectId && !item.archivedAt)
         .map((item) => item.cwd),
     ];

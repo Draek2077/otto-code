@@ -45,6 +45,7 @@ export function restoreSpeechSelection(
         ...persisted.features?.voiceMode,
         tts: {
           ...current,
+          provider: "local",
           model: selection.data.model,
           ...(current?.speed === undefined && speed.success ? { speed: speed.data } : {}),
           ...(current?.speakerId === undefined && selection.data.speakerId !== undefined

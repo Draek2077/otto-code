@@ -6,6 +6,7 @@ export const OTTO_APP_RECOVERY_PREFIX = "@otto:pre-0.10/";
 const PROTECTED_KEYS = new Set([
   "@otto:settings",
   "@otto:app-settings",
+  "@otto:create-agent-preferences",
   "otto-drafts",
   "@otto:review-draft-store",
   "workspace-browser-store",

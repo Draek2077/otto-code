@@ -1,32 +1,70 @@
 import type pino from "pino";
 import { Readable } from "node:stream";
-import { existsSync } from "node:fs";
 
 import type { SpeechStreamResult, TextToSpeechProvider } from "../../../speech-provider.js";
 import { chunkBuffer, float32ToPcm16le } from "../../../audio.js";
+import { assertSherpaModelFileExists, joinSherpaModelPath } from "../worker-paths.js";
 import { loadSherpaOnnxNode } from "./sherpa-onnx-node-loader.js";
-// OTTO(speech-models): model layout, speaker identity and bounds stay Otto-owned.
-import {
-  localTtsLayout,
-  localTtsRequest,
-  type SpeechTtsModelId,
-} from "../../../../otto/speech/model-catalog.js";
-
-export type SherpaTtsPreset = SpeechTtsModelId; // OTTO(speech-models)
+import { engineFiles, type LocalTtsModelId, type TtsEngine } from "./model-catalog.js";
+import { workerTtsRequest } from "../../../../otto/speech/model-catalog.js"; // OTTO(speech-models)
 
 export interface SherpaTtsConfig {
-  preset: SherpaTtsPreset;
+  modelId: LocalTtsModelId;
   modelDir: string;
+  engine: TtsEngine;
   speakerId?: number;
   speed?: number;
   lengthScale?: number;
   numThreads?: number;
+  loadNative?: () => Pick<ReturnType<typeof loadSherpaOnnxNode>, "OfflineTts">;
+  fileExists?: (filePath: string) => boolean;
 }
 
-function assertFileExists(filePath: string, label: string): void {
-  if (!existsSync(filePath)) {
-    throw new Error(`Missing ${label}: ${filePath}`);
+// Each engine family takes its own block under sherpa's TTS model config.
+function buildTtsModelConfig(
+  modelDir: string,
+  engine: TtsEngine,
+  lengthScale: number,
+): Record<string, unknown> {
+  const file = (name: string) => joinSherpaModelPath(modelDir, name);
+  switch (engine.family) {
+    case "kokoro":
+      return {
+        kokoro: {
+          model: file(engine.model),
+          voices: file(engine.voices),
+          tokens: file(engine.tokens),
+          dataDir: file(engine.dataDir),
+          lexicon: (engine.lexicons ?? []).map(file).join(","),
+          dictDir: engine.dictDir ? file(engine.dictDir) : "",
+          lengthScale,
+        },
+      };
+    case "kitten":
+      return {
+        kitten: {
+          model: file(engine.model),
+          voices: file(engine.voices),
+          tokens: file(engine.tokens),
+          dataDir: file(engine.dataDir),
+          lengthScale,
+        },
+      };
+    case "vits":
+      return {
+        vits: {
+          model: file(engine.model),
+          tokens: file(engine.tokens),
+          dataDir: file(engine.dataDir),
+          lengthScale,
+        },
+      };
   }
+}
+
+function ruleFsts(modelDir: string, engine: TtsEngine): string {
+  if (engine.family !== "kokoro" || !engine.ruleFsts) return "";
+  return engine.ruleFsts.map((name) => joinSherpaModelPath(modelDir, name)).join(",");
 }
 
 interface SherpaOfflineTtsNative {
@@ -47,7 +85,7 @@ export class SherpaOnnxTTS implements TextToSpeechProvider {
   private readonly logger: pino.Logger;
   private synthesisQueue: Promise<void> = Promise.resolve();
   private closed = false;
-  private readonly preset: SherpaTtsPreset; // OTTO(speech-models)
+  private readonly preset: LocalTtsModelId; // OTTO(speech-models)
 
   constructor(
     config: SherpaTtsConfig,
@@ -59,54 +97,42 @@ export class SherpaOnnxTTS implements TextToSpeechProvider {
   ) {
     this.logger = logger.child({ module: "speech", provider: "local", component: "tts" });
     // OTTO(speech-models): validate before allocating a native model handle.
-    this.preset = config.preset;
-    const request = localTtsRequest(config.preset, config.speakerId, config.speed);
+    this.preset = config.modelId;
+    const request = workerTtsRequest(this.preset, config.speakerId, config.speed);
     this.speakerId = request.speakerId;
     this.speed = request.speed;
-    const layout = localTtsLayout(config.preset);
 
-    const sherpa = loadNative();
+    const sherpa = (config.loadNative ?? loadNative)();
     if (typeof sherpa.OfflineTts !== "function") {
       throw new Error("sherpa-onnx-node OfflineTts is unavailable");
     }
 
-    const modelPath = `${config.modelDir}/${layout.modelFile}`; // OTTO(speech-models)
-    const voicesPath = `${config.modelDir}/voices.bin`;
-    const tokensPath = `${config.modelDir}/tokens.txt`;
-    const dataDir = `${config.modelDir}/espeak-ng-data`;
-
-    assertFileExists(modelPath, "TTS model");
-    assertFileExists(voicesPath, "TTS voices");
-    assertFileExists(tokensPath, "TTS tokens");
-    assertFileExists(dataDir, "TTS espeak-ng dataDir");
-    // OTTO(speech-models): lexicons are required by the restored v1 packages.
-    const lexicons = layout.lexiconFiles.map((name) => `${config.modelDir}/${name}`);
-    for (const lexicon of lexicons) assertFileExists(lexicon, "TTS lexicon");
+    for (const name of engineFiles(config.engine)) {
+      assertSherpaModelFileExists(
+        joinSherpaModelPath(config.modelDir, name),
+        `${config.engine.family} TTS file`,
+        config.fileExists,
+      );
+    }
 
     const modelConfig = {
       // The native parser reads these under model, despite the upstream JS typedef.
       numThreads: config.numThreads ?? 2,
       provider: "cpu",
-      kokoro: {
-        model: modelPath,
-        voices: voicesPath,
-        tokens: tokensPath,
-        dataDir,
-        lengthScale: config.lengthScale ?? 1.0,
-        ...(lexicons.length ? { lexicon: lexicons.join(",") } : {}), // OTTO(speech-models)
-      },
+      ...buildTtsModelConfig(config.modelDir, config.engine, config.lengthScale ?? 1.0),
     };
 
     const offlineTtsConfig = {
       model: modelConfig,
       maxNumSentences: 1,
+      ruleFsts: ruleFsts(config.modelDir, config.engine),
     };
 
     this.tts = new (
       sherpa as unknown as { OfflineTts: new (config: unknown) => SherpaOfflineTtsNative }
     ).OfflineTts(offlineTtsConfig);
     this.logger.info(
-      { preset: config.preset, modelDir: config.modelDir },
+      { modelId: config.modelId, modelDir: config.modelDir },
       "Sherpa offline TTS initialized",
     );
   }
@@ -124,7 +150,7 @@ export class SherpaOnnxTTS implements TextToSpeechProvider {
 
     // The native handle is not reentrant. Keep prefetch off the worker event loop
     // while allowing only one generation at a time on this model.
-    const request = localTtsRequest(
+    const request = workerTtsRequest(
       this.preset,
       options?.speakerId ?? this.speakerId,
       options?.speed ?? this.speed,

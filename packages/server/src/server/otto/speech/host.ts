@@ -16,7 +16,7 @@ import { loadPersistedConfig, savePersistedConfig } from "../../persisted-config
 import { resolveSpeechConfig } from "../../speech/speech-config-resolver.js";
 import { listLocalSpeechModels } from "../../speech/providers/local/models.js";
 import { isSherpaOnnxModelInstalled } from "../../speech/providers/local/sherpa/model-downloader.js";
-import { localTtsLayout, localTtsVoices, speechModelLabel } from "./model-catalog.js";
+import { defaultLocalTtsSpeaker, localTtsVoices, speechModelLabel } from "./model-catalog.js";
 import { LocalTtsModelIdSchema } from "../../speech/providers/local/models.js";
 import {
   speechSettings,
@@ -165,12 +165,7 @@ export class SpeechHost {
     );
   }
   private overrides(persisted: Parameters<typeof speechSettings>[2]) {
-    const resolved = resolveSpeechConfig({
-      paseoHome: this.options.home,
-      env: this.options.env,
-      persisted,
-    });
-    return resolveSpeechOverrideControlledPaths(this.options.env, resolved.speech.providers);
+    return resolveSpeechOverrideControlledPaths(this.options.env, persisted);
   }
 
   async read(): Promise<SpeechSnapshot> {
@@ -186,10 +181,10 @@ export class SpeechHost {
           const voices = localTtsVoices(model);
           return {
             id: model,
-            label: speechModelLabel(model),
+            label: speechModelLabel(model) === model ? entry.label : speechModelLabel(model),
             description: entry.description,
             voices,
-            defaultVoice: voices[localTtsLayout(model).defaultSpeakerId]!,
+            defaultVoice: voices[defaultLocalTtsSpeaker(model)]!,
             installed: await isSherpaOnnxModelInstalled(this.modelsDirectory(), model),
           };
         }),

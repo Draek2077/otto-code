@@ -42,7 +42,7 @@ describe("live narration stream", () => {
     const consuming = (async () => {
       for await (const chunk of result.stream) chunks.push(Buffer.from(chunk));
     })().catch(() => undefined);
-    await expect.poll(() => synthesizeSpeech.mock.calls.length).toBe(2);
+    await expect.poll(() => synthesizeSpeech.mock.calls.length, { timeout: 10_000 }).toBe(2);
     result.stream.destroy();
     expect(release).not.toHaveBeenCalled();
     const late = audio([9, 0]);

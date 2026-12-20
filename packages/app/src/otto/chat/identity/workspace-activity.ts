@@ -13,6 +13,7 @@ const PRIORITY: readonly SidebarStateBucket[] = [
   "failed",
   "attention",
   "running",
+  "waiting",
   "done",
 ];
 export function workspaceStatusPriority(status: SidebarStateBucket): number {
@@ -20,10 +21,12 @@ export function workspaceStatusPriority(status: SidebarStateBucket): number {
 }
 function activityStatus(agent: Agent): SidebarStateBucket {
   let status = agent.status;
-  if (agent.turn.phase === "open") status = "running";
+  if (agent.turn.phase !== "idle") status = "running";
   else if (status === "running") status = "idle";
   return deriveSidebarStateBucket({
     status,
+    waitingOn: agent.waitingOn,
+    backgroundWork: agent.backgroundWork,
     pendingPermissionCount: agent.pendingPermissions.length,
     requiresAttention: agent.requiresAttention,
     attentionReason: agent.attentionReason,
@@ -51,6 +54,10 @@ function reuse(
   return value;
 }
 
+function isActiveChat(status: WorkspaceAgentActivity["status"]) {
+  return status === "running" || status === "waiting";
+}
+
 /** Presentation aggregation over Paseo's canonical agents, without changing their lifecycle or read state. */
 export function buildWorkspaceAgentActivityIndex(
   agents: ReadonlyMap<string, Agent>,
@@ -62,7 +69,7 @@ export function buildWorkspaceAgentActivityIndex(
     const parent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
     if (agent.archivedAt || !agent.workspaceId || !isWorkspaceRootAgent(agent, parent)) continue;
     const status = activityStatus(agent);
-    if (status === "running") running.add(agent.workspaceId);
+    if (isActiveChat(status)) running.add(agent.workspaceId);
     const enteredAt = agent.attentionTimestamp ?? agent.updatedAt;
     if (!replaces(next.get(agent.workspaceId), status, enteredAt)) continue;
     next.set(agent.workspaceId, { agentId: agent.id, status, enteredAt });
@@ -71,7 +78,11 @@ export function buildWorkspaceAgentActivityIndex(
     // Omit false so pre-existing presentation snapshots stay structurally stable.
     const hasActiveChat = running.has(id);
     const value = hasActiveChat ? { ...activity, hasActiveChat: true } : activity;
-    next.set(id, reuse(previous?.get(id), value));
+    const old = previous?.get(id);
+    if (old?.status === activity.status && !agents.get(activity.agentId)?.attentionTimestamp) {
+      value.enteredAt = old.enteredAt;
+    }
+    next.set(id, reuse(old, value));
   }
   if (previous?.size === next.size && [...next].every(([id, value]) => previous.get(id) === value))
     return previous instanceof Map ? previous : new Map(previous);

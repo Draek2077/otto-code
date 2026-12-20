@@ -43,7 +43,8 @@ export function selectWorkspaceServiceSummary(
  * at each call site.
  */
 export function workspaceServiceLabelKey(summary: WorkspaceServiceSummary): string {
+  // OTTO(i18n): both callers translate from the root of the resource tree.
   return summary.health === "unhealthy"
-    ? "workspace.status.serviceUnhealthy"
-    : "workspace.status.serviceRunning";
+    ? "sidebar.workspace.status.serviceUnhealthy"
+    : "sidebar.workspace.status.serviceRunning";
 }

@@ -1,3 +1,5 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { realpathSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import type { DaemonClient as InternalDaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -7,6 +9,7 @@ import { connectDaemonClient } from "./daemon-client-loader";
 import { getServerId } from "./server-id";
 import { withProjectOwnership } from "./project-ownership";
 import { switchWorkspaceViaSidebar } from "./workspace-ui";
+import { createWsTextFrameDecoder } from "./ws-frames";
 import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 
 type WorkspaceSetupDaemonClient = Pick<
@@ -35,6 +38,8 @@ export type { WorkspaceSetupDaemonClient };
 export async function connectWorkspaceSetupClient(): Promise<WorkspaceSetupDaemonClient> {
   const client = await connectDaemonClient<WorkspaceSetupDaemonClient>({
     clientIdPrefix: "workspace-setup",
+    // COMPAT(workspaceSetupObservation): legacy streaming coverage; remove after 2027-04-19.
+    capabilities: { workspace_setup_observation: false },
   });
   // Establish demand before a caller can launch setup. Client close releases it.
   try {
@@ -252,7 +257,7 @@ export async function findWorktreeWorkspaceForProject(
   return {
     id: workspace.id,
     name: workspace.name,
-    projectRootPath: workspace.projectRootPath,
+    projectRootPath: workspace.projectRootPath ?? "",
     workspaceDirectory: workspace.workspaceDirectory,
   };
 }
@@ -271,7 +276,10 @@ export async function fetchWorkspaceById(
   if (!workspace) {
     throw new Error(`Workspace not found: ${workspaceId}`);
   }
-  return workspace;
+  return {
+    ...workspace,
+    projectRootPath: workspace.projectRootPath ?? "",
+  };
 }
 
 export async function navigateToWorkspaceViaSidebar(
@@ -285,9 +293,9 @@ export async function navigateToWorkspaceViaSidebar(
   });
 }
 
-export async function leaveWorkspaceViaHistory(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "History", exact: true }).click();
-  await expect(page).toHaveURL(/\/sessions$/, { timeout: 30_000 });
+export async function leaveWorkspaceViaSchedules(page: Page): Promise<void> {
+  await page.getByTestId("sidebar-schedules").click();
+  await expect(page).toHaveURL(/\/schedules$/, { timeout: 30_000 });
 }
 
 export async function openWorkspaceScriptsMenu(page: Page): Promise<void> {
@@ -326,4 +334,110 @@ export async function waitForWorkspaceSetupProgress(
       resolve(message.payload);
     });
   });
+}
+
+/** Observe the browser's actual setup membership without requesting any output. */
+export function observeSetupPanelTraffic(page: Page) {
+  const subscriptions: Array<{ workspaceId: string; subscriptionId: string }> = [];
+  const releases = new Set<string>();
+  const requests: string[] = [];
+  let legacySetupDemand = false;
+  const outputWorkspaces: string[] = [];
+  page.on("websocket", (socket) => {
+    const decodeSent = createWsTextFrameDecoder();
+    const decodeReceived = createWsTextFrameDecoder();
+    socket.on("framesent", ({ payload }) => {
+      const text = decodeSent(payload);
+      if (text === null) return;
+      let frame: {
+        type?: unknown;
+        message?: {
+          type?: unknown;
+          subscriptionId?: string;
+          workspaceId?: string;
+          events?: string[];
+        };
+      };
+      try {
+        frame = JSON.parse(text);
+      } catch {
+        return;
+      }
+      if (frame.type !== "session") return;
+      if (
+        frame.message?.type === "subscription.release.request" &&
+        typeof frame.message.subscriptionId === "string"
+      )
+        releases.add(frame.message.subscriptionId);
+      if (
+        frame.message?.type === "workspace.setup.subscribe.request" &&
+        typeof frame.message.workspaceId === "string"
+      )
+        requests.push(frame.message.workspaceId);
+      if (
+        frame.message?.type === "session.events.set_subscription.request" &&
+        frame.message.events?.includes("workspace_setup_progress")
+      )
+        legacySetupDemand = true;
+    });
+    socket.on("framereceived", ({ payload }) => {
+      const text = decodeReceived(payload);
+      if (text === null) return;
+      let frame: {
+        type?: unknown;
+        message?: {
+          type?: unknown;
+          payload?: { workspaceId: string; subscriptionId: string };
+        };
+      };
+      try {
+        frame = JSON.parse(text);
+      } catch {
+        return;
+      }
+      if (frame.type !== "session") return;
+      if (frame.message?.type === "workspace.setup.subscribe.response" && frame.message.payload)
+        subscriptions.push(frame.message.payload);
+      if (frame.message?.type === "workspace_setup_progress" && frame.message.payload)
+        outputWorkspaces.push(frame.message.payload.workspaceId);
+    });
+  });
+  return {
+    async expectNoDemand() {
+      expect(requests).toEqual([]);
+      expect(legacySetupDemand).toBe(false);
+      expect(subscriptions).toEqual([]);
+      expect(outputWorkspaces).toEqual([]);
+    },
+    async expectSubscribed(workspaceId: string, count: number) {
+      await expect.poll(() => subscriptions.length).toBe(count);
+      expect(subscriptions[count - 1].workspaceId).toBe(workspaceId);
+      expect(requests).toEqual(Array(count).fill(workspaceId));
+    },
+    async expectReleased(index: number) {
+      await expect.poll(() => releases.has(subscriptions[index].subscriptionId)).toBe(true);
+    },
+  };
+}
+
+export function setupCommandOutput(detail: { commands: Array<{ log: string }> }): string {
+  return detail.commands.map((command) => command.log).join("\n");
+}
+
+/** Hold this isolated daemon's terminal worker so script exit cannot race a layout change. */
+export async function pauseWorkspaceTerminalWorker(terminalId: string): Promise<() => void> {
+  const home = process.env.E2E_PASEO_HOME;
+  if (!home) throw new Error("Missing isolated E2E home");
+  const directory = path.join(home, "terminal-worker");
+  for (const name of await readdir(directory)) {
+    if (!name.endsWith(".json")) continue;
+    const record = JSON.parse(await readFile(path.join(directory, name), "utf8")) as {
+      pid: number;
+      terminals: Array<{ id: string }>;
+    };
+    if (!record.terminals.some((terminal) => terminal.id === terminalId)) continue;
+    process.kill(record.pid, "SIGSTOP");
+    return () => process.kill(record.pid, "SIGCONT");
+  }
+  throw new Error(`No isolated terminal worker owns ${terminalId}`);
 }

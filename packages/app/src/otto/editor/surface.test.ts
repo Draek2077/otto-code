@@ -9,7 +9,7 @@ import {
   type EditorQueryResult,
   type EditorEditOutcome,
 } from "@getpaseo/plugin/otto/editor";
-import { FileEditorModel } from "@/file-pane/editor/model";
+import { FileEditorModel } from "@/file-panels/source/editor/model";
 import { EditorSurface } from "./surface";
 import type { EditorRpc } from "./client";
 
@@ -31,30 +31,25 @@ function result(action: EditorQueryResult["action"]): EditorQueryResult {
     symbols: [],
   };
 }
-function fixture(route: (method: string, input: unknown) => Promise<unknown>) {
+async function fixture(route: (method: string, input: unknown) => Promise<unknown>) {
   vi.useFakeTimers();
   const model = new FileEditorModel({
     file: {
-      content: "const value = 1;",
-      hasBom: false,
-      version: {
-        status: "ready",
-        cwd: "/workspace",
-        path: "file.ts",
-        size: 16,
-        modifiedAt: "initial",
-        revision: "origin",
-      },
-    },
-    session: {
-      write: async (input) => ({
-        status: "written",
-        modifiedAt: "saved",
-        revision: "saved",
-        size: input.content.length,
-      }),
+      path: "/workspace/file.ts",
+      name: "file.ts",
+      extension: "ts",
+      modifiedAt: "initial",
+      mimeType: "text/plain",
+      size: 16,
+      readText: async () => "const value = 1;",
+      readBytes: async () => new Uint8Array(),
+      url: async () => "",
+      watch: () => () => {},
+      writeText: async () => {},
+      writeBytes: async () => {},
     },
   });
+  await model.reload();
   const navigate = vi.fn();
   const surface = new EditorSurface({
     hostId: "host",
@@ -77,7 +72,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("editor presentation lifecycle", () => {
   it("exposes symbol information through the same explicit action on touch clients", async () => {
-    const f = fixture(async (method, input) => {
+    const f = await fixture(async (method, input) => {
       if (method === queryBoundEditor.name) return { state: "needsSync" };
       if (method !== queryEditor.name) return { released: true };
       const request = queryEditor.input.parse(input);
@@ -91,11 +86,11 @@ describe("editor presentation lifecycle", () => {
       });
     } finally {
       f.close();
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
   it("keeps unsupported background diagnostics quiet while showing an explicit failed action", async () => {
-    const f = fixture(async (method, input) => {
+    const f = await fixture(async (method, input) => {
       if (method === queryBoundEditor.name) return { state: "needsSync" };
       if (method !== queryEditor.name) return { released: true };
       const request = queryEditor.input.parse(input);
@@ -115,13 +110,13 @@ describe("editor presentation lifecycle", () => {
       expect(f.surface.getSnapshot().error).toBe("No server supports this language.");
     } finally {
       f.close();
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
   it("sends unchanged source once and resynchronizes an expired lease only with the still-current draft", async () => {
     let full = 0,
       bound = 0;
-    const f = fixture(async (method, input) => {
+    const f = await fixture(async (method, input) => {
       if (method === queryEditor.name) {
         full++;
         return result(queryEditor.input.parse(input).action);
@@ -144,12 +139,12 @@ describe("editor presentation lifecycle", () => {
       expect({ full, bound }).toEqual({ full: 3, bound: 2 });
     } finally {
       f.close();
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
   it("ignores a definition reply for text that has since changed", async () => {
     const pending = deferred<EditorQueryResult>();
-    const f = fixture((method) =>
+    const f = await fixture((method) =>
       method === queryEditor.name ? pending.promise : Promise.resolve({ released: true }),
     );
     try {
@@ -169,12 +164,12 @@ describe("editor presentation lifecycle", () => {
       expect(f.model.getSnapshot().content).toBe("new draft");
     } finally {
       f.close();
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
   it("does not reload over a newer edit or adopt a hidden rename acknowledgment", async () => {
     const pending = deferred<EditorEditOutcome>();
-    const f = fixture(async (method) => {
+    const f = await fixture(async (method) => {
       if (method === planEditorRename.name)
         return {
           planId: "plan",
@@ -208,14 +203,14 @@ describe("editor presentation lifecycle", () => {
       });
       expect(f.surface.getSnapshot()).toMatchObject({ plan: null, outcome: null, busy: false });
     } finally {
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
   it("uses different observation identities after hide/reveal so old cleanup cannot release fresh demand", async () => {
     const ids: string[] = [],
       released: string[] = [];
     const waits = new Map<string, ReturnType<typeof deferred<unknown>>>();
-    const f = fixture(async (method, input) => {
+    const f = await fixture(async (method, input) => {
       if (method === queryEditor.name) return result("diagnostics");
       if (method === observeEditor.name) {
         const request = observeEditor.input.parse(input);
@@ -242,7 +237,7 @@ describe("editor presentation lifecycle", () => {
       expect(released).toEqual([ids[0]]);
       closeAgain();
     } finally {
-      f.model.dispose();
+      f.model.dispose({ flush: false });
     }
   });
 });

@@ -1,13 +1,13 @@
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Send } from "lucide-react-native";
+import Send from "lucide-react-native/icons/send";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useMenuContext } from "@/components/ui/menu";
 import { Button } from "@/components/ui/button";
-import { buttonControlHeight } from "@/components/ui/control-geometry";
+import { controlHeightForLayout } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { SPACING } from "@/styles/theme";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
@@ -16,6 +16,7 @@ import {
   WorkspaceTabIcon,
   type WorkspaceTabPresentation,
 } from "@/screens/workspace/workspace-tab-presentation";
+import type { WorkspaceRef } from "@/workspace/ref";
 import type { FeedbackRecipient, ReviewFeedbackState, createReviewFeedback } from "./index";
 
 type FeedbackModel = ReturnType<typeof createReviewFeedback>;
@@ -23,28 +24,27 @@ interface ReviewFeedbackActionProps {
   bottomOffset: number;
   model: FeedbackModel;
   state: ReviewFeedbackState;
-  serverId: string;
-  workspaceId: string;
+  workspace: WorkspaceRef;
 }
 
 export function ReviewFeedbackAction({
   enabled,
   hasDiff,
+  workspace,
   ...props
-}: Omit<ReviewFeedbackActionProps, "workspaceId"> & {
-  workspaceId?: string | null;
+}: Omit<ReviewFeedbackActionProps, "workspace"> & {
+  workspace: WorkspaceRef | null;
   enabled: boolean | undefined;
   hasDiff: boolean;
 }) {
-  if (enabled === false || !hasDiff) return null;
-  return <OpenReviewFeedbackAction {...props} workspaceId={props.workspaceId ?? ""} />;
+  if (enabled === false || !hasDiff || !workspace) return null;
+  return <OpenReviewFeedbackAction {...props} workspace={workspace} />;
 }
 
 function OpenReviewFeedbackAction({
   model,
   state,
-  serverId,
-  workspaceId,
+  workspace,
   bottomOffset,
 }: ReviewFeedbackActionProps) {
   const { t } = useTranslation();
@@ -64,7 +64,7 @@ function OpenReviewFeedbackAction({
         bottom:
           bottom +
           bottomOffset +
-          (isCompact ? 88 : buttonControlHeight.sm + SPACING[4] + SPACING[2]),
+          (isCompact ? 88 : controlHeightForLayout("md", isCompact) + SPACING[4] + SPACING[2]),
       },
     ],
     [bottom, bottomOffset, isCompact],
@@ -104,8 +104,7 @@ function OpenReviewFeedbackAction({
                 key={recipient.tab.key}
                 recipient={recipient}
                 model={model}
-                serverId={serverId}
-                workspaceId={workspaceId}
+                workspace={workspace}
               />
             ))}
           </DropdownMenuContent>
@@ -145,7 +144,6 @@ function FeedbackTrigger({
         <Button
           ref={triggerRef}
           variant="default"
-          size="sm"
           leftIcon={Send}
           accessibilityLabel={label}
           disabled={disabled}
@@ -172,13 +170,11 @@ function FeedbackTrigger({
 function RecipientOption({
   recipient,
   model,
-  serverId,
-  workspaceId,
+  workspace,
 }: {
   recipient: FeedbackRecipient;
   model: FeedbackModel;
-  serverId: string;
-  workspaceId: string;
+  workspace: WorkspaceRef;
 }) {
   const choose = useCallback(() => {
     void model.send(recipient.agentId);
@@ -190,11 +186,7 @@ function RecipientOption({
     [choose],
   );
   return (
-    <WorkspaceTabPresentationResolver
-      tab={recipient.tab}
-      serverId={serverId}
-      workspaceId={workspaceId}
-    >
+    <WorkspaceTabPresentationResolver tab={recipient.tab} workspace={workspace}>
       {render}
     </WorkspaceTabPresentationResolver>
   );
@@ -220,12 +212,10 @@ function RecipientRow({
 
 export function FeedbackSentMessage({
   recipient,
-  serverId,
-  workspaceId,
+  workspace,
 }: {
   recipient: FeedbackRecipient;
-  serverId: string;
-  workspaceId: string;
+  workspace: WorkspaceRef;
 }) {
   const { t } = useTranslation();
   const render = useCallback(
@@ -237,11 +227,7 @@ export function FeedbackSentMessage({
     [t],
   );
   return (
-    <WorkspaceTabPresentationResolver
-      tab={recipient.tab}
-      serverId={serverId}
-      workspaceId={workspaceId}
-    >
+    <WorkspaceTabPresentationResolver tab={recipient.tab} workspace={workspace}>
       {render}
     </WorkspaceTabPresentationResolver>
   );

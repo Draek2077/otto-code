@@ -18,7 +18,7 @@ describe("versioned plugin documentation", () => {
         }),
         expect.objectContaining({
           type: "page",
-          label: "Reference",
+          label: "API reference",
           href: "/docs/plugins/reference",
         }),
         expect.objectContaining({
@@ -33,6 +33,24 @@ describe("versioned plugin documentation", () => {
         }),
       ]),
     );
+  });
+
+  it("keeps English product manuals and nested provider pages in the shared navigation", () => {
+    const tree = buildDocsNavTree(getDocs());
+    for (const category of ["Plugins", "Hub", "SDK"]) {
+      expect(tree.some((item) => item.type === "category" && item.label === category)).toBe(true);
+    }
+    const providers = tree.find((item) => item.type === "category" && item.label === "Providers");
+    if (providers?.type !== "category") throw new Error("Providers navigation is missing");
+    const supported = providers.children.find(
+      (item) => item.type === "group" && item.href === "/docs/supported-providers",
+    );
+    if (supported?.type !== "group") throw new Error("Supported providers group is missing");
+    expect(supported.label).toBe("Supported providers");
+    expect(supported.children).toContainEqual(
+      expect.objectContaining({ href: "/docs/supported-providers/codex" }),
+    );
+    expect(getDocs().some((doc) => doc.slug.endsWith(".zh-CN"))).toBe(false);
   });
 
   it("loads current plugin contracts and preserves document metadata", () => {

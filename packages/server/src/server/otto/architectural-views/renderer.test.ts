@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, mkdir, readdir, rm } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ViewKind } from "@getpaseo/plugin/otto/architectural-views";
@@ -14,7 +15,7 @@ const fixtures = fileURLToPath(
 const owners: Array<{ root: string; renderer: ArchitecturalViewRenderer }> = [];
 async function fixture() {
   await mkdir(fixtures, { recursive: true });
-  const root = await mkdtemp(path.join(fixtures, "fixture-"));
+  const root = await createTempDir(path.join(fixtures, "fixture-"), { cleanup: "manual" });
   const renderer = new ArchitecturalViewRenderer({
     boundary: root,
     scratchRoot: path.join(root, "renders"),
@@ -28,7 +29,7 @@ afterEach(async () => {
     const relative = path.relative(path.resolve(fixtures), path.resolve(owner.root));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped its owned root");
-    await rm(owner.root, { recursive: true, force: true });
+    await removeTempDir(owner.root);
   }
 });
 test.each(ViewKind.options)(

@@ -42,7 +42,8 @@ function input(tail: StreamItem[], head: StreamItem[] = []) {
   return {
     tail,
     head,
-    level: "detailed" as const,
+    display: "full" as const,
+    expandedTurnHostIds: new Set<string>(),
     isTurnActive: true,
     transform: undefined,
     groupConsecutiveActions: true,
@@ -224,7 +225,7 @@ describe("Otto action grouping through the stream presentation", () => {
     expect(
       present({ ...input(tail), groupConsecutiveActions: false }).actionGroupsByHostId.size,
     ).toBe(0);
-    const overviewInput = { ...input(tail), level: "overview" as const };
+    const overviewInput = { ...input(tail), display: "collapseToolCalls" as const };
     const expected = createStreamPresentation()(overviewInput);
     const actual = present(overviewInput);
     expect(actual.tail).toEqual(expected.tail);

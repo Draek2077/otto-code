@@ -117,7 +117,7 @@ function otherToolText(detail: ToolCallDetail) {
     case "sub_agent":
       return {
         args: clip(detail.description ?? ""),
-        result: clip(detail.log),
+        result: clip(detail.log ?? ""),
         inputData: { description: clip(detail.description ?? "", 4000) },
       };
     case "plain_text":
@@ -125,7 +125,7 @@ function otherToolText(detail: ToolCallDetail) {
     case "plan":
       return { args: "Plan", result: clip(detail.text), inputData: {} };
     case "worktree_setup":
-      return { args: clip(detail.branchName), result: clip(detail.log), inputData: {} };
+      return { args: clip(detail.branchName), result: clip(detail.log ?? ""), inputData: {} };
     case "unknown":
       return {
         args: clip(visualizerDataPreview(detail.input), 1000),

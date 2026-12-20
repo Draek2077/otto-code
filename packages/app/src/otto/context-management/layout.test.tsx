@@ -2,6 +2,7 @@
 import React from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { subscribeToTestPlugin } from "@/otto/plugin-test-fixture";
 import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import {
   readContextAgents,
@@ -36,7 +37,9 @@ vi.mock("react-native-unistyles", async (original) => {
     StyleSheet: { create: (styles: (theme: typeof lightTheme) => unknown) => styles(lightTheme) },
   };
 });
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/resize-handle", () => ({
   ResizeHandle: ({ testID }: { testID: string }) => <div data-testid={testID} />,
 }));
@@ -135,9 +138,9 @@ async function standalone() {
   } as const;
   const surface = (active: boolean) => (
     <QueryClientProvider client={cache}>
-      <PluginRpcProvider invoke={invoke}>
+      <PluginRpcProvider invoke={invoke} subscribe={subscribeToTestPlugin}>
         <RetainedPanel active={active}>
-          <ContextManagementScreen {...props} />
+          <ContextManagementScreen {...props} openScreen={vi.fn()} />
         </RetainedPanel>
       </PluginRpcProvider>
     </QueryClientProvider>

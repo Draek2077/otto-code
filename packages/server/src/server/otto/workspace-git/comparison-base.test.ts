@@ -1,9 +1,10 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import pino from "pino";
 import { WorkspaceGitServiceImpl } from "../../workspace-git-service.js";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { runGitCommand } from "../../../utils/run-git-command.js";
 import {
   getCheckoutDiff,
@@ -22,7 +23,7 @@ let cwd: string;
 const git = async (...args: string[]) => (await runGitCommand(args, { cwd })).stdout.trim();
 beforeEach(async () => {
   await mkdir(scratch, { recursive: true });
-  cwd = await mkdtemp(join(scratch, "comparison-base-"));
+  cwd = await createTempDir(join(scratch, "comparison-base-"), { cleanup: "manual" });
   await git("init", "-qb", "main");
   await git("config", "user.name", "Draekz");
   await git("config", "user.email", "draekz@gmail.com");
@@ -38,7 +39,7 @@ beforeEach(async () => {
   await git("commit", "-qm", "child work");
 });
 afterEach(async () => {
-  await rm(cwd, { recursive: true, force: true });
+  await removeTempDir(cwd);
 });
 
 test("a stacked branch uses its selected parent for snapshots, diffs and commits without checking out", async () => {
@@ -62,7 +63,7 @@ test("a stacked branch uses its selected parent for snapshots, diffs and commits
 });
 test("choices survive reads and are scoped to the current branch", async () => {
   await setComparisonBase(cwd, { branchName: "child", baseRef: "refs/heads/parent" });
-  expect(readComparisonBase(cwd, "child")).toBe("refs/heads/parent");
+  expect(await readComparisonBase(cwd, "child")).toBe("refs/heads/parent");
   await git("checkout", "-qb", "sibling", "main");
   expect(await getCheckoutSnapshotFacts(cwd)).toMatchObject({
     storedBaseRef: null,
@@ -73,7 +74,7 @@ test("choices survive reads and are scoped to the current branch", async () => {
     resolvedBaseRef: "refs/heads/parent",
   });
   await setComparisonBase(cwd, { branchName: "child", baseRef: null });
-  expect(readComparisonBase(cwd, "child")).toBe("refs/heads/main");
+  expect(await readComparisonBase(cwd, "child")).toBe("refs/heads/main");
 });
 test("a remote choice stays distinct from a more advanced local parent", async () => {
   await git("update-ref", "refs/remotes/origin/parent", "main");
@@ -93,22 +94,22 @@ test("a remote choice stays distinct from a more advanced local parent", async (
 test("a linked worktree can override its creation base without changing metadata or the main checkout", async () => {
   const linked = join(cwd, "linked");
   await git("worktree", "add", "-b", "linked-child", linked, "child");
-  writePaseoWorktreeMetadata(linked, { baseRefName: "main" });
-  const metadata = await readFile(getPaseoWorktreeMetadataPath(linked), "utf8");
+  await writePaseoWorktreeMetadata(linked, { baseRefName: "main" });
+  const metadata = await readFile(await getPaseoWorktreeMetadataPath(linked), "utf8");
   await setComparisonBase(linked, { branchName: "linked-child", baseRef: "refs/heads/parent" });
   expect(
     (await getCheckoutDiff(linked, { mode: "base", includeStructured: true })).structured?.map(
       (file) => file.path,
     ),
   ).toEqual(["child.txt"]);
-  expect(await readFile(getPaseoWorktreeMetadataPath(linked), "utf8")).toBe(metadata);
-  expect(readComparisonBase(cwd, "child")).toBeNull();
+  expect(await readFile(await getPaseoWorktreeMetadataPath(linked), "utf8")).toBe(metadata);
+  expect(await readComparisonBase(cwd, "child")).toBeNull();
 });
 test.each(["refs/heads/child", "refs/heads/missing", "HEAD~1", "refs/heads/parent..main"])(
   "refuses %s without saving a choice",
   async (baseRef) => {
     await expect(setComparisonBase(cwd, { branchName: "child", baseRef })).rejects.toThrow();
-    expect(readComparisonBase(cwd, "child")).toBeNull();
+    expect(await readComparisonBase(cwd, "child")).toBeNull();
   },
 );
 test("a stale picker cannot save against a different working branch", async () => {
@@ -116,13 +117,17 @@ test("a stale picker cannot save against a different working branch", async () =
   await expect(
     setComparisonBase(cwd, { branchName: "child", baseRef: "refs/heads/main" }),
   ).rejects.toThrow("working branch changed");
-  expect(readComparisonBase(cwd, "child")).toBeNull();
+  expect(await readComparisonBase(cwd, "child")).toBeNull();
 });
 test("rapid parent/default changes publish fresh canonical snapshots without waiting for the refresh throttle", async () => {
   const service = new WorkspaceGitServiceImpl({
     logger: pino({ level: "silent" }),
     paseoHome: join(cwd, "home"),
     ottoFetchPolicy: { enabled: false, intervalSeconds: 180 },
+  });
+  let published: Awaited<ReturnType<typeof service.getSnapshot>>["git"] | undefined;
+  const subscription = service.onSnapshotUpdated((snapshot) => {
+    published = snapshot.git;
   });
   try {
     await service.getSnapshot(cwd, { force: true, reason: "fixture", includeForge: false });
@@ -131,10 +136,11 @@ test("rapid parent/default changes publish fresh canonical snapshots without wai
       { branchName: "child", baseRef: "refs/heads/parent" },
       service,
     );
-    expect(service.peekSnapshot(cwd)?.git).toMatchObject({ baseRef: "refs/heads/parent" });
+    expect(published).toMatchObject({ baseRef: "refs/heads/parent" });
     await setComparisonBaseAndRefresh(cwd, { branchName: "child", baseRef: null }, service);
-    expect(service.peekSnapshot(cwd)?.git).toMatchObject({ baseRef: "refs/heads/main" });
+    expect(published).toMatchObject({ baseRef: "refs/heads/main" });
   } finally {
+    subscription.unsubscribe();
     await service.dispose();
   }
 });
@@ -162,6 +168,10 @@ test("a parent change waits for a new snapshot when a forced read is already in 
       },
     },
   });
+  let published: Awaited<ReturnType<typeof service.getSnapshot>>["git"] | undefined;
+  const subscription = service.onSnapshotUpdated((snapshot) => {
+    published = snapshot.git;
+  });
   try {
     await service.getSnapshot(cwd, { force: true, reason: "fixture", includeForge: false });
     hold = true;
@@ -176,12 +186,15 @@ test("a parent change waits for a new snapshot when a forced read is already in 
       { branchName: "child", baseRef: "refs/heads/parent" },
       service,
     );
-    await vi.waitFor(() => expect(readComparisonBase(cwd, "child")).toBe("refs/heads/parent"));
+    await vi.waitFor(async () =>
+      expect(await readComparisonBase(cwd, "child")).toBe("refs/heads/parent"),
+    );
     release();
     await Promise.all([reading, saving]);
-    expect(service.peekSnapshot(cwd)?.git).toMatchObject({ baseRef: "refs/heads/parent" });
+    expect(published).toMatchObject({ baseRef: "refs/heads/parent" });
   } finally {
     release();
+    subscription.unsubscribe();
     await service.dispose();
   }
 });

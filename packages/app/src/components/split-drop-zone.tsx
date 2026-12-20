@@ -1,8 +1,8 @@
-import { useMemo, type Ref } from "react";
+import { useCallback, useMemo, useState, type Ref } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { View } from "react-native";
-import { StyleSheet } from "react-native-unistyles";
-import { WorkspaceTabDropLayer } from "@/otto/workspace/tab-drag-layer"; // OTTO(tab-drag): paint the dock preview above guest surfaces.
+import { StyleSheet, useUnistyles } from "react-native-unistyles";
+import { SplitDropPreviewLayer } from "./split-drop-preview-layer";
 
 export type SplitDropZonePosition = "center" | "left" | "right" | "top" | "bottom";
 
@@ -25,6 +25,7 @@ export function buildSplitDropZoneId(paneId: string): string {
 }
 
 export function SplitDropZone({ paneId, active, preview }: SplitDropZoneProps) {
+  const { theme } = useUnistyles();
   const { setNodeRef } = useDroppable({
     id: buildSplitDropZoneId(paneId),
     disabled: !active,
@@ -34,27 +35,49 @@ export function SplitDropZone({ paneId, active, preview }: SplitDropZoneProps) {
     },
   });
 
+  const [anchor, setAnchor] = useState<unknown>(null);
+  const anchorRef = useCallback(
+    (node: unknown) => {
+      setNodeRef(node as HTMLElement | null);
+      setAnchor(node);
+    },
+    [setNodeRef],
+  );
+
   const previewStyles = useMemo(() => {
     if (!preview || preview.paneId !== paneId) {
       return null;
     }
     return {
-      overlay: [styles.previewOverlay, getPreviewOverlayStyle(preview.position)],
-      frame: [styles.previewFrame, getPreviewFrameStyle(preview.position)],
+      overlay: [
+        styles.previewOverlay,
+        getPreviewOverlayStyle(preview.position),
+        {
+          backgroundColor: theme.colors.accent,
+          opacity: 0.6,
+        },
+      ],
+      frame: [
+        styles.previewFrame,
+        getPreviewFrameStyle(preview.position),
+        {
+          borderColor: theme.colors.accent,
+        },
+      ],
     };
-  }, [paneId, preview]);
+  }, [paneId, preview, theme.colors.accent]);
 
   if (!active) {
     return null;
   }
 
   return (
-    <View ref={setNodeRef as unknown as Ref<View>} style={styles.overlay} pointerEvents="none">
+    <View ref={anchorRef as Ref<View>} style={styles.overlay} pointerEvents="none">
       {previewStyles ? (
-        <WorkspaceTabDropLayer>
-          <View pointerEvents="none" style={previewStyles.overlay} />
+        <SplitDropPreviewLayer anchor={anchor}>
+          <View testID="split-drop-preview" pointerEvents="none" style={previewStyles.overlay} />
           <View pointerEvents="none" style={previewStyles.frame} />
-        </WorkspaceTabDropLayer>
+        </SplitDropPreviewLayer>
       ) : null}
     </View>
   );
@@ -134,18 +157,15 @@ function getPreviewFrameStyle(position: SplitDropZonePosition) {
 
 const styles = StyleSheet.create((theme) => ({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 40,
   },
   previewOverlay: {
     position: "absolute",
-    backgroundColor: theme.colors.accent,
-    opacity: 0.6,
     borderRadius: theme.borderRadius.md,
   },
   previewFrame: {
     position: "absolute",
-    borderColor: theme.colors.accent,
     borderRadius: theme.borderRadius.md,
     borderWidth: 2,
   },

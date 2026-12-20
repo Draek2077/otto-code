@@ -1,14 +1,23 @@
-import type {
-  PluginButtonBehavior,
-  PluginButtonIcon,
-  PluginButtonMenuEntry,
-  PluginHostProps,
-} from "@getpaseo/plugin/client";
+import {
+  buttonPageId,
+  type ResolvedPluginButtonBehavior as PluginButtonBehavior,
+  type ResolvedPluginButtonMenuEntry as PluginButtonMenuEntry,
+} from "./validation";
+import type { PluginButtonIcon, PluginHostProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { AlertCircle, ChevronDown, MoreHorizontal } from "lucide-react-native";
+import AlertCircle from "lucide-react-native/icons/circle-alert";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import MoreHorizontal from "lucide-react-native/icons/ellipsis";
 import { useTranslation } from "react-i18next";
 import {
   MenuRoot,
@@ -17,6 +26,7 @@ import {
   MenuSeparator,
   MenuSubTrigger,
   useMenuContext,
+  useMenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/menu";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
@@ -26,13 +36,13 @@ import {
   iconButtonChromeStyle,
   type IconButtonChromeState,
 } from "@/components/ui/icon-button-chrome";
-import { composerPillStyles } from "@/composer/pill-styles";
+import { Pill, PILL_ICON_SIZE, type PillProps } from "@/components/ui/pill";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
-import { useHostRuntimeClient, useHosts } from "@/runtime/host-runtime";
+import { useHosts } from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
-import { Icon } from "../icons";
+import { pluginIconComponent } from "../icons";
 import {
   PluginEnvironmentProvider,
   PluginPopoverContent,
@@ -76,9 +86,20 @@ function ButtonEnvironment({ view, children }: { view: ButtonView; children: Rea
   );
 }
 
+function ButtonGlyph({
+  view,
+  icon,
+  size,
+}: {
+  view: ButtonView;
+  icon: PluginButtonIcon;
+  size: number;
+}) {
+  const Icon = pluginIconComponent(icon);
+  return <Icon {...view.props} size={size} color={view.props.theme.colors.foregroundMuted} />;
+}
+
 function ButtonIcon({ view, icon }: { view: ButtonView; icon: PluginButtonIcon }) {
-  const color = view.props.theme.colors.foregroundMuted;
-  const size = view.entry.placement === "composer" ? 14 : 16;
   return (
     <View
       style={styles.icon}
@@ -87,22 +108,28 @@ function ButtonIcon({ view, icon }: { view: ButtonView; icon: PluginButtonIcon }
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {typeof icon === "string" ? (
-        <Icon name={icon} size={size} color={color} />
-      ) : (
-        renderCustomIcon(icon, view, size, color)
-      )}
+      <ButtonGlyph view={view} icon={icon} size={16} />
     </View>
   );
 }
 
-function renderCustomIcon(
-  CustomIcon: Exclude<PluginButtonIcon, string>,
-  view: ButtonView,
-  size: number,
-  color: string,
-) {
-  return <CustomIcon {...view.props} size={size} color={color} />;
+/** A composer pill that opens its button's menu or popover above it. */
+function ComposerMenuPill({ ref, onPress, disabled, accessibilityState, ...props }: PillProps) {
+  const trigger = useMenuTrigger({ ref, disabled: Boolean(disabled), onPress });
+  const state = useMemo(
+    () => ({ ...accessibilityState, expanded: trigger.open }),
+    [accessibilityState, trigger.open],
+  );
+  return (
+    <Pill
+      {...props}
+      {...trigger.webProps}
+      ref={trigger.ref}
+      disabled={disabled}
+      accessibilityState={state}
+      onPress={trigger.onPress}
+    />
+  );
 }
 
 function pressButton(view: ButtonView, path: readonly string[]) {
@@ -193,7 +220,7 @@ function ButtonBody({
         behavior={item.behavior}
         disabled={view.entry.pending || view.entry.button.disabled || item.disabled === true}
         path={itemPath}
-        pageId={buttonPageId(view, itemPath)}
+        pageId={buttonPageId(view.entry.key, itemPath)}
       />
     );
   });
@@ -217,14 +244,14 @@ function ButtonSurfaceBody({
   );
 }
 
-function buttonPageId(view: ButtonView, path: readonly string[]): string {
-  return [view.entry.key, ...path].join("/");
-}
+type RenderButtonPage = (behavior: PluginButtonBehavior, path: readonly string[]) => ReactNode;
 
+/** A page for every menu and popover item below `behavior`, depth first. */
 function buttonPages(
-  view: ButtonView,
+  key: number,
   behavior: PluginButtonBehavior,
-  path: readonly string[] = [],
+  path: readonly string[],
+  render: RenderButtonPage,
 ): MenuPageDefinition[] {
   if (behavior.kind !== "menu") return [];
   return behavior.items.flatMap((item) => {
@@ -233,12 +260,13 @@ function buttonPages(
     const itemPath = [...path, item.id];
     return [
       {
-        id: buttonPageId(view, itemPath),
+        id: buttonPageId(key, itemPath),
         title: item.title,
         hoverIntent: item.behavior.kind === "menu",
-        content: <ButtonSurfaceBody view={view} behavior={item.behavior} path={itemPath} />,
+        scrollable: item.behavior.kind === "menu",
+        content: render(item.behavior, itemPath),
       },
-      ...buttonPages(view, item.behavior, itemPath),
+      ...buttonPages(key, item.behavior, itemPath, render),
     ];
   });
 }
@@ -249,7 +277,11 @@ function ButtonControl({ view }: { view: ButtonView }) {
   const composer = entry.placement === "composer";
   const disabled = button.disabled || entry.pending;
   const expanded = button.behavior.kind !== "action";
-  const chevron = !composer && !props.layout.compact && expanded;
+  // A chevron marks a button that opens something. Composer pills keep their label on compact and
+  // open their surface above, so theirs points up and shows at every width; compact headers drop
+  // the label and the chevron with it.
+  const chevron = expanded && (composer || !props.layout.compact);
+  const Chevron = composer ? ChevronUp : ChevronDown;
   let label = button.label;
   if (composer) label = button.label ?? button.title;
   else if (props.layout.compact) label = undefined;
@@ -258,69 +290,113 @@ function ButtonControl({ view }: { view: ButtonView }) {
     (open: boolean) => pluginButtonStore.setOpen(entry.key, open),
     [entry.key],
   );
-  const buttonStyle = useCallback(
+  const headerStyle = useCallback(
     ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) =>
-      composer
-        ? [
-            composerPillStyles.body,
-            styles.button,
-            (hovered || pressed || entry.open) && styles.active,
-            disabled && styles.disabled,
-          ]
-        : headerButtonStyle(props.layout.compact, { hovered, pressed, open: entry.open }, disabled),
-    [composer, disabled, entry.open, props.layout.compact],
-  );
-  const contents = (
-    <>
-      {entry.pending ? (
-        <View style={styles.icon}>
-          <LoadingSpinner size={14} color={props.theme.colors.foregroundMuted} />
-        </View>
-      ) : (
-        <ButtonIcon view={view} icon={button.icon} />
-      )}
-      {label ? (
-        <Text numberOfLines={1} style={composer ? styles.composerLabel : styles.label}>
-          {label}
-        </Text>
-      ) : null}
-      {chevron ? (
-        <View testID="plugin-button-chevron">
-          <ChevronDown size={12} color={props.theme.colors.foregroundMuted} />
-        </View>
-      ) : null}
-    </>
+      headerButtonStyle(props.layout.compact, { hovered, pressed, open: entry.open }, disabled),
+    [disabled, entry.open, props.layout.compact],
   );
   const accessibilityState = useMemo(
     () => ({ busy: entry.pending, disabled }),
     [entry.pending, disabled],
   );
-  const trigger = expanded ? (
-    <MenuTrigger
-      accessibilityRole="button"
-      accessibilityLabel={button.title}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      style={buttonStyle}
-    >
-      {contents}
-    </MenuTrigger>
-  ) : (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={button.title}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={press}
-      style={buttonStyle}
-    >
-      {contents}
-    </Pressable>
+  const mutedColor = props.theme.colors.foregroundMuted;
+  const pillIcon = useMemo(
+    () =>
+      entry.pending ? (
+        <LoadingSpinner size={PILL_ICON_SIZE} color={mutedColor} />
+      ) : (
+        <View
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <ButtonGlyph view={view} icon={button.icon} size={PILL_ICON_SIZE} />
+        </View>
+      ),
+    [button.icon, entry.pending, mutedColor, view],
   );
-  const pages = useMemo(() => buttonPages(view, button.behavior), [view, button.behavior]);
+  const pillChevron = useMemo(
+    () =>
+      chevron ? (
+        <View testID="plugin-button-chevron">
+          <Chevron size={12} color={mutedColor} />
+        </View>
+      ) : undefined,
+    [Chevron, chevron, mutedColor],
+  );
+  let trigger: ReactElement;
+  if (composer) {
+    const pillProps: PillProps = {
+      accessibilityRole: "button",
+      accessibilityLabel: button.title,
+      accessibilityState,
+      disabled,
+      raised: entry.open,
+      icon: pillIcon,
+      label,
+      trailing: pillChevron,
+      style: styles.composerPill,
+    };
+    trigger = expanded ? (
+      <ComposerMenuPill {...pillProps} />
+    ) : (
+      <Pill {...pillProps} onPress={press} />
+    );
+  } else {
+    const contents = (
+      <>
+        {entry.pending ? (
+          <View style={styles.icon}>
+            <LoadingSpinner size={14} color={mutedColor} />
+          </View>
+        ) : (
+          <ButtonIcon view={view} icon={button.icon} />
+        )}
+        {label ? (
+          <Text numberOfLines={1} style={styles.label}>
+            {label}
+          </Text>
+        ) : null}
+        {chevron ? (
+          <View testID="plugin-button-chevron">
+            <Chevron size={12} color={mutedColor} />
+          </View>
+        ) : null}
+      </>
+    );
+    trigger = expanded ? (
+      <MenuTrigger
+        accessibilityRole="button"
+        accessibilityLabel={button.title}
+        accessibilityState={accessibilityState}
+        disabled={disabled}
+        style={headerStyle}
+      >
+        {contents}
+      </MenuTrigger>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={button.title}
+        accessibilityState={accessibilityState}
+        disabled={disabled}
+        onPress={press}
+        style={headerStyle}
+      >
+        {contents}
+      </Pressable>
+    );
+  }
+  const pages = useMemo(
+    () =>
+      buttonPages(entry.key, button.behavior, ROOT_PATH, (behavior, path) => (
+        <ButtonSurfaceBody view={view} behavior={behavior} path={path} />
+      )),
+    [view, entry.key, button.behavior],
+  );
   return (
     <MenuRoot compactMode="sheet" open={entry.open} onOpenChange={setOpen}>
-      <Tooltip enabledOnMobile={false}>
+      <Tooltip enabledOnDesktop={!entry.open} enabledOnMobile={false}>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
         <TooltipContent>
           <Text style={styles.tooltipLabel}>{button.title}</Text>
@@ -332,6 +408,7 @@ function ButtonControl({ view }: { view: ButtonView }) {
           side={composer ? "top" : "bottom"}
           align={composer ? "start" : "end"}
           offset={composer ? 12 : 4}
+          scrollable={button.behavior.kind === "menu"}
           pages={pages}
         >
           <ButtonSurfaceBody view={view} behavior={button.behavior} path={ROOT_PATH} />
@@ -369,20 +446,17 @@ function BrokenButton({
 
 function createButtonView({
   entry,
-  client,
   toast,
   compact,
   hostLabel,
   theme,
 }: {
   entry: RegisteredPluginButton;
-  client: ReturnType<typeof useHostRuntimeClient>;
   toast: ReturnType<typeof useToast>;
   compact: boolean;
   hostLabel: string;
   theme: PluginTheme;
-}): ButtonView | null {
-  if (!client) return null;
+}): ButtonView {
   return {
     entry,
     toast,
@@ -411,17 +485,15 @@ function PluginButtonHost({
   hostLabel: string;
   theme: PluginTheme;
 }) {
-  const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
   const view = useMemo(
-    () => createButtonView({ entry, client, toast, compact, hostLabel, theme }),
-    [entry, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, toast, compact, hostLabel, theme }),
+    [entry, toast, compact, hostLabel, theme],
   );
   const renderError = useCallback(
     (error: string) => <BrokenButton title={entry.button.title} error={error} compact={compact} />,
     [entry.button.title, compact],
   );
-  if (!view) return null;
   return (
     <SurfaceErrorBoundary
       installation={entry.installation}
@@ -437,81 +509,110 @@ function PluginButtonHost({
 
 const ThemedPluginButton = withUnistyles(PluginButtonHost);
 
-// Overflow rows keep their own plugin runtime; a menu can contain several installations.
-function OverflowButton({ view }: { view: ButtonView }) {
-  const { button } = view.entry;
-  return (
-    <ButtonMenuItem
-      view={view}
-      title={button.title}
-      icon={button.icon}
-      behavior={button.behavior}
-      disabled={button.disabled || view.entry.pending}
-      path={ROOT_PATH}
-      pageId={buttonPageId(view, [])}
-    />
+/**
+ * Each row and page of a shared menu resolves its own installation's runtime: one menu can hold
+ * buttons from several plugins, and none of them may run through another's host client.
+ */
+function useMenuButtonView(entry: RegisteredPluginButton, theme: PluginTheme): ButtonView {
+  const toast = useToast();
+  const compact = useIsCompactFormFactor();
+  const hosts = useHosts();
+  const serverId = entry.installation.serverId;
+  const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
+  return useMemo(
+    () => createButtonView({ entry, toast, compact, hostLabel, theme }),
+    [entry, toast, compact, hostLabel, theme],
   );
 }
 
-function OverflowPages({
-  entries,
-  compact,
-  hostLabel,
+function MenuButtonRow({ entry, theme }: { entry: RegisteredPluginButton; theme: PluginTheme }) {
+  const view = useMenuButtonView(entry, theme);
+  const { button } = entry;
+  return (
+    <SurfaceErrorBoundary installation={entry.installation} Surface={button.icon}>
+      <ButtonEnvironment view={view}>
+        <ButtonMenuItem
+          view={view}
+          title={button.title}
+          icon={button.icon}
+          behavior={button.behavior}
+          disabled={button.disabled || entry.pending}
+          path={ROOT_PATH}
+          pageId={buttonPageId(entry.key, ROOT_PATH)}
+        />
+      </ButtonEnvironment>
+    </SurfaceErrorBoundary>
+  );
+}
+
+function MenuButtonPage({
+  entry,
+  behavior,
+  path,
   theme,
 }: {
-  entries: readonly RegisteredPluginButton[];
-  compact: boolean;
-  hostLabel: string;
+  entry: RegisteredPluginButton;
+  behavior: PluginButtonBehavior;
+  path: readonly string[];
   theme: PluginTheme;
 }) {
-  // The header belongs to one host, but each button keeps its installation's query cache and RPCs.
-  const client = useHostRuntimeClient(entries[0].installation.serverId);
-  const toast = useToast();
-  const menuContent = useMemo(() => {
-    const pages: MenuPageDefinition[] = [];
-    const rows: ReactNode[] = [];
-    for (const entry of entries) {
-      const view = createButtonView({ entry, client, toast, compact, hostLabel, theme });
-      if (!view) continue;
-      rows.push(
-        <SurfaceErrorBoundary
-          key={entry.key}
-          installation={entry.installation}
-          Surface={entry.button.icon}
-        >
-          <ButtonEnvironment view={view}>
-            <OverflowButton view={view} />
-          </ButtonEnvironment>
-        </SurfaceErrorBoundary>,
-      );
-      if (entry.button.behavior.kind === "action") continue;
-      pages.push(
-        {
-          id: buttonPageId(view, []),
-          title: entry.button.title,
-          hoverIntent: false,
-          content: (
-            <ButtonSurfaceBody view={view} behavior={entry.button.behavior} path={ROOT_PATH} />
-          ),
-        },
-        ...buttonPages(view, entry.button.behavior),
-      );
-    }
-    return { pages, rows };
-  }, [entries, client, toast, theme, hostLabel, compact]);
+  const view = useMenuButtonView(entry, theme);
+  return <ButtonSurfaceBody view={view} behavior={behavior} path={path} />;
+}
+
+const ThemedMenuButtonRow = withUnistyles(MenuButtonRow);
+const ThemedMenuButtonPage = withUnistyles(MenuButtonPage);
+
+export interface PluginButtonsMenu {
+  /** One row per button, in registration order. Render them on the menu's root page. */
+  rows: ReactElement[];
+  /** The pages those rows lead to. Pass them to the menu's surface. */
+  pages: MenuPageDefinition[];
+}
+
+function buttonsMenu(entries: readonly RegisteredPluginButton[]): PluginButtonsMenu {
+  const rows = entries.map((entry) => (
+    <ThemedMenuButtonRow key={entry.key} entry={entry} uniProps={pluginThemeMapping} />
+  ));
+  const pages = entries.flatMap((entry): MenuPageDefinition[] => {
+    const { behavior } = entry.button;
+    if (behavior.kind === "action") return [];
+    const render: RenderButtonPage = (pageBehavior, path) => (
+      <ThemedMenuButtonPage
+        entry={entry}
+        behavior={pageBehavior}
+        path={path}
+        uniProps={pluginThemeMapping}
+      />
+    );
+    return [
+      {
+        id: buttonPageId(entry.key, ROOT_PATH),
+        title: entry.button.title,
+        hoverIntent: false,
+        scrollable: behavior.kind === "menu",
+        content: render(behavior, ROOT_PATH),
+      },
+      ...buttonPages(entry.key, behavior, ROOT_PATH, render),
+    ];
+  });
+  return { rows, pages };
+}
+
+function OverflowSurface({ entries }: { entries: readonly RegisteredPluginButton[] }) {
   const { t } = useTranslation();
+  const menu = useMemo(() => buttonsMenu(entries), [entries]);
   return (
     <PluginPopoverSurface
       sheetTitle={t("workspace.git.actions.moreActions")}
       align="end"
-      pages={menuContent.pages}
+      scrollable
+      pages={menu.pages}
     >
-      {menuContent.rows}
+      {menu.rows}
     </PluginPopoverSurface>
   );
 }
-
-const ThemedOverflowPages = withUnistyles(OverflowPages);
 
 function useButtons(serverId: string, workspaceId: string, agentId: string | null) {
   const entries = useSyncExternalStore(
@@ -523,14 +624,6 @@ function useButtons(serverId: string, workspaceId: string, agentId: string | nul
     () => entries.filter((entry) => buttonMatches(entry, serverId, workspaceId, agentId)),
     [entries, serverId, workspaceId, agentId],
   );
-}
-
-export function useHasPluginComposerPills(
-  serverId: string,
-  workspaceId: string,
-  agentId: string,
-): boolean {
-  return useButtons(serverId, workspaceId, agentId).length > 0;
 }
 
 export function PluginComposerPills({
@@ -558,6 +651,15 @@ export function PluginComposerPills({
   ));
 }
 
+/**
+ * A workspace's header buttons as rows and pages of a host menu. Compact headers have no room for
+ * the buttons themselves, so the workspace menu carries them instead.
+ */
+export function usePluginWorkspaceMenu(serverId: string, workspaceId: string): PluginButtonsMenu {
+  const entries = useButtons(serverId, workspaceId, null);
+  return useMemo(() => buttonsMenu(entries), [entries]);
+}
+
 export function PluginHeaderButtons({
   serverId,
   workspaceId,
@@ -583,7 +685,10 @@ export function PluginHeaderButtons({
     <View
       accessibilityRole="toolbar"
       accessibilityLabel={t("workspace.header.actions.workspaceActions")}
-      style={styles.headerButtons}
+      style={[
+        styles.headerButtons,
+        compact ? styles.headerButtonsCompact : styles.headerButtonsWide,
+      ]}
     >
       {visible.map((entry) => (
         <ThemedPluginButton
@@ -603,12 +708,7 @@ export function PluginHeaderButtons({
           >
             <ThemedMoreIcon size={16} uniProps={mutedIconMapping} />
           </MenuTrigger>
-          <ThemedOverflowPages
-            entries={overflow}
-            compact={compact}
-            hostLabel={hostLabel}
-            uniProps={pluginThemeMapping}
-          />
+          <OverflowSurface entries={overflow} />
         </MenuRoot>
       ) : null}
     </View>
@@ -619,11 +719,16 @@ const styles = StyleSheet.create((theme) => ({
   headerButtons: {
     flexDirection: "row",
     alignItems: "center",
-    gap: { xs: theme.spacing[1], md: theme.spacing[2] },
+  },
+  headerButtonsCompact: {
+    gap: theme.spacing[1],
+  },
+  headerButtonsWide: {
+    gap: theme.spacing[2],
   },
   headerButton: {
-    height: { xs: 32, md: HEADER_CONTROL_HEIGHT },
-    minWidth: { xs: 32, md: HEADER_CONTROL_HEIGHT },
+    height: HEADER_CONTROL_HEIGHT,
+    minWidth: HEADER_CONTROL_HEIGHT,
     paddingHorizontal: theme.spacing[2],
     flexDirection: "row",
     alignItems: "center",
@@ -637,11 +742,7 @@ const styles = StyleSheet.create((theme) => ({
   active: { backgroundColor: theme.colors.surface2 },
   disabled: { opacity: theme.opacity[50] },
   tooltipLabel: { fontSize: theme.fontSize.sm, color: theme.colors.foreground },
-  composerLabel: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
-    flexShrink: 1,
-  },
+  composerPill: { maxWidth: 240 },
   label: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted, flexShrink: 1 },
   icon: {
     width: 16,

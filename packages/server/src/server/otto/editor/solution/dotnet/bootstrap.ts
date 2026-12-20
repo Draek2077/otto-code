@@ -1,6 +1,6 @@
 import { spawnProcess as spawn } from "../../../../../utils/spawn.js";
 import { access } from "node:fs/promises";
-import { constants, existsSync } from "node:fs";
+import { constants } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -80,11 +80,14 @@ async function probe(): Promise<DotnetBootstrapResult> {
 }
 
 /** The directory holding the nearest `package.json`, walking up from `start`. */
-function findPackageRoot(start: string): string | null {
+async function findPackageRoot(start: string): Promise<string | null> {
   let dir = start;
   for (;;) {
-    if (existsSync(join(dir, "package.json"))) {
+    try {
+      await access(join(dir, "package.json"));
       return dir;
+    } catch {
+      // Continue up the package tree.
     }
     const parent = dirname(dir);
     if (parent === dir) {
@@ -116,11 +119,11 @@ function findPackageRoot(start: string): string | null {
  *
  * Exported for that test; production has one caller, `findPayload`.
  */
-export function payloadCandidates(
+export async function payloadCandidates(
   moduleDir: string,
   override: string | undefined,
   resourcesPath?: string | undefined,
-): string[] {
+): Promise<string[]> {
   const candidates: string[] = [];
 
   const explicit = override?.trim();
@@ -136,7 +139,7 @@ export function payloadCandidates(
     candidates.push(join(resourcesPath, RESOURCE_DIR_NAME, ENTRY_FILE));
   }
 
-  const packageRoot = findPackageRoot(moduleDir);
+  const packageRoot = await findPackageRoot(moduleDir);
   if (packageRoot !== null) {
     // The published layout, and the only candidate a tarball can satisfy.
     candidates.push(join(packageRoot, "dist", "dotnet-probe", ENTRY_FILE));
@@ -165,7 +168,7 @@ async function findPayload(): Promise<string | null> {
       ? process.resourcesPath
       : undefined;
 
-  for (const candidate of payloadCandidates(
+  for (const candidate of await payloadCandidates(
     here,
     process.env.OTTO_DOTNET_PROBE_DIR,
     resourcesPath,

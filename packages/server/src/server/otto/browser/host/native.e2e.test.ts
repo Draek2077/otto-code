@@ -1,7 +1,8 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { expect, test } from "vitest";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { BrowserToolsBroker } from "../../../browser-tools/broker.js";
@@ -28,7 +29,9 @@ test("native Host Browser executes against the streamed page and preserves its o
     throw new Error("Run native Host Browser acceptance in CI; local browser launches are held.");
   const scratch = fileURLToPath(new URL("../../../../../../../.tmp/", import.meta.url));
   await mkdir(scratch, { recursive: true });
-  const home = await mkdtemp(path.join(scratch, "host-browser-native-"));
+  const home = await createTempDir(path.join(scratch, "host-browser-native-"), {
+    cleanup: "manual",
+  });
   const artifacts =
     process.env.OTTO_HOST_BROWSER_ARTIFACT_DIR ??
     path.join(scratch, "host-browser-native-artifacts");
@@ -267,7 +270,7 @@ test("native Host Browser executes against the streamed page and preserves its o
         const relative = path.relative(await realpath(scratch), await realpath(home));
         if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
           throw new Error("Native browser fixture escaped its scratch root.");
-        await rm(home, { recursive: true, force: true });
+        await removeTempDir(home);
       } catch (error) {
         failures.push(error);
       }

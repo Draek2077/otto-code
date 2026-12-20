@@ -1,12 +1,10 @@
+import { expectAppRoute } from "../support/helpers/route-assertions";
+import { buildSessionsRoute } from "../../src/utils/host-routes";
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import {
-  createMockIdleAgent,
-  expectSessionRowVisible,
-  openSessions,
-} from "../support/helpers/archive-tab";
+import { createMockIdleAgent } from "../support/helpers/archive-tab";
 import { openCommandCenter } from "../support/helpers/command-center";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
@@ -87,7 +85,9 @@ test.describe("Otto History restoration", () => {
         await openSessions(page);
         await page.getByTestId("sessions-host-filter-trigger").click();
         const option = page.getByTestId(`sessions-host-filter-item-${host.serverId}`);
-        await expect(option).toContainText(/\b(?:B|KB)\b/, { timeout: 30_000 });
+        await expect(option.getByText(/^\d+(?:\.\d+)? (?:B|KB|MB)$/)).toBeVisible({
+          timeout: 30_000,
+        });
         await option.click();
         await page.getByTestId("sessions-archive-archived").click();
         await expectSessionRowVisible(page, archived.title);
@@ -112,3 +112,23 @@ test.describe("Otto History restoration", () => {
     }
   });
 });
+
+async function openSessions(page: Page): Promise<void> {
+  const sessionsButton = page.getByTestId("sidebar-history");
+  await expect(sessionsButton).toBeVisible({ timeout: 30_000 });
+  await sessionsButton.click();
+  await expectAppRoute(page, buildSessionsRoute(), { timeout: 30_000 });
+  await expect(page.getByText("History", { exact: true }).last()).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+const AGENT_ROW_SELECTOR = '[data-testid^="agent-row-"]';
+
+function getSessionRowByTitle(page: Page, title: string) {
+  return page.locator(AGENT_ROW_SELECTOR).filter({ hasText: title }).first();
+}
+
+async function expectSessionRowVisible(page: Page, title: string): Promise<void> {
+  await expect(getSessionRowByTitle(page, title)).toBeVisible({ timeout: 30_000 });
+}

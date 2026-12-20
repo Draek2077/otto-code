@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
@@ -37,7 +38,7 @@ async function withSearch(
   run: (input: { home: string; service: ChatSearchService; chats: SearchChat[] }) => Promise<void>,
   offlineHistory?: import("./backfill.js").OfflineHistoryReader,
 ) {
-  const home = await mkdtemp(join(tmpdir(), "otto-chat-search-test-"));
+  const home = await createTempDir(join(tmpdir(), "otto-chat-search-test-"), { cleanup: "manual" });
   const chats = [recent, legacy];
   const service = new ChatSearchService({
     home,
@@ -50,7 +51,7 @@ async function withSearch(
     await run({ home, service, chats });
   } finally {
     await service.close();
-    await rm(home, { recursive: true, force: true });
+    await removeTempDir(home);
   }
 }
 

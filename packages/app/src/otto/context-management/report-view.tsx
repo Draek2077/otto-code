@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { ContextEdgeEditState } from "./edge-edit";
 import type { ContextSourceSelection } from "./selection";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Bot } from "lucide-react-native";
+import Bot from "lucide-react-native/icons/bot";
 import { ContextHealthSettings } from "./health-settings";
 export function ContextControls(props: {
   profileSelector?: ReactNode;

@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EditorRenames, applyTextEdits } from "./rename.js";
 import { fileUri } from "./lsp/uri.js";
@@ -9,7 +10,7 @@ describe("reviewed editor rename safety", () => {
   it("retains undo when a write committed but reported a cleanup failure", async () => {
     const base = path.resolve("../../.tmp/editor-rename-fixtures");
     await mkdir(base, { recursive: true });
-    const root = await mkdtemp(path.join(base, "outcome-"));
+    const root = await createTempDir(path.join(base, "outcome-"), { cleanup: "manual" });
     const file = path.join(root, "example.ts"),
       text = "const old = 1;\n";
     let first = true;
@@ -50,7 +51,7 @@ describe("reviewed editor rename safety", () => {
       expect((await renames.undo("client", applied.runId)).files[0].state).toBe("restored");
       expect(await readFile(file, "utf8")).toBe(text);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await removeTempDir(root);
     }
   });
   it.each(["\n", "\r", "\r\n"])(
@@ -92,7 +93,7 @@ describe("reviewed editor rename safety", () => {
   it("refuses changed files, preserves a BOM and never undoes a peer edit", async () => {
     const base = path.resolve("../../.tmp/editor-rename-fixtures");
     await mkdir(base, { recursive: true });
-    const root = await mkdtemp(path.join(base, "workspace-"));
+    const root = await createTempDir(path.join(base, "workspace-"), { cleanup: "manual" });
     const file = path.join(root, "example.ts");
     const text = "const value = 1;\n";
     const edit = {
@@ -131,7 +132,7 @@ describe("reviewed editor rename safety", () => {
       expect((await renames.undo("client", applied.runId)).files[0].state).toBe("conflict");
       expect(await readFile(file, "utf8")).toBe("newer peer edit");
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await removeTempDir(root);
     }
   });
 });

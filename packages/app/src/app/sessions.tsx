@@ -1,3 +1,4 @@
+// OTTO(history): existing links open the retained History page.
 import { HostRouteBootstrapBoundary } from "@/components/host-route-bootstrap-boundary";
 import { SessionsScreen } from "@/screens/sessions-screen";
 

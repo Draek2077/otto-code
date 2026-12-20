@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { FlatList, Text, View, type ListRenderItemInfo } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { Folder, RotateCw } from "lucide-react-native";
+import Folder from "lucide-react-native/icons/folder";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   listEditorSolutions,

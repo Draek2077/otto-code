@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
-import { Search } from "lucide-react-native";
+import Search from "lucide-react-native/icons/search";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";

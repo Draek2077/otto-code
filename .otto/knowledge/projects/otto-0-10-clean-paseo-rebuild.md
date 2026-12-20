@@ -9,7 +9,7 @@ progress_completed: 1
 progress_total: 3
 progress_unit: "phases"
 created_at: "2026-10-20T13:25:41.860Z"
-updated_at: "2026-12-19T21:53:34.522Z"
+updated_at: "2026-12-20T02:32:19.507Z"
 ---
 # Otto 0.10.0: rebuild on clean Paseo 0.12
 
@@ -812,3 +812,8 @@ The current local identity slice restores the artwork/default pairs and captures
   kind: "evidence"
   summary: "A released review attachment could invalidate unrelated composer drafts. The reader now accepts the old marker. Review and search notes resolve by workspace and branch, and submission keeps newer edits and notes outside the diff. Search accepts matching repository and host paths. Failed recovery copies leave originals readable and block mutations until protection succeeds. The checks include 7 draft migrations, 13 storage checks, and 17 review checks. A Windows Workflow failure was traced to EPERM during staged replacement. A bounded retry now holds the lock and rechecks both files. All 27 file checks passed, including changed-source and changed-stage refusals. Eleven isolated browser cases passed across the work, covering the settings upgrade, composer and Knowledge drafts, provider setup, Visualizer, both Workflow decisions and editing a 0.9 search note through reload with the original bytes retained. These runs used cached Chromium 153 with no test retries because the pinned browser download had stalled. The OpenCode CLI harness now allows the model discovery RPC to finish and four simulated command cases passed. General testing is separate from release acceptance. Live provider access, native devices, account-dependent integrations, representative performance and the normal pinned CI environment remain validation work. Zoom Team Chat remains deferred."
   source: "Windows upgrade and browser checks on local main after 648c84557, against v0.9.35 and the integrated Paseo 0.12.0 base"
+- time: "2026-12-20T02:32:19.507Z"
+  kind: "evidence"
+  summary: "Otto 0.10 development on main now integrates Paseo 0.22.1 (81466668f) directly from the 0.12 baseline. The local integration resolved 574 conflicted paths. The upstream relay is unchanged and the Otto seam audit passed. Targeted checks covered older profile and workspace data, queue persistence, migration backups, host-scoped archive clearing and the client and daemon protocol. The server and CLI stack with the .NET probe, Desktop main, web export and site built locally. The pack-only check produced all eight Otto packages. On Windows, the Electron lifecycle check proved that a separately started daemon survives automatic desktop actions and that explicit worker restart, owned daemon management and update replacement work. Chromium 153 checks covered plugin approval, queued images across reload, History, workspace switching, sidebar resizing and Knowledge draft conflict recovery in wide and compact layouts. The installed OpenCode CLI reported 1.18.11. These checks do not establish a performance improvement over 0.9.35 or qualify native clients, real provider accounts, the packaged upgrade or release distribution. Zoom Team Chat remains deferred."
+  source: "Local Windows integration of 6ff44e588 and Paseo 81466668f, scoped Vitest, Playwright, Electron lifecycle, build and pack-only checks."
+  affects: ["packages-app","packages-desktop","packages-server","packages-client","packages-protocol","packages-cli","plugins"]

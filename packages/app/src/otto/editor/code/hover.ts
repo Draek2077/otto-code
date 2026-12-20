@@ -1,5 +1,5 @@
 import { highlightCode } from "@getpaseo/highlight";
-import type { EditorVisualTheme } from "@/file-pane/editor/extensions.web";
+import type { EditorVisualTheme } from "@/file-panels/source/editor/extensions.web";
 import { parseHoverMarkdown, plainProse, filenameForHoverLanguage } from "./hover-markdown";
 /** Recovered signature/prose separation. Build text nodes, never innerHTML. */
 export function renderEditorHover(markdown: string, filename: string, theme: EditorVisualTheme) {

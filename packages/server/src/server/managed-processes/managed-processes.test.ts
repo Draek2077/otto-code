@@ -12,6 +12,7 @@ import {
   type ManagedProcessInspection,
   type ManagedProcessSnapshot,
   type ManagedProcessTable,
+  windowsPowerShellPath,
 } from "./managed-processes.js";
 import { spawnProcess } from "../../utils/spawn.js";
 import {
@@ -333,15 +334,48 @@ describe("system managed process table", () => {
     });
     expect(commandRunner.commands).toEqual([
       {
-        command: "powershell.exe",
+        command: windowsPowerShellPath(),
         args: [
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          "$process = Get-CimInstance Win32_Process -Filter 'ProcessId = 4101'; if ($process) { $process | Select-Object ProcessId,CommandLine,CreationDate | ConvertTo-Json -Compress }",
+          "$process = Get-CimInstance Win32_Process -Filter 'ProcessId = 4101' -ErrorAction Stop; if ($process) { $process | Select-Object ProcessId,CommandLine,CreationDate | ConvertTo-Json -Compress }",
         ],
       },
     ]);
+  });
+
+  test("returns error when Windows process inspection writes stderr with empty stdout", async () => {
+    const commandRunner = new FakeCommandRunner([
+      {
+        stdout: "",
+        stderr: "Get-CimInstance : The service cannot be started",
+      },
+    ]);
+    const processTable = createSystemManagedProcessTable({
+      platform: "win32",
+      commandRunner,
+    });
+
+    const inspection = await processTable.inspect(4101);
+
+    expect(inspection).toMatchObject({
+      status: "error",
+      error: expect.objectContaining({
+        message: expect.stringContaining("Get-CimInstance"),
+      }),
+    });
+  });
+});
+
+describe("windowsPowerShellPath", () => {
+  test("names Windows PowerShell under SystemRoot, whatever PATH holds", () => {
+    expect(windowsPowerShellPath({ SystemRoot: "D:\\Win", PATH: "" })).toBe(
+      "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    );
+    expect(windowsPowerShellPath({})).toBe(
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    );
   });
 });
 

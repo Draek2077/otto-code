@@ -64,8 +64,7 @@ vi.mock("./evidence", () => ({ ScheduleEvidence: () => null }));
 vi.mock("./result-link", () => ({}));
 
 // Keep both editors, their form models, FormTextInput and the web editing surface.
-vi.mock("@/components/adaptive-modal-sheet", async () => ({
-  ...(await import("@/components/adaptive-text-input")),
+vi.mock("@/components/adaptive-modal-sheet", () => ({
   AdaptiveModalSheet: ({ children }: React.PropsWithChildren) => children,
 }));
 vi.mock("@/stores/session-store", async () => ({

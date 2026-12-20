@@ -5,6 +5,7 @@ import type { FileChange } from "./file-observer/index.js";
 import { waitForWatcherCanary } from "./otto/file-observation/liveness.js"; // OTTO(watcher-readiness): native stream startup can miss the initial create.
 
 export const WATCHER_LIVENESS_CANARY_TIMEOUT_MS = 10_000;
+const CANARY_CONTENTS = "paseo watcher liveness canary\n";
 
 export interface WatcherLivenessCanary {
   readonly path: string;
@@ -35,7 +36,7 @@ export function createWatcherLivenessCanary(
     async verify(signal) {
       const file = await open(canaryPath, "wx");
       try {
-        await file.writeFile("paseo watcher liveness canary\n");
+        await file.writeFile(CANARY_CONTENTS);
         // OTTO(watcher-readiness): keep the existing deadline and callback proof;
         // only this temporary canary is re-signaled while startup is unverified.
         await waitForWatcherCanary({
@@ -46,7 +47,7 @@ export function createWatcherLivenessCanary(
           // Keep the exclusively created handle: a replaced path must never
           // redirect a readiness probe into another file.
           touch: async () => {
-            await file.write("paseo watcher liveness canary\n", 0, "utf8");
+            await file.write(CANARY_CONTENTS, 0, "utf8");
           },
         });
       } finally {

@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pino from "pino";
@@ -41,12 +42,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected Kanban fixture path");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture(configured = true) {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "kanban-daemon-"));
+  const root = await createTempDir(path.join(parent, "kanban-daemon-"), { cleanup: "manual" });
   roots.push(root);
   const file = path.join(root, "projects.json");
   const record = {

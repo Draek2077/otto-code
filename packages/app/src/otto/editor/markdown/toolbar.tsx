@@ -1,28 +1,26 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { ScrollView, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  Bold,
-  Italic,
-  Strikethrough,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  ListChecks,
-  Quote,
-  Link,
-  Image,
-  Table,
-  Minus,
-  Rows3,
-  Columns3,
-  AlignCenter,
-  Eye,
-  type LucideIcon,
-} from "lucide-react-native";
+import Bold from "lucide-react-native/icons/bold";
+import Italic from "lucide-react-native/icons/italic";
+import Strikethrough from "lucide-react-native/icons/strikethrough";
+import Code from "lucide-react-native/icons/code";
+import Heading1 from "lucide-react-native/icons/heading-1";
+import Heading2 from "lucide-react-native/icons/heading-2";
+import Heading3 from "lucide-react-native/icons/heading-3";
+import List from "lucide-react-native/icons/list";
+import ListOrdered from "lucide-react-native/icons/list-ordered";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import Quote from "lucide-react-native/icons/quote";
+import Link from "lucide-react-native/icons/link";
+import Image from "lucide-react-native/icons/image";
+import Table from "lucide-react-native/icons/table";
+import Minus from "lucide-react-native/icons/minus";
+import Rows3 from "lucide-react-native/icons/rows-3";
+import Columns3 from "lucide-react-native/icons/columns-3";
+import AlignCenter from "lucide-react-native/icons/text-align-center";
+import Eye from "lucide-react-native/icons/eye";
+import type { LucideIcon } from "lucide-react-native";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import type { Theme } from "@/styles/theme";
 import type { EditorSurface } from "../surface";

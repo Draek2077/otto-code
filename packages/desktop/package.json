@@ -15,9 +15,9 @@
   },
   "main": "dist/main.js",
   "scripts": {
-    "build": "npm --prefix ../.. run build:server:clean && npm run build:main && electron-builder --config electron-builder.yml",
+    "build": "npm --prefix ../.. run build:server:clean && npm run build:package --",
+    "build:package": "npm run build:main && electron-builder --config electron-builder.yml",
     "build:main": "tsc -p tsconfig.json",
-    "build:zoom-recorder": "python ./scripts/build-zoom-recorder-runtime.py",
     "capture-harness": "npm run build:main && ./capture-harness/run.sh",
     "dev": "./scripts/dev.sh",
     "dev:win": "powershell ./scripts/dev.ps1",
@@ -27,26 +27,27 @@
     "test": "install-electron && vitest run --exclude \"e2e/**\"",
     "typecheck": "tsgo --noEmit -p tsconfig.json",
     "test:e2e:lifecycle": "npm run build:main && node ./e2e/daemon-lifecycle.e2e.mjs",
-    "test:e2e:window-startup": "npm run build:main && node ./e2e/window-startup.e2e.mjs"
+    "test:e2e:window-startup": "npm run build:main && node ./e2e/window-startup.e2e.mjs",
+    "build:zoom-recorder": "python ./scripts/build-zoom-recorder-runtime.py"
   },
   "dependencies": {
     "@getpaseo/cli": "*",
+    "@getpaseo/client": "*",
     "@getpaseo/plugin": "*",
     "@getpaseo/server": "*",
-    "electron-log": "^5.4.3",
-    "electron-updater": "^6.6.2",
-    "ws": "^8.14.2",
-    "zod": "^4.4.3"
+    "electron-log": "5.4.3",
+    "electron-updater": "6.8.3",
+    "ws": "8.23.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
     "@types/node": "24.6.0",
-    "@types/ws": "^8.5.14",
-    "electron": "44.2.0",
-    "electron-builder": "26.8.1",
+    "@types/ws": "8.18.1",
+    "electron": "44.12.2",
     "typescript": "5.9.3",
-    "unzip-crx-3": "^0.2.0",
-    "vitest": "^4.1.6",
+    "unzip-crx-3": "0.2.0",
+    "vitest": "4.1.12",
     "wait-on": "8.0.5"
   },
   "desktopName": "Otto.desktop"

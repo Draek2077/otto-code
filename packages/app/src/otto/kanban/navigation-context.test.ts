@@ -70,3 +70,17 @@ test("a workspace command resolves its bound workspace without falling back to a
   });
   expect(projectForWorkspace).toHaveBeenCalledExactlyOnceWith("a", "command");
 });
+
+test("a standalone active workspace does not borrow the last project's board", () => {
+  const projectForWorkspace = vi.fn((_host: string, id: string) =>
+    id === "last" ? "wrong" : null,
+  );
+  expect(
+    kanbanProjectContext(plugin, input, {
+      active: { serverId: "a", workspaceId: "standalone" },
+      last: { serverId: "a", workspaceId: "last" },
+      projectForWorkspace,
+    }),
+  ).toBe(input);
+  expect(projectForWorkspace).toHaveBeenCalledExactlyOnceWith("a", "standalone");
+});

@@ -11,8 +11,9 @@ import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { buildSelectableProviderSelectorProviders } from "@/provider-selection/provider-selection";
 import { SelectField } from "@/components/ui/select-field";
-import { queueComposerMessage } from "@/composer/actions";
-import { useSessionStore } from "@/stores/session-store";
+import { enqueueComposerAgentMessage } from "@/composer/actions";
+import { createLocalQueueWriter, queueComposerMessage } from "@/otto/chat/local-queue";
+import { useHostFeature } from "@/runtime/host-features";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
@@ -74,8 +75,10 @@ function TaskActions({ mode, setMode, busy, start, dismiss }: Actions) {
 }
 
 function useStartResult(serverId: string, agentId: string, workspaceId: string) {
+  const supportsQueue = useHostFeature(serverId, "agentMessageQueue");
+  const client = useHostRuntimeClient(serverId);
   return useCallback(
-    (raw: unknown) => {
+    async (raw: unknown) => {
       const result = StartResult.parse(raw);
       if (result.action === "open") {
         navigateToAgent({ serverId, agentId: result.agentId, workspaceId: result.workspaceId });
@@ -84,18 +87,20 @@ function useStartResult(serverId: string, agentId: string, workspaceId: string) 
       if (result.agentId !== agentId || result.workspaceId !== workspaceId) {
         throw new Error("The suggestion no longer belongs to this chat.");
       }
+      if (!client) throw new Error("Host disconnected.");
+      if (supportsQueue) {
+        await enqueueComposerAgentMessage({ client, agentId, text: result.text, attachments: [] });
+        return;
+      }
       const queued = queueComposerMessage({
         agentId,
         text: result.text,
         attachments: [],
-        queue: {
-          read: (id) => useSessionStore.getState().sessions[serverId]?.queuedMessages.get(id) ?? [],
-          write: (update) => useSessionStore.getState().setQueuedMessages(serverId, update),
-        },
+        queue: createLocalQueueWriter(serverId, agentId),
       });
       if (!queued.queued) throw new Error("Could not queue the suggestion.");
     },
-    [serverId, agentId, workspaceId],
+    [serverId, agentId, workspaceId, client, supportsQueue],
   );
 }
 
@@ -149,7 +154,7 @@ function useSuggestion(props: PluginTimelineItemProps<SuggestedTaskCardData>) {
           `tasks.${operation}`,
           operation === "start" ? { ...request, mode, model: model ?? undefined } : request,
         );
-        if (operation === "start") applyStart(result);
+        if (operation === "start") await applyStart(result);
         setStatus(operation === "start" ? "started" : "dismissed");
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Could not update this suggestion.");
@@ -188,8 +193,12 @@ function TaskModelPicker({
   const connected = useHostRuntimeIsConnected(host);
   const { entries, isLoading, refetchIfStale } = useProvidersSnapshot(host);
   const providers = useMemo(
-    () => buildSelectableProviderSelectorProviders(entries, connected),
-    [entries, connected],
+    () =>
+      buildSelectableProviderSelectorProviders(entries, {
+        isConnected: connected,
+        selectedProvider: model?.provider ?? null,
+      }),
+    [entries, connected, model?.provider],
   );
   const select = useCallback(
     (provider: string, id: string) => onChange({ provider, model: id }),

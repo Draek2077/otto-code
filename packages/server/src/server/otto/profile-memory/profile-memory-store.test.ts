@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,12 +9,14 @@ let root: string;
 let store: ProfileMemoryStore;
 
 beforeEach(async () => {
-  root = await mkdtemp(path.join(tmpdir(), "otto-personality-memory-"));
+  root = await createTempDir(path.join(tmpdir(), "otto-personality-memory-"), {
+    cleanup: "manual",
+  });
   store = new ProfileMemoryStore(root);
 });
 
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
+  await removeTempDir(root);
 });
 
 const PID = "personality_builtin_sprocket";

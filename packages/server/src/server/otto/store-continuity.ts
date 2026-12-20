@@ -67,7 +67,20 @@ export async function writeOttoAgentRecord<T>(
   const original = await readPrevious(previousFile ?? file);
   const saved =
     original === undefined ? record : preserveUnknownFields(original, parse(original), record);
-  if (original !== undefined) prepareDiskRecord?.(saved);
+  if (original !== undefined) {
+    // Paseo now reads featureValues into providerOptions and features into controls.
+    // Reintroducing the retired keys resurrects a setting after its explicit removal.
+    // Preserve historical descriptors (including Otto-only unavailableReason) as
+    // inert data, outside the active provider configuration.
+    if (isObject(saved)) {
+      if (Array.isArray(saved.features)) {
+        if (!Object.hasOwn(saved, "ottoLegacyFeatures")) saved.ottoLegacyFeatures = saved.features;
+        delete saved.features;
+      }
+      if (isObject(saved.config)) delete saved.config.featureValues;
+    }
+    prepareDiskRecord?.(saved);
+  }
   await writeJsonFileAtomic(file, saved);
 }
 
@@ -82,7 +95,7 @@ export class RegistryDisk<T> {
     private readonly parse: (raw: unknown) => T,
   ) {}
 
-  remember(bytes: string, raw: unknown[], records: Iterable<T>) {
+  remember(bytes: string | undefined, raw: unknown[], records: Iterable<T>) {
     this.bytes = bytes;
     this.rows.clear();
     let index = 0;

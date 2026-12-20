@@ -1,19 +1,18 @@
-import { useIsCompactFormFactor } from "@/constants/layout";
-import { isNative } from "@/constants/platform";
+import { createContext, useContext, useSyncExternalStore } from "react";
+import { hardwareKeyboardPresence } from "./internal/presence";
 
-interface KeyboardShortcutEnvironment {
-  isNative: boolean;
-  isCompact: boolean;
-}
+export type HardwareKeyboardPresenceSource = Pick<
+  typeof hardwareKeyboardPresence,
+  "getSnapshot" | "subscribe"
+>;
 
-export function keyboardShortcutsAvailable({
-  isNative: native,
-  isCompact,
-}: KeyboardShortcutEnvironment): boolean {
-  return !native && !isCompact;
-}
+const HardwareKeyboardPresenceContext =
+  createContext<HardwareKeyboardPresenceSource>(hardwareKeyboardPresence);
 
-export function useKeyboardShortcutsAvailable(): boolean {
-  const isCompact = useIsCompactFormFactor();
-  return keyboardShortcutsAvailable({ isNative, isCompact });
+/** Overrides hardware keyboard presence for subtrees under test. */
+export const HardwareKeyboardPresenceProvider = HardwareKeyboardPresenceContext.Provider;
+
+export function useHardwareKeyboardPresent(): boolean {
+  const source = useContext(HardwareKeyboardPresenceContext);
+  return useSyncExternalStore(source.subscribe, source.getSnapshot, () => false);
 }

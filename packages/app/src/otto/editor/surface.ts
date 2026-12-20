@@ -24,7 +24,7 @@ import {
   EditorPosition,
   EditorLocation,
 } from "@getpaseo/plugin/otto/editor";
-import type { FileEditorModel } from "@/file-pane/editor/model";
+import type { FileEditorModel } from "@/file-panels/source/editor/model";
 import type { EditorRpc } from "./client";
 import type { CodeCommand } from "./code/port";
 import type { MarkdownEditorState } from "./markdown/contracts";

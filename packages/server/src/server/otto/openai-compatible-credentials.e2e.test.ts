@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -16,7 +17,9 @@ import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 test("host credential RPCs preserve conflicts, keep secrets out of settings and resume after daemon restart", async () => {
   const scratch = fileURLToPath(new URL("../../../../../.tmp/", import.meta.url));
   await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(path.join(scratch, "otto-credentials-e2e-"));
+  const root = await createTempDir(path.join(scratch, "otto-credentials-e2e-"), {
+    cleanup: "manual",
+  });
   const requests: Array<{ authorization?: string; messages: Array<{ content: string }> }> = [];
   const server = createServer(async (request, response) => {
     let body = "";
@@ -120,6 +123,6 @@ test("host credential RPCs preserve conflicts, keep secrets out of settings and 
     await daemon.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 }, 60000);

@@ -1,16 +1,16 @@
 ---
 title: Workspaces with the SDK
-description: Open directories as Paseo workspaces, place agents in them, follow changes, and archive them.
+description: Open directories as Otto workspaces, place agents in them, follow changes, and archive them.
 nav: Workspaces
 order: 53
-category: TypeScript SDK
+category: Guides
 ---
 
 <!-- OTTO(website): retain Otto public site and manual content. -->
 
 # Workspaces with the SDK
 
-Use a workspace when an integration needs a durable place in the Paseo app for agents, terminals, browsers, and files related to one task.
+Use a workspace when an integration needs a durable place in the Otto app for agents, terminals, browsers, and files related to one task.
 
 ## Open a directory
 
@@ -37,7 +37,7 @@ const workspace = await client.workspaces.create({
 });
 ```
 
-Create a Paseo-owned worktree when concurrent work needs an isolated checkout:
+Create an Otto-owned worktree when concurrent work needs an isolated checkout:
 
 ```ts
 const workspace = await client.workspaces.create({
@@ -53,6 +53,19 @@ const workspace = await client.workspaces.create({
 ```
 
 You can pass `projectId` in either source when you already have one. Most integrations should omit it; the daemon finds or creates the project from the directory.
+
+Pass `background: true` to hide a workspace from default discovery. Its agents and terminals
+remain durable, with ordinary history, lifecycle hooks, archive, and exact-ID access. The app's
+sidebar offers **Show background** without dropping replicated state.
+
+`background` is creation-only. Omission defaults to false; when `callerAgentId` identifies an agent
+creating a new workspace, omission inherits the caller's visibility: true when the caller agent or
+its workspace is background. Explicit false or true overrides inheritance. Agent creation that
+creates its workspace applies `background` to both the workspace and the agent. To hide one agent
+in an existing workspace, see [background agents](./agents.md#run-a-helper-as-a-background-agent).
+
+Creation and inclusive discovery require `features.backgroundWorkspaces`; the client rejects an
+unsupported host with an update-host message.
 
 ## Start an agent in a workspace
 
@@ -118,6 +131,11 @@ do {
 } while (cursor);
 ```
 
+Background workspaces are left out unless `filter.includeBackground` is true. Use
+`client.workspaces.list({ filter: { includeBackground: true } })` or
+`client.agents.list({ filter: { includeBackground: true } })`. Workspace and agent snapshots carry
+`background`. An agent is hidden when it or its workspace is background.
+
 ## Refresh and archive a handle
 
 ```ts
@@ -125,8 +143,19 @@ const workspace = client.workspaces.ref(savedWorkspaceId);
 const snapshot = await workspace.refresh();
 
 if (snapshot) {
-  await workspace.archive();
+  const result = await workspace.archive();
+  for (const warning of result.warnings ?? []) {
+    console.log(warning.message);
+  }
 }
+```
+
+Before archiving, Otto checks for work the archive would lose: running agents, uncommitted changes in a worktree it would remove, files in a folder Otto created, and warnings from plugins. Any warning blocks the archive and nothing changes. `archivedAt` is then `null` and `warnings` lists what was found. Each warning has a `message` to show as written, an optional `code`, and `plugin: { id, name }` when a plugin reported it.
+
+To archive anyway, pass `{ force: true }`. Otto skips the checks, including plugin checks, and deletes what they warned about. Force only when the user agreed or your integration created the work.
+
+```ts
+await workspace.archive({ force: true });
 ```
 
 Workspace archive is separate from agent archive. Archive each resource according to the lifecycle your integration owns.

@@ -3,14 +3,13 @@ import path from "node:path";
 /** Worktrees may be outside their project root; registered workspace ownership wins. */
 export function bitbucketProjectForCwd(
   cwd: string,
-  workspaces: readonly { cwd: string; projectId: string }[],
+  workspaces: readonly { cwd: string; projectId: string | null }[],
   projects: readonly { rootPath: string; projectId: string }[],
 ): string | undefined {
   const absolute = path.resolve(cwd);
-  const registered = workspaces.map((workspace) => ({
-    root: workspace.cwd,
-    id: workspace.projectId,
-  }));
+  const registered = workspaces.flatMap((workspace) =>
+    workspace.projectId ? [{ root: workspace.cwd, id: workspace.projectId }] : [],
+  );
   return (
     select(absolute, registered) ??
     select(

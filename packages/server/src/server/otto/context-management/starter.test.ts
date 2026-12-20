@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, readFile, writeFile, readdir, rm, realpath, link } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir, realpath, link } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import { inspectContextStarter, proposeStarter, saveStarter } from "./starter.js";
 import type { StructuredTextGeneration } from "../../session/checkout/git-metadata-generator.js";
@@ -14,12 +15,14 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw Error("Fixture escaped its owning directory");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await realpath(await mkdtemp(path.join(parent, "case-")));
+  const root = await realpath(
+    await createTempDir(path.join(parent, "case-"), { cleanup: "manual" }),
+  );
   roots.push(root);
   await writeFile(path.join(root, "README.md"), "# Example\nRun only commands documented here.");
   await mkdir(path.join(root, "src"));

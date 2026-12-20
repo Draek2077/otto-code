@@ -1,5 +1,6 @@
 /** Node HTTP fixture only: no native runtime, model inference, GPU probe or installed home. */
-import { rmSync } from "node:fs";
+import { removeTempDirSync } from "../../../test-utils/temp-dir.js";
+
 import path from "node:path";
 import { expect, test } from "vitest";
 import { startService } from "@getpaseo/brain/host";
@@ -96,6 +97,6 @@ test("a real resident projection and live slot fit the application contract usin
     signal.abort();
     await host.stop();
     await fixture.supervisor.stop();
-    rmSync(fixture.root, { recursive: true, force: true });
+    removeTempDirSync(fixture.root);
   }
 });

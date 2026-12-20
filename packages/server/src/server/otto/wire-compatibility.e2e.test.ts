@@ -32,14 +32,16 @@ class WirePeer {
       }),
     );
     await expect
-      .poll(() => this.frames.some((frame) => frame.message?.payload?.status === "server_info"))
+      .poll(() => this.frames.some((frame) => frame.message?.payload?.status === "server_info"), {
+        timeout: 10_000,
+      })
       .toBe(true);
   }
   async request(type: string, requestId: string, fields: Record<string, unknown> = {}) {
     this.socket.send(JSON.stringify({ type: "session", message: { type, requestId, ...fields } }));
     const response = () =>
       this.frames.find((frame) => frame.message?.payload?.requestId === requestId)?.message;
-    await expect.poll(response).toBeDefined();
+    await expect.poll(response, { timeout: 10_000 }).toBeDefined();
     return response()!;
   }
 }

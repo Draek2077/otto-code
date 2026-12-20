@@ -56,7 +56,7 @@ export class ChatSearchService {
     private readonly options: {
       home: string;
       logger: Pick<Logger, "warn">;
-      snapshot(id: string): SearchTimeline | null;
+      snapshot(id: string): SearchTimeline | null | Promise<SearchTimeline | null>;
       list(): Promise<SearchChat[]>;
       offlineHistory?: OfflineHistoryReader | ((read: ReadNative) => OfflineHistoryReader);
     },
@@ -149,7 +149,7 @@ export class ChatSearchService {
       if (processed >= limit) break;
       if (!this.dirty.delete(id)) continue;
       processed += 1;
-      const snapshot = this.options.snapshot(id);
+      const snapshot = await this.options.snapshot(id);
       if (!snapshot) continue;
       try {
         await this.capture(id, snapshot);

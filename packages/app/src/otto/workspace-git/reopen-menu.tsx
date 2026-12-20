@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { GitBranch } from "lucide-react-native";
+import GitBranch from "lucide-react-native/icons/git-branch";
 import { withUnistyles } from "react-native-unistyles";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";

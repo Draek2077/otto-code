@@ -1,6 +1,15 @@
-import { createBrainStyles } from "../theme";
-import { createControlGeometry } from "@/components/ui/control-geometry";
-export const useStyles = createBrainStyles((theme) => {
+import { useMemo } from "react";
+import { useIsCompactFormFactor } from "@/constants/layout";
+import { useBrainScreenTheme, type BrainScreenTheme } from "../theme";
+import { controlHeightForLayout, createControlGeometry } from "@/components/ui/control-geometry";
+export function useStyles() {
+  const theme = useBrainScreenTheme();
+  const compact = useIsCompactFormFactor();
+  return useMemo(() => makeStyles(theme, compact), [theme, compact]);
+}
+
+function makeStyles(theme: BrainScreenTheme, compact: boolean) {
+  const stepHeight = controlHeightForLayout("sm", compact);
   const geometry = createControlGeometry(theme);
 
   return {
@@ -58,14 +67,14 @@ export const useStyles = createBrainStyles((theme) => {
     stepper: {
       flexDirection: "row",
       alignItems: "stretch",
-      minHeight: geometry.fieldControlSm.minHeight,
+      minHeight: stepHeight,
       borderRadius: geometry.fieldControlSm.borderRadius,
       backgroundColor: theme.colors.surface2,
       overflow: "hidden",
       ...geometry.controlRest,
     },
     stepperButton: {
-      width: geometry.fieldControlSm.minHeight,
+      width: stepHeight,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -86,7 +95,7 @@ export const useStyles = createBrainStyles((theme) => {
     stepperValue: {
       fontFamily: theme.fontFamily.mono,
       fontSize: theme.fontSize.code,
-      lineHeight: geometry.fieldControlSm.minHeight,
+      lineHeight: stepHeight,
       color: theme.colors.foreground,
       minWidth: 72,
       textAlign: "center",
@@ -247,5 +256,5 @@ export const useStyles = createBrainStyles((theme) => {
       textAlignVertical: "top",
       fontFamily: theme.fontFamily.mono,
     },
-  };
-});
+  } as const;
+}

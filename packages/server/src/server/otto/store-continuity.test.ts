@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, readFile, writeFile, rm, readdir, mkdir } from "node:fs/promises";
+import { readFile, writeFile, readdir, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import pino from "pino";
@@ -19,11 +20,13 @@ import {
 const roots: string[] = [];
 const logger = pino({ level: "silent" });
 afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 
 async function makeTempRoot(): Promise<string> {
-  const directory = await mkdtemp(path.join(tmpdir(), "otto-store-continuity-"));
+  const directory = await createTempDir(path.join(tmpdir(), "otto-store-continuity-"), {
+    cleanup: "manual",
+  });
   roots.push(directory);
   return directory;
 }
@@ -33,14 +36,14 @@ it("reads the metadata directory used by existing Otto worktrees", async () => {
   await mkdir(path.join(directory, ".git", "otto"), { recursive: true });
   const metadata = { version: 2, baseRefName: "main", baseRef: "refs/remotes/origin/main" };
   await writeFile(path.join(directory, ".git", "otto", "worktree.json"), JSON.stringify(metadata));
-  expect(readPaseoWorktreeMetadata(directory)).toEqual(metadata);
+  expect(await readPaseoWorktreeMetadata(directory)).toEqual(metadata);
 });
 
 it("creates Otto metadata for a fresh checkout before writing it", async () => {
   const directory = await makeTempRoot();
   await mkdir(path.join(directory, ".git"));
-  writePaseoWorktreeMetadata(directory, { baseRefName: "main" });
-  expect(readPaseoWorktreeMetadata(directory)).toEqual({ version: 1, baseRefName: "main" });
+  await writePaseoWorktreeMetadata(directory, { baseRefName: "main" });
+  expect(await readPaseoWorktreeMetadata(directory)).toEqual({ version: 1, baseRefName: "main" });
   expect(await readdir(path.join(directory, ".git"))).toEqual(["otto"]);
 });
 
@@ -82,7 +85,7 @@ it("retains Otto agent and nested config fields while honoring edits and removal
     lastStatus: "closed",
     lastError: "old error",
     agentProfile: { name: "Builder" },
-    config: { model: "old-model", ottoTeamId: "team-1" },
+    config: { model: "old-model", ottoTeamId: "team-1", featureValues: { fast_mode: false } },
     features: [
       {
         type: "toggle",
@@ -108,9 +111,14 @@ it("retains Otto agent and nested config fields while honoring edits and removal
     title: "Renamed",
     agentProfile: original.agentProfile,
     config: { model: "new-model", ottoTeamId: "team-1" },
-    features: original.features,
+    ottoLegacyFeatures: original.features,
+    controls: [{ type: "toggle", key: "fast_mode", label: "Fast" }],
   });
   expect(saved).not.toHaveProperty("lastError");
+  expect(saved).not.toHaveProperty("features");
+  expect(saved.config).not.toHaveProperty("featureValues");
+  const reopened = await new AgentStorage(directory, logger).get(original.id);
+  expect(reopened?.config?.providerOptions?.fast_mode).toBeUndefined();
 });
 
 it("retains worktree ownership and background visibility from Otto 0.9", async () => {
@@ -367,8 +375,9 @@ it("upgrades a linked 0.9 home, edits it and reopens without changing its recove
     return {
       projects: new FileBackedProjectRegistry(path.join(home, "projects/projects.json"), logger),
       workspaces: new FileBackedWorkspaceRegistry(
-        path.join(home, "projects/workspaces.json"),
+        path.join(home, "projects/workspaces.v2.json"),
         logger,
+        { legacyFilePath: path.join(home, "projects/workspaces.json") },
       ),
       chats: new AgentStorage(path.join(home, "agents"), logger),
     };
@@ -377,7 +386,7 @@ it("upgrades a linked 0.9 home, edits it and reopens without changing its recove
   const chat = await first.chats.get(oldChat.id);
   if (!chat?.workspaceId) throw new Error("Missing chat workspace");
   const linked = await first.workspaces.get(chat.workspaceId);
-  if (!linked) throw new Error("Missing linked workspace");
+  if (!linked?.projectId) throw new Error("Missing linked workspace");
   const owner = await first.projects.get(linked.projectId);
   if (!owner) throw new Error("Missing linked project");
   expect(linked).toMatchObject({ isPaseoOwnedWorktree: true, background: true });
@@ -386,6 +395,19 @@ it("upgrades a linked 0.9 home, edits it and reopens without changing its recove
   await first.chats.upsert({ ...chat, title: "Resumed" });
   const next = open();
   expect(await next.projects.get(project.projectId)).toMatchObject({ displayName: "Renamed" });
+  expect(await readFile(path.join(home, "projects/workspaces.json"), "utf8")).toEqual(
+    original.get("projects/workspaces.json"),
+  );
+  expect(
+    JSON.parse(await readFile(path.join(home, "projects/workspaces.v2.json"), "utf8")),
+  ).toMatchObject([
+    {
+      workspaceId: workspace.workspaceId,
+      isOttoOwnedWorktree: true,
+      hidden: true,
+      background: false,
+    },
+  ]);
   expect(await next.workspaces.get(workspace.workspaceId)).toMatchObject({
     projectId: project.projectId,
     isPaseoOwnedWorktree: true,

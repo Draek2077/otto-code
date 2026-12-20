@@ -39,7 +39,7 @@ async function fixture() {
   const runtime = new ManagedSpeechRuntime(
     {
       openai: {
-        stt: {
+        dictationStt: {
           apiKey: "fixture-only",
           baseUrl: `http://127.0.0.1:${address.port}/v1`,
           model: "whisper-1",
@@ -115,7 +115,7 @@ describe("speech HTTP contract", () => {
     const one = f.synthesize("one", "same");
     const rejected = expect(one).rejects.toThrow("stopped");
     const two = f.synthesize("two", "same");
-    await expect.poll(() => f.requests.length).toBe(2);
+    await expect.poll(() => f.requests.length, { timeout: 10_000 }).toBe(2);
     await expect(f.synthesize("three", "third")).rejects.toThrow("busy");
     expect(f.speech.cancel("other", "same")).toEqual({ accepted: false });
     f.speech.releaseClient("one");

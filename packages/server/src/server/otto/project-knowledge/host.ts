@@ -149,7 +149,7 @@ export class KnowledgeDaemonService {
     let projectId = scope.target.id;
     if (scope.target.kind === "workspace") {
       const workspace = await this.ports.workspaces.get(scope.target.id);
-      if (!workspace || workspace.archivedAt)
+      if (!workspace?.projectId || workspace.archivedAt)
         throw new KnowledgeHostError("not_found", "This workspace is no longer available.");
       projectId = workspace.projectId;
     }

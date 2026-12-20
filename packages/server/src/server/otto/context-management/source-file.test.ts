@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, realpath, writeFile, readFile, readdir, link, rm } from "node:fs/promises";
+import { mkdir, realpath, writeFile, readFile, readdir, link, rm } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import {
   readContextSourceFile,
@@ -15,7 +16,9 @@ const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.u
 const fixtures: string[] = [];
 async function fixture(captured = false) {
   await mkdir(temporary, { recursive: true });
-  const created = await mkdtemp(path.join(temporary, "context-source-"));
+  const created = await createTempDir(path.join(temporary, "context-source-"), {
+    cleanup: "manual",
+  });
   fixtures.push(created);
   const directory = await realpath(created),
     root = path.join(directory, "project"),
@@ -81,7 +84,7 @@ async function fixture(captured = false) {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 test("the current source editor reads fresh bytes while captured prompt inspection stays historical", async () => {

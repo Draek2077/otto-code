@@ -10,14 +10,14 @@ import {
   schedulesQueryBaseKey,
   type AggregateLoadState,
   type AggregatedSchedule,
-  type ScheduleHostError,
+  type ScheduleHostWarning,
   type ScheduleHostInput,
 } from "@/schedules/aggregated-schedules";
 
 export type {
   AggregateLoadState,
   AggregatedSchedule,
-  ScheduleHostError,
+  ScheduleHostWarning,
 } from "@/schedules/aggregated-schedules";
 
 export function schedulesQueryKey(serverIds: readonly string[]) {
@@ -26,17 +26,37 @@ export function schedulesQueryKey(serverIds: readonly string[]) {
 
 export interface UseSchedulesResult {
   loadState: AggregateLoadState<AggregatedSchedule>;
-  hostErrors: ScheduleHostError[];
+  hostWarnings: ScheduleHostWarning[];
   isError: boolean;
   error: Error | null;
   refetch: () => void;
   isRefetching: boolean;
 }
 
-// OTTO(schedules): the target-aware screen keeps old-host native reads on this
-// original path; capable hosts use the owned API without duplicate inventory reads.
+/** Every host's schedules, read again each time a screen opens. */
+// OTTO(schedules): exclude hosts read by the target-aware API.
 export function useSchedules(options?: { serverIds: readonly string[] }): UseSchedulesResult {
+  return useScheduleList(useHosts(), { staleTimeMs: 5_000, refetchOnMount: "always" }, options);
+}
+
+/**
+ * One host's schedules, for a view beside each open agent. Heartbeat sync invalidates the list when
+ * the host reports a change, so opening another agent reads the cache.
+ */
+export function useHostSchedules(serverId: string): UseSchedulesResult {
   const hosts = useHosts();
+  const host = useMemo(
+    () => hosts.filter((entry) => entry.serverId === serverId),
+    [hosts, serverId],
+  );
+  return useScheduleList(host, { staleTimeMs: 60_000, refetchOnMount: true });
+}
+
+function useScheduleList(
+  hosts: ReturnType<typeof useHosts>,
+  freshness: { staleTimeMs: number; refetchOnMount: true | "always" },
+  options?: { serverIds: readonly string[] },
+): UseSchedulesResult {
   const runtime = getHostRuntimeStore();
   const hostInputs = useMemo<ScheduleHostInput[]>(
     () =>
@@ -56,7 +76,7 @@ export function useSchedules(options?: { serverIds: readonly string[] }): UseSch
     queryKey: [...schedulesQueryKey(serverIds), connectionStatusKey],
     queryFn: () => fetchAggregatedSchedules({ hosts: hostInputs, runtime }),
     dataShape: "list",
-    staleTimeMs: 5_000,
+    ...freshness,
   });
 
   let loadState: AggregateLoadState<AggregatedSchedule>;
@@ -70,7 +90,7 @@ export function useSchedules(options?: { serverIds: readonly string[] }): UseSch
 
   return {
     loadState,
-    hostErrors: query.data?.status === "loaded" ? query.data.hostErrors : [],
+    hostWarnings: query.data?.status === "loaded" ? query.data.hostWarnings : [],
     isError: query.isError,
     error: query.error,
     refetch: () => {

@@ -3,8 +3,10 @@ title: Providers with the SDK
 description: Select a provider and model, discover available configurations, and configure an agent session.
 nav: Providers
 order: 54
-category: TypeScript SDK
+category: Guides
 ---
+
+<!-- OTTO(website): document the Otto client and its upstream services. -->
 
 # Providers with the SDK
 
@@ -44,7 +46,7 @@ const agent = await client.agents.create({
 | `options`          | Provider-native settings such as sandbox and permission rules. |
 | `systemPrompt`     | Additional system or developer instructions.                   |
 | `mcpServers`       | Session-scoped MCP servers.                                    |
-| `toolPolicy`       | Exact preapproval rules for MCP tools.                         |
+| `toolPolicy`       | [Tool policy](/docs/sdk/reference#tool-policy).                |
 
 [Provider options](/docs/sdk/provider-options) lists the accepted sandbox and permission settings.
 

@@ -1,14 +1,29 @@
 import { z } from "zod";
+// OTTO(storage): accept both pre-plugin tabs and current Otto panel data.
+import { migrateOttoWorkspaceTabTarget } from "@/otto/storage/workspace-tabs";
 import type { SplitNode, WorkspaceLayout } from "./workspace-layout-actions";
 
-const WorkspaceDraftTabSetupStorageSchema = z.strictObject({
-  provider: z.string(),
-  cwd: z.string(),
-  modeId: z.string().nullable(),
-  model: z.string().nullable(),
-  thinkingOptionId: z.string().nullable(),
-  featureValues: z.record(z.string(), z.union([z.boolean(), z.string(), z.null()])),
-});
+// COMPAT(providerOptionControls): added in v0.15.0, remove after 2027-05-01. Layouts saved before
+// the rename stored the same record as `featureValues`.
+function renameLegacyFeatureValues(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("featureValues" in value)) return value;
+  const { featureValues, ...rest } = value as { featureValues: unknown } & Record<string, unknown>;
+  return "providerOptions" in rest ? rest : { ...rest, providerOptions: featureValues };
+}
+
+const WorkspaceDraftTabSetupStorageSchema = z.preprocess(
+  renameLegacyFeatureValues,
+  z.strictObject({
+    provider: z.string(),
+    cwd: z.string(),
+    modeId: z.string().nullable(),
+    model: z.string().nullable(),
+    thinkingOptionId: z.string().nullable(),
+    labels: z.record(z.string(), z.string()).optional(),
+    providerOptions: z.record(z.string(), z.json()),
+    systemPrompt: z.string().nullable().optional(),
+  }),
+);
 const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("new_tab") }),
   z.strictObject({
@@ -44,6 +59,16 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
     baseRef: z.string().nullable().optional(),
     ignoreWhitespace: z.boolean().optional(),
   }),
+  z.strictObject({
+    kind: z.literal("file_history"),
+    path: z.string(),
+    range: z
+      .strictObject({
+        startLine: z.number().int().positive(),
+        endLine: z.number().int().positive(),
+      })
+      .optional(),
+  }),
   z.strictObject({ kind: z.literal("setup"), workspaceId: z.string() }),
   z.strictObject({ kind: z.literal("commit_diff"), sha: z.string() }),
   z.discriminatedUnion("context", [
@@ -52,6 +77,8 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
       pluginId: z.string(),
       panelId: z.string(),
       context: z.literal("workspace"),
+      params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+      identityKey: z.string().optional(),
     }),
     z.strictObject({
       kind: z.literal("plugin"),
@@ -59,12 +86,14 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
       panelId: z.string(),
       context: z.literal("agent"),
       agentId: z.string(),
+      params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+      identityKey: z.string().optional(),
     }),
   ]),
 ]);
 const WorkspaceTabStorageSchema = z.strictObject({
   tabId: z.string(),
-  target: WorkspaceTabTargetStorageSchema,
+  target: z.preprocess(migrateOttoWorkspaceTabTarget, WorkspaceTabTargetStorageSchema),
   createdAt: z.number(),
   state: z.json().optional(),
 });

@@ -114,3 +114,66 @@ test("active reads survive completed-payload eviction and failed reads can retry
     }),
   ).toEqual({ diff: "retry" });
 });
+
+test.each(["base", "uncommitted"] as const)(
+  "%s invalidation refreshes All changes without merging base-ref cache entries",
+  async (mode) => {
+    const cache = new CheckoutDiffCache(() => 0);
+    const read = (baseRef: string, value: string) =>
+      cache.read({
+        cwd: "repo",
+        compare: { mode: "all", baseRef },
+        load: async () => ({ diff: value }),
+      });
+    expect(await read("main", "main-before")).toEqual({ diff: "main-before" });
+    expect(await read("next", "next-before")).toEqual({ diff: "next-before" });
+    cache.invalidate("repo", mode);
+    expect(await read("main", "main-after")).toEqual({ diff: "main-after" });
+    expect(await read("next", "next-after")).toEqual({ diff: "next-after" });
+  },
+);
+
+test("superseding a diff cancels its highlighting while identical readers share work", async () => {
+  const cache = new CheckoutDiffCache(() => 0);
+  const release = Promise.withResolvers<{ diff: string }>();
+  let activeSignal: AbortSignal | undefined;
+  const load = (signal: AbortSignal) => {
+    activeSignal = signal;
+    return release.promise;
+  };
+  const first = cache.read({ cwd: "repo", compare: { mode: "base" }, load });
+  await Promise.resolve();
+  expect(activeSignal).toBeDefined();
+  expect(activeSignal!.aborted).toBe(false);
+  expect(cache.read({ cwd: "repo", compare: { mode: "base" }, load })).toBe(first);
+  cache.invalidate("repo", "base");
+  expect(activeSignal!.aborted).toBe(true);
+  release.resolve({ diff: "old snapshot" });
+  await first;
+});
+
+test("completed diffs share a byte budget, and a diff over the whole budget is served uncached", async () => {
+  const cache = new CheckoutDiffCache(() => 0);
+  const MiB = 1024 * 1024;
+  const loads: string[] = [];
+  const read = (cwd: string, megabytes: number) =>
+    cache.read({
+      cwd,
+      compare: { mode: "base" },
+      load: async () => {
+        loads.push(cwd);
+        return { diff: "x".repeat(megabytes * MiB) };
+      },
+    });
+
+  await read("first", 20);
+  await read("second", 20);
+  await read("first", 20);
+  expect(loads).toEqual(["first", "second", "first"]);
+
+  const oversized = await read("oversized", 40);
+  expect(oversized.diff).toHaveLength(40 * MiB);
+  await read("oversized", 40);
+  await read("first", 20);
+  expect(loads).toEqual(["first", "second", "first", "oversized", "oversized"]);
+});

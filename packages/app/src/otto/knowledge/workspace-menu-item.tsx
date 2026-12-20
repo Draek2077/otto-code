@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { BookOpen, Layers } from "lucide-react-native";
+import BookOpen from "lucide-react-native/icons/book-open";
+import Layers from "lucide-react-native/icons/layers";
 import { withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { ContextMenuItem } from "@/components/ui/context-menu";

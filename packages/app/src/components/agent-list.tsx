@@ -1,3 +1,4 @@
+// OTTO(history): retain archive, search and navigation for the original Sessions route.
 import {
   View,
   Text,
@@ -17,7 +18,8 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useTimeAgo } from "@/hooks/use-time-ago";
 import { type AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { useSessionStore } from "@/stores/session-store";
-import { Archive, ChevronRight } from "lucide-react-native";
+import Archive from "lucide-react-native/icons/archive";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { useProviderIcon } from "@/components/provider-icons";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";

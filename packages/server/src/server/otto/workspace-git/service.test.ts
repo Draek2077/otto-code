@@ -1,5 +1,6 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pino from "pino";
@@ -8,7 +9,7 @@ import { WorkspaceGitServiceImpl } from "../../workspace-git-service.js";
 import { fetchWorkspaceGitRemote } from "../../workspace-git-fetch.js";
 
 test("manual Fetch joins linked-worktree requests and publishes real file-origin refs while automatic fetch is off", async () => {
-  const root = mkdtempSync(path.join(tmpdir(), "otto-fetch-"));
+  const root = createTempDirSync(path.join(tmpdir(), "otto-fetch-"), { cleanup: "manual" });
   const origin = path.join(root, "origin.git"),
     seed = path.join(root, "seed"),
     repo = path.join(root, "repo"),
@@ -80,6 +81,6 @@ test("manual Fetch joins linked-worktree requests and publishes real file-origin
   } finally {
     release();
     await service.dispose();
-    rmSync(root, { recursive: true, force: true });
+    removeTempDirSync(root);
   }
 });

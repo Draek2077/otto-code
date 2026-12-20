@@ -64,7 +64,9 @@ vi.mock("./authoring-form", () => ({ ViewAuthoringForm: () => <div>Author with a
 vi.mock("./draft-recovery", () => ({}));
 vi.mock("./export", () => ({}));
 vi.mock("@/utils/confirm-dialog", () => ({}));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: React.PropsWithChildren) => children,
   DropdownMenuContent: () => null,

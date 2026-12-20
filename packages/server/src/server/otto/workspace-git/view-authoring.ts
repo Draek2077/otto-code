@@ -19,7 +19,7 @@ export async function releaseMovedViewAuthor(input: {
   if (!input.views)
     throw new Error("Architecture must be available before moving this authoring chat.");
   const workspace = await input.workspaces.get(input.workspaceId);
-  if (!workspace || binding.workspaceId !== workspace.workspaceId) {
+  if (!workspace?.projectId || binding.workspaceId !== workspace.workspaceId) {
     throw new Error("Detach this chat from its Architecture draft before moving it.");
   }
   const { projectId } = workspace;

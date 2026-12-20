@@ -1,3 +1,4 @@
+// OTTO(website): Load English Otto content without the Paseo translation catalog.
 interface PostFrontmatter {
   title: string;
   description: string;

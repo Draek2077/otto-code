@@ -191,7 +191,7 @@ export class ArtifactDaemonService {
     let id = scope.target.id;
     if (scope.target.kind === "workspace") {
       const workspace = await this.ports.workspaces.get(id);
-      if (!workspace || workspace.archivedAt)
+      if (!workspace?.projectId || workspace.archivedAt)
         throw new ArtifactError("invalid", "Select an active workspace.");
       id = workspace.projectId;
     }

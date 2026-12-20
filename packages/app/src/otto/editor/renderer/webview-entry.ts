@@ -3,8 +3,13 @@ import { EditorView } from "@codemirror/view";
 import { search, searchKeymap } from "@codemirror/search";
 import { keymap } from "@codemirror/view";
 import { getCM, vim } from "@replit/codemirror-vim";
-import { getLanguageForFile, darkHighlightColors } from "@getpaseo/highlight";
-import { editorBaseExtensions, editorTheme } from "../../../file-pane/editor/extensions.web";
+import * as highlightEngine from "@getpaseo/highlight";
+import { getLanguageForFile } from "@getpaseo/highlight";
+import { darkHighlightColors } from "@getpaseo/highlight/themes";
+import {
+  editorBaseExtensions,
+  editorTheme,
+} from "../../../file-panels/source/editor/extensions.web";
 import type { CodePort, CodeCommand } from "../code/port";
 import { codeExtensions } from "../code/extensions";
 import { NativeEditorInput, type NativeEditorMessage, type NativeEditorConfig } from "./bridge";
@@ -228,10 +233,13 @@ function configureExtensions(
   if (changedTheme)
     effects.push(
       appearance.reconfigure(
-        editorTheme({
-          ...config.theme,
-          syntax: { ...darkHighlightColors, ...config.theme.syntax },
-        }),
+        editorTheme(
+          {
+            ...config.theme,
+            syntax: { ...darkHighlightColors, ...config.theme.syntax },
+          },
+          highlightEngine,
+        ),
       ),
     );
   if (

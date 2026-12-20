@@ -1,9 +1,8 @@
-import { MessageSquareText } from "lucide-react-native";
-import { useMemo } from "react";
+import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { HighlightedText } from "@/components/ui/highlighted-text";
-import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
+import { useQueryHighlightRanges } from "@/command-center/row-state";
 
 export interface ChatMessageResult {
   kind: "message";
@@ -18,14 +17,8 @@ const MessageIcon = withUnistyles(MessageSquareText, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 
-export function ChatMessageSearchRow({
-  result,
-  query,
-}: {
-  result: ChatMessageResult;
-  query: string;
-}) {
-  const ranges = useMemo(() => findHighlightRanges(query, result.snippet), [query, result.snippet]);
+export function ChatMessageSearchRow({ result }: { result: ChatMessageResult }) {
+  const ranges = useQueryHighlightRanges(result.snippet);
   return (
     <View style={styles.row} testID="command-center-chat-message">
       <View style={styles.icon}>

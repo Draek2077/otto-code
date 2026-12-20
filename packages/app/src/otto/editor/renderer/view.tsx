@@ -112,6 +112,7 @@ export function EditorRenderer(props: EditorRendererProps) {
       if (!message) return;
       if (message.type === "ready") {
         acceptedSequence.current = 0;
+        live.current.props.onReady();
         setSession(uuid());
         setError(null);
         return;

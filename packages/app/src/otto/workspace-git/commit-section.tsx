@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { SquareTerminal } from "lucide-react-native";
+import SquareTerminal from "lucide-react-native/icons/square-terminal";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BrowserAutomationBrowserIdSchema } from "@getpaseo/protocol/browser-automation/rpc-schemas";
-import type { BrowserToolsBroker } from "./broker.js";
-import type { BrowserToolsResponsePayload } from "./errors.js";
+import type { BrowserToolsBroker, BrowserToolsExecuteInput } from "./broker.js";
+import type { BrowserHostTarget, BrowserToolsResponsePayload } from "./errors.js";
+import type { BuiltInToolName } from "../agent/tools/tool-metadata.js";
 import type {
   PaseoToolConfig,
   PaseoToolExecutionContext,
@@ -16,7 +17,7 @@ interface CallerAgentContext {
 
 export interface RegisterBrowserToolsOptions {
   registerTool: (
-    name: string,
+    name: BuiltInToolName,
     config: PaseoToolConfig,
     handler: (
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Tool inputs are validated by the catalog before execution.
@@ -24,7 +25,7 @@ export interface RegisterBrowserToolsOptions {
       context: PaseoToolExecutionContext,
     ) => Promise<PaseoToolResult>,
   ) => void;
-  broker: Pick<BrowserToolsBroker, "execute">;
+  broker: Pick<BrowserToolsBroker, "execute" | "listBrowserHosts">;
   callerAgentId?: string;
   resolveCallerAgent: () => CallerAgentContext | null;
 }
@@ -66,6 +67,24 @@ const BrowserWaitInputSchema = z
 
 export function registerBrowserTools(options: RegisterBrowserToolsOptions): void {
   options.registerTool(
+    "browser_list_hosts",
+    {
+      title: "List browser hosts",
+      description:
+        "List connected Paseo browser hosts, including hosts with no tabs. Use a browserHostId from this list to choose where browser_new_tab opens.",
+      inputSchema: {},
+    },
+    async () => {
+      const browserHosts = options.broker.listBrowserHosts();
+      const text =
+        browserHosts.length > 0
+          ? ["Connected browser hosts", ...browserHosts.map(formatBrowserHost)].join("\n")
+          : "No browser hosts are connected.";
+      return { content: [{ type: "text", text }], structuredContent: { browserHosts } };
+    },
+  );
+
+  options.registerTool(
     "browser_list_tabs",
     {
       title: "List browser tabs",
@@ -74,23 +93,13 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         "List open Otto browser tabs for this agent's workspace across connected browser automation hosts. Use returned browserId values with tab-scoped tools.",
       inputSchema: {},
     },
-    async () => {
-      const context = resolveBrowserToolContext(options);
-      const missingWorkspace = requireWorkspaceContext(context);
-      if (missingWorkspace) {
-        return missingWorkspace;
-      }
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
+    async () =>
+      executeWorkspaceBrowserTool(options, {
         command: {
           command: "list_tabs",
           args: {},
         },
-      });
-      return browserToolResult({ payload, context });
-    },
+      }),
   );
 
   options.registerTool(
@@ -98,29 +107,27 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
     {
       title: "Create browser tab",
       description:
-        // OTTO(identity)
-        "Create a background tab on this workspace's daemon Host Browser without switching the user's view. First use browser_list_tabs and reuse a suitable tab. For a running Preview server, use preview_start and its designated browserId instead. Pass an http(s) URL or a scheme-less host URL, treated as http. Use the returned browserId for tab-scoped tools.",
+        "Open a background browser tab in this agent's workspace. Choose a browserHostId when multiple browser hosts can open tabs. Use the returned browserId for tab commands.",
       inputSchema: {
-        url: BrowserHttpUrlInputSchema.optional(),
+        url: BrowserHttpUrlInputSchema.optional().describe(
+          "An HTTP or HTTPS URL. A URL without a scheme uses HTTP.",
+        ),
+        browserHostId: z
+          .string()
+          .min(1)
+          .max(128)
+          .optional()
+          .describe("Destination ID from browser_list_hosts."),
       },
     },
-    async ({ url }) => {
-      const context = resolveBrowserToolContext(options);
-      const missingWorkspace = requireWorkspaceContext(context);
-      if (missingWorkspace) {
-        return missingWorkspace;
-      }
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
+    async ({ url, browserHostId }) =>
+      executeWorkspaceBrowserTool(options, {
+        ...(browserHostId ? { browserHostId } : {}),
         command: {
           command: "new_tab",
           args: url ? { url } : {},
         },
-      });
-      return browserToolResult({ payload, context });
-    },
+      }),
   );
 
   options.registerTool(
@@ -134,22 +141,16 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "snapshot",
           args: {
             browserId,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -167,13 +168,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         modifiers: z.array(BrowserClickModifierInputSchema).optional(),
       },
     },
-    async ({ ref, browserId, button, doubleClick, modifiers }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ ref, browserId, button, doubleClick, modifiers }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "click",
           args: {
@@ -184,9 +181,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             modifiers: modifiers ?? [],
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -202,13 +197,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ ref, value, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ ref, value, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "fill",
           args: {
@@ -217,9 +208,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             value,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -231,13 +220,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         "Wait until an Otto browser tab contains text or reaches a URL fragment. Use browserId from browser_new_tab or browser_list_tabs; waits up to 5s by default on the browser host.",
       inputSchema: BrowserWaitInputSchema,
     },
-    async ({ text, url, timeoutMs, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ text, url, timeoutMs, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         ...(timeoutMs ? { timeoutMs: timeoutMs + 1_000 } : {}),
         command: {
           command: "wait",
@@ -248,9 +233,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             ...(timeoutMs ? { timeoutMs } : {}),
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -265,13 +248,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ text, ref, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ text, ref, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "type",
           args: {
@@ -280,9 +259,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             text,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -297,13 +274,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ key, ref, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ key, ref, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "keypress",
           args: {
@@ -312,9 +285,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             key,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -326,13 +297,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         "Navigate an Otto browser tab to a URL. Use browserId from browser_new_tab or browser_list_tabs; pass an http(s) URL or a scheme-less host URL, which is treated as http.",
       inputSchema: { url: BrowserHttpUrlInputSchema, browserId: BrowserAutomationBrowserIdSchema },
     },
-    async ({ url, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ url, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "navigate",
           args: {
@@ -340,9 +307,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             url,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   for (const toolConfig of [
@@ -378,22 +343,16 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         description: toolConfig.description,
         inputSchema: { browserId: BrowserAutomationBrowserIdSchema },
       },
-      async ({ browserId }) => {
-        const context = resolveBrowserToolContext(options);
-        const payload = await options.broker.execute({
-          agentId: context.agentId,
-          cwd: context.cwd,
-          ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+      async ({ browserId }) =>
+        executeWorkspaceBrowserTool(options, {
+          browserId,
           command: {
             command: toolConfig.command,
             args: {
               browserId,
             },
           },
-        });
-        return browserToolResult({ payload, context: { ...context, browserId } });
-      },
+        }),
     );
   }
 
@@ -409,13 +368,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         fullPage: z.boolean().default(false),
       },
     },
-    async ({ browserId, fullPage }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ browserId, fullPage }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "screenshot",
           args: {
@@ -423,9 +378,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             fullPage: fullPage ?? false,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -441,13 +394,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ ref, filePaths, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ ref, filePaths, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "upload",
           args: {
@@ -456,9 +405,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             filePaths,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   for (const toolConfig of [
@@ -478,13 +425,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         description: toolConfig.description,
         inputSchema: { ref: BrowserRefInputSchema, browserId: BrowserAutomationBrowserIdSchema },
       },
-      async ({ ref, browserId }) => {
-        const context = resolveBrowserToolContext(options);
-        const payload = await options.broker.execute({
-          agentId: context.agentId,
-          cwd: context.cwd,
-          ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+      async ({ ref, browserId }) =>
+        executeWorkspaceBrowserTool(options, {
+          browserId,
           command: {
             command: toolConfig.command,
             args: {
@@ -492,9 +435,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
               ref,
             },
           },
-        });
-        return browserToolResult({ payload, context: { ...context, browserId } });
-      },
+        }),
     );
   }
 
@@ -511,13 +452,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ ref, value, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ ref, value, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "select",
           args: {
@@ -526,9 +463,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             value,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -544,13 +479,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ sourceRef, targetRef, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ sourceRef, targetRef, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "drag",
           args: {
@@ -559,9 +490,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             targetRef,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -576,13 +505,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ maxEntries, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ maxEntries, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "logs",
           args: {
@@ -590,9 +515,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             maxEntries: maxEntries ?? 50,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -608,13 +531,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ function: functionSource, ref, browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ function: functionSource, ref, browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "evaluate",
           args: {
@@ -623,9 +542,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             ...(ref ? { ref } : {}),
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -642,13 +559,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         deltaY: z.number(),
       },
     },
-    async ({ browserId, ref, deltaX, deltaY }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ browserId, ref, deltaX, deltaY }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "scroll",
           args: {
@@ -658,9 +571,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             deltaY,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -676,13 +587,9 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         height: z.number().int().positive(),
       },
     },
-    async ({ browserId, width, height }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ browserId, width, height }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "resize",
           args: {
@@ -691,9 +598,7 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
             height,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
 
   options.registerTool(
@@ -707,23 +612,45 @@ export function registerBrowserTools(options: RegisterBrowserToolsOptions): void
         browserId: BrowserAutomationBrowserIdSchema,
       },
     },
-    async ({ browserId }) => {
-      const context = resolveBrowserToolContext(options);
-      const payload = await options.broker.execute({
-        agentId: context.agentId,
-        cwd: context.cwd,
-        ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
-
+    async ({ browserId }) =>
+      executeWorkspaceBrowserTool(options, {
+        browserId,
         command: {
           command: "close_tab",
           args: {
             browserId,
           },
         },
-      });
-      return browserToolResult({ payload, context: { ...context, browserId } });
-    },
+      }),
   );
+}
+
+async function executeWorkspaceBrowserTool(
+  options: RegisterBrowserToolsOptions,
+  input: {
+    browserId?: string;
+    browserHostId?: string;
+    timeoutMs?: number;
+    command: BrowserToolsExecuteInput["command"];
+  },
+): Promise<PaseoToolResult> {
+  const context = resolveBrowserToolContext(options);
+  const missingWorkspace = requireWorkspaceContext(context);
+  if (missingWorkspace) {
+    return missingWorkspace;
+  }
+  const payload = await options.broker.execute({
+    agentId: context.agentId,
+    cwd: context.cwd,
+    workspaceId: context.workspaceId,
+    ...(input.browserHostId ? { browserHostId: input.browserHostId } : {}),
+    ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
+    command: input.command,
+  });
+  return browserToolResult({
+    payload,
+    context: input.browserId ? { ...context, browserId: input.browserId } : context,
+  });
 }
 
 function resolveBrowserToolContext(options: RegisterBrowserToolsOptions): {
@@ -897,7 +824,7 @@ function summarizeBrowserSuccess(
     }
     const tabLines = payload.result.tabs.map((tab) => {
       const active = tab.isActive ? " active" : "";
-      return `- browserId=${tab.browserId}${active} title=${JSON.stringify(tab.title || "Untitled")} url=${tab.url}`;
+      return `- browserId=${tab.browserId}${active} title=${JSON.stringify(tab.title || "Untitled")} url=${tab.url} host=${JSON.stringify(tab.browserHost.label)}`;
     });
     return withDialogs(
       [
@@ -910,7 +837,7 @@ function summarizeBrowserSuccess(
 
   if (payload.result.command === "new_tab") {
     return withDialogs(
-      `Created browser tab browserId=${payload.result.browserId} url=${payload.result.url}. Use this browserId for tab-scoped browser tools.`,
+      `Created browser tab browserId=${payload.result.browserId} url=${payload.result.url} on ${payload.result.browserHost.label}. Use this browserId for tab-scoped browser tools.`,
     );
   }
 
@@ -1062,17 +989,16 @@ function summarizeBrowserError(
   switch (error.code) {
     case "browser_disabled":
       return "Browser tools are disabled. Enable browser tools on the host, then try again.";
-    case "browser_no_host":
-      return error.message;
-    case "browser_timeout":
-      return "The browser did not respond before the timeout. Try again or check the browser host.";
-    case "screenshot_no_frame":
-      return error.message;
-    case "browser_unsupported":
-      return error.message;
     case "browser_stale_ref":
       return "That browser element reference is stale. Take a new browser snapshot and try again.";
+    case "browser_host_ambiguous":
+      return [error.message, ...(error.browserHosts ?? []).map(formatBrowserHost)].join("\n");
     default:
       return error.message;
   }
+}
+
+function formatBrowserHost(host: BrowserHostTarget): string {
+  const capability = host.canOpenTabs ? "" : " (cannot open tabs)";
+  return `- ${host.label} (${host.browserHostId})${capability}`;
 }

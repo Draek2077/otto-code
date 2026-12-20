@@ -17,12 +17,14 @@ import {
   type DiffPresentation,
   type StructuralDiffInput,
 } from "@/otto/diff/structural";
+import { ScrollView } from "@/components/ui/scroll-view";
 
-const ScrollView = isWeb ? RNScrollView : GHScrollView;
+// Horizontal code scrolls through the shared ScrollView, which keeps its swipes from the mobile
+// panels. Vertical section scrolling keeps its own scroller.
+const SectionScrollView = isWeb ? RNScrollView : GHScrollView;
 
 interface DiffViewerProps {
   diffLines: DiffLine[];
-  maxHeight?: number;
   emptyLabel?: string;
   fillAvailableHeight?: boolean;
   structuralSource?: Omit<StructuralDiffInput, "lines">; // OTTO(structural-diff)
@@ -65,7 +67,7 @@ function DiffLineRow({ line }: { line: DiffLine }) {
       <View style={lineContainerStyle}>
         <Text style={styles.lineText}>
           <Text style={prefixStyle}>{diffLinePrefix(line)}</Text>
-          <DiffTokens tokens={line.tokens} />
+          <DiffTokens tokens={line.tokens} lineType={line.type} />
         </Text>
       </View>
     );
@@ -93,7 +95,13 @@ function DiffLineRow({ line }: { line: DiffLine }) {
   );
 }
 
-function DiffTokens({ tokens }: { tokens: NonNullable<DiffLine["tokens"]> }) {
+function DiffTokens({
+  tokens,
+  lineType,
+}: {
+  tokens: NonNullable<DiffLine["tokens"]>;
+  lineType: DiffLine["type"];
+}) {
   const keyed = React.useMemo(
     () => tokens.map((token, index) => ({ key: `${index}-${token.text}`, token })),
     [tokens],
@@ -101,12 +109,23 @@ function DiffTokens({ tokens }: { tokens: NonNullable<DiffLine["tokens"]> }) {
   return (
     <>
       {keyed.map(({ key, token }) => (
-        <Text key={key} style={token.style ? syntaxTokenStyleFor(token.style) : undefined}>
+        <Text
+          key={key}
+          style={[
+            token.style ? syntaxTokenStyleFor(token.style) : undefined,
+            token.changed && wordHighlightStyle(lineType),
+          ]}
+        >
           {token.text}
         </Text>
       ))}
     </>
   );
+}
+
+function wordHighlightStyle(lineType: DiffLine["type"]) {
+  if (lineType === "add") return styles.addHighlight;
+  if (lineType === "remove") return styles.removeHighlight;
 }
 
 function DiffSegment({
@@ -119,7 +138,7 @@ function DiffSegment({
   const segmentStyle = React.useMemo(
     () => [
       lineType === "add" ? styles.addText : styles.removeText,
-      segment.changed && (lineType === "add" ? styles.addHighlight : styles.removeHighlight),
+      segment.changed && wordHighlightStyle(lineType),
     ],
     [lineType, segment.changed],
   );
@@ -128,7 +147,6 @@ function DiffSegment({
 
 export function DiffViewer({
   diffLines,
-  maxHeight,
   emptyLabel,
   fillAvailableHeight = false,
   structuralSource,
@@ -162,12 +180,8 @@ export function DiffViewer({
   );
 
   const outerScrollStyle = React.useMemo(
-    () => [
-      styles.verticalScroll,
-      maxHeight !== undefined && inlineUnistylesStyle({ maxHeight }),
-      fillAvailableHeight && styles.fillHeight,
-    ],
-    [maxHeight, fillAvailableHeight],
+    () => [styles.verticalScroll, fillAvailableHeight && styles.fillHeight],
+    [fillAvailableHeight],
   );
   const linesContainerStyle = React.useMemo(
     () => [
@@ -228,15 +242,18 @@ export function DiffViewer({
     </ScrollView>
   );
 
+  // Capped tool details own vertical scrolling outside the diff.
+  if (!fillAvailableHeight) return horizontalScroll;
+
   const content = (
-    <ScrollView
+    <SectionScrollView
       style={outerScrollStyle}
       contentContainerStyle={webVerticalContentStyle}
       nestedScrollEnabled
       showsVerticalScrollIndicator
     >
       {horizontalScroll}
-    </ScrollView>
+    </SectionScrollView>
   );
 
   if (!structuralSource) return content;

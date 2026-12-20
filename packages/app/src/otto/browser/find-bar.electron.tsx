@@ -8,7 +8,11 @@ import {
   type RefObject,
 } from "react";
 import { Text, View } from "react-native";
-import { ChevronUp, ChevronDown, X, Check, Square } from "lucide-react-native";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import X from "lucide-react-native/icons/x";
+import Check from "lucide-react-native/icons/check";
+import Square from "lucide-react-native/icons/square";
 import { StyleSheet } from "react-native-unistyles";
 import { FormTextInput } from "@/components/ui/form-field";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";

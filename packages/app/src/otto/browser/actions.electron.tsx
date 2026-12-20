@@ -8,7 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { Text, type StyleProp, type ViewStyle } from "react-native";
-import { Ellipsis, ExternalLink, Search } from "lucide-react-native";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import ExternalLink from "lucide-react-native/icons/external-link";
+import Search from "lucide-react-native/icons/search";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   DropdownMenu,

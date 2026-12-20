@@ -71,7 +71,9 @@ export function ActiveWorkspaceRecovery({
   serverId: string;
   workspace: WorkspaceDescriptor | null;
 }) {
-  return <WorkspaceProjectRecovery serverId={serverId} projectId={workspace?.projectId} />;
+  return (
+    <WorkspaceProjectRecovery serverId={serverId} projectId={workspace?.projectId ?? undefined} />
+  );
 }
 interface Scope {
   serverId: string;

@@ -4,6 +4,7 @@ import { resolveEffortOption } from "@getpaseo/protocol/otto/profile-effort";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import { useAgentProfiles, type AgentProfilePickerRow } from "@/agent-profiles";
 import { useFormPreferences } from "@/hooks/use-form-preferences";
+import { rememberedRoleProfile } from "@/create-agent-preferences/preferences";
 import { useHostFeature } from "@/runtime/host-features";
 
 function roleModel(
@@ -39,7 +40,7 @@ export function useRolePicker(
 ) {
   const supported = useHostFeature(host, "ottoRolePickers");
   const { preferences, isLoading, updatePreferences } = useFormPreferences();
-  const remembered = host ? preferences.roleProfileByHost?.[host]?.[role] : undefined;
+  const remembered = rememberedRoleProfile(preferences, host, role);
   const { profiles, teams } = useAgentProfiles(supported ? host : null);
   const team = activeTeam(teams);
   const data = useMemo(() => {
@@ -120,6 +121,7 @@ export function useRolePicker(
     () =>
       supported && data.rows.length
         ? {
+            target: "draft" as const,
             rows: data.rows,
             teamName: team?.name,
             currentName: data.rows.find((r) => r.id === selected)?.name ?? selected,

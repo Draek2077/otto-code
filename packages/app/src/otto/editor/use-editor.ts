@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
-import type { FileEditorModel } from "@/file-pane/editor/model";
+import type { FileEditorModel } from "@/file-panels/source/editor/model";
 import { usePaneContext } from "@/panels/pane-context";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
@@ -9,7 +9,8 @@ import { EditorSurface } from "./surface";
 import { useEditorConnection } from "./client";
 import type { CodePort } from "./code/port";
 import { useAppSettings } from "@/hooks/use-settings";
-import { useKeyboardActionDispatcher } from "@/keyboard/keyboard-action-dispatcher-context";
+import { useActionHandler, useActionRegistry, useActionScope } from "@/actions";
+import { editorActionIds, editorCommand } from "./shortcuts/registry";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import type { EditorDiagnostic } from "@getpaseo/plugin/otto/editor";
 import { listEditorFiles, guardEditorDraft } from "@getpaseo/plugin/otto/editor";
@@ -42,10 +43,12 @@ export function useOttoEditor(input: Input) {
   latestPane.current = pane;
   const retained = useRetainedPanelActive();
   const visible = useAppVisible();
-  const dispatcher = useKeyboardActionDispatcher();
+  const dispatcher = useActionRegistry();
   const keyBindings = useEditorKeyBindings();
   const focus = usePaneFocus();
-  const [keyboardHandlerId] = useState(uuid);
+  const scope = useActionScope("otto/editor", {
+    active: input.active && retained && visible && focus.isInteractive,
+  });
   const { settings } = useAppSettings();
   const rendering = useMemo(
     () => ({
@@ -60,8 +63,7 @@ export function useOttoEditor(input: Input) {
   documentVisible.current = retained && visible;
   active.current = input.active && retained && visible;
   const [surface] = useState(() => {
-    const version = input.model.getSnapshot().version;
-    const root = version.status === "ready" ? version.cwd : input.root;
+    const root = input.root;
     const paths = resolveWorkspaceFilePaths({ path: input.file, workspaceRoot: root });
     return new EditorSurface({
       hostId: input.serverId,
@@ -89,11 +91,11 @@ export function useOttoEditor(input: Input) {
           workspaceRoot: input.workspaceRoot,
         })?.relativePath,
       ),
-      workspaceId: pane.workspaceId,
+      workspaceId: pane.workspace.workspaceId,
       attach(range) {
         const scopeKey = buildWorkspaceAttachmentScopeKey({
           serverId: input.serverId,
-          workspaceId: latestPane.current.workspaceId,
+          workspaceId: latestPane.current.workspace.workspaceId,
           cwd: root,
         });
         const file = paths?.relativePath ?? input.file;
@@ -175,19 +177,13 @@ export function useOttoEditor(input: Input) {
     if (!input.active || !retained || !visible) return;
     return surface.activate(connection.client);
   }, [surface, connection.client, input.active, retained, visible]);
-  useEffect(
-    () =>
-      dispatcher.registerHandler({
-        handlerId: keyboardHandlerId,
-        actions: ["editor.execute"],
-        enabled: input.active && retained && visible && focus.isInteractive,
-        priority: 100,
-        handle(action) {
-          if (action.id !== "editor.execute") return false;
-          return surface.keyboard(action.command);
-        },
-      }),
-    [dispatcher, keyboardHandlerId, input.active, retained, visible, focus.isInteractive, surface],
+  useActionHandler(
+    editorActionIds,
+    ({ actionId }) => {
+      const command = editorCommand(actionId);
+      if (!command || !surface.keyboard(command)) return { handled: false };
+    },
+    { scope },
   );
   const code = useMemo<CodePort>(
     () => ({
@@ -232,13 +228,13 @@ export function useOttoEditor(input: Input) {
             surface.requestRename();
             break;
           case "openFileSearch":
-            useKeyboardShortcutsStore.getState().setCommandCenterOpen(true, "files");
+            useKeyboardShortcutsStore.getState().setCommandCenterOpen(true, { sublistId: "files" });
             break;
           case "openChanges":
             latestPane.current.openTab({ kind: "changes_tree" });
             break;
           case "newTerminal":
-            if (!dispatcher.dispatch({ id: "workspace.terminal.new", scope: "workspace" }))
+            if (!dispatcher.dispatch("paseo/workspace.terminal.new"))
               surface.reportError("A terminal cannot be opened in this workspace right now.");
             break;
         }

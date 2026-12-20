@@ -1,44 +1,35 @@
 import {
   openAddProjectFlow,
-  openGithubLocationPage,
   applyAvailableAddProjectHosts,
   type AddProjectFlowState,
   type AddProjectHost,
   type GithubRepositoryChoice,
 } from "@/add-project-flow/model";
-/** A request is consumed once; late host capabilities cannot lose its remote,
- * and returning Back never forces the user into the destination page again. */
+
+/** Keep a requested remote on its chosen host. A refresh must never re-seed a user's draft. */
 export function createBitbucketCloneInitializer(
   preferredHostId?: string,
   repository?: GithubRepositoryChoice,
 ) {
-  let pending = Boolean(preferredHostId && repository);
-  function apply(current: AddProjectFlowState, hosts: AddProjectHost[]) {
-    const next = applyAvailableAddProjectHosts(current, hosts, preferredHostId);
-    if (!pending || !preferredHostId || !repository) return next;
-    if (current.pages.length > 1) {
-      pending = false;
-      return next;
-    }
-    const page = current.pages[0];
-    if (page.kind !== "host" && (page.kind !== "method" || page.hostId !== preferredHostId)) {
-      pending = false;
-      return next;
-    }
-    if (
-      !hosts.some(
-        (host) =>
-          host.serverId === preferredHostId &&
-          host.canAddProject &&
-          host.canCloneGithubRepositories,
-      )
-    )
-      return next;
-    pending = false;
-    return openGithubLocationPage(next, preferredHostId, repository);
-  }
+  const cloneRequest = preferredHostId && repository ? { preferredHostId, repository } : null;
   return {
-    open: (hosts: AddProjectHost[]) => apply(openAddProjectFlow({ hosts, preferredHostId }), hosts),
-    apply,
+    open(hosts: AddProjectHost[]): AddProjectFlowState {
+      const state = openAddProjectFlow({ hosts, preferredHostId });
+      if (!cloneRequest) return state;
+      return {
+        ...state,
+        hostId: cloneRequest.preferredHostId,
+        tab: "clone",
+        clone: { ...state.clone, query: cloneRequest.repository.cloneUrl },
+      };
+    },
+    apply(current: AddProjectFlowState, hosts: AddProjectHost[]): AddProjectFlowState {
+      if (cloneRequest && current.hostId === cloneRequest.preferredHostId) {
+        // A late or disconnected host has no available actions. Preserve the draft until it
+        // returns or the user explicitly picks another host in the native host picker.
+        return { ...current, hosts };
+      }
+      return applyAvailableAddProjectHosts(current, hosts);
+    },
   };
 }

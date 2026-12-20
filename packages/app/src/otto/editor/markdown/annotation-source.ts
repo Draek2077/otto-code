@@ -1,6 +1,6 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { Nodes } from "mdast";
-import { parseMarkdownPreviewDocument } from "@/file-pane/markdown-preview/document";
+import { parseMarkdownPreviewDocument } from "@/file-panels/markdown-preview/document";
 export interface MarkdownNoteTarget {
   title: string;
   level: number;

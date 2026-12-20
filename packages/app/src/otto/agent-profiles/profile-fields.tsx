@@ -1,13 +1,9 @@
+import type { ProfileFields } from "./identity-fields";
+export { initialFields, type ProfileFields } from "./identity-fields";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import {
-  cueMoments,
-  profileRoles,
-  ProfileVoice,
-  ProfileCues,
-  type CueMoment,
-} from "@getpaseo/protocol/otto/agent-teams";
+import { cueMoments, profileRoles, type CueMoment } from "@getpaseo/protocol/otto/agent-teams";
 import type { AgentProfile } from "@getpaseo/protocol/messages";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
@@ -20,39 +16,13 @@ import { VoiceChoice } from "./voice-choice";
 
 const styles = StyleSheet.create((theme) => ({
   fields: { gap: theme.spacing[3] },
+  cueInstructions: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    marginTop: theme.spacing[1],
+  },
   roles: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[1] },
 }));
-function initialFields(profile?: AgentProfile) {
-  const colors = profile?.spinner;
-  const spinner =
-    colors &&
-    typeof colors === "object" &&
-    "glowA" in colors &&
-    "glowB" in colors &&
-    typeof colors.glowA === "string" &&
-    typeof colors.glowB === "string"
-      ? { glowA: colors.glowA, glowB: colors.glowB }
-      : undefined;
-  const voice = ProfileVoice.safeParse(profile?.voice);
-  const cues = ProfileCues.safeParse(profile?.voiceCues);
-  const defaultRoles = profile ? [] : [...profileRoles];
-  return {
-    roles: Array.isArray(profile?.roles)
-      ? profile.roles
-          .filter((role): role is string => typeof role === "string")
-          .map((role) => (role === "worker" ? "coder" : role))
-      : defaultRoles,
-    spinner,
-    memoryEnabled: profile?.memoryEnabled !== false,
-    respectGlobalAppendPrompt: profile?.respectGlobalAppendPrompt !== false,
-    personalityPrompt:
-      typeof profile?.personalityPrompt === "string" ? profile.personalityPrompt : "",
-    voice: voice.success ? voice.data : undefined,
-    voiceCues: cues.success ? cues.data : {},
-  };
-}
-export type ProfileFields = ReturnType<typeof initialFields>;
-export { initialFields };
 function RoleButton({
   role,
   selected,
@@ -280,7 +250,7 @@ export function IdentityFields({
       ) : (
         <>
           <VoiceChoice serverId={serverId} voice={fields.voice} change={changeVoice} />
-          <Text style={settingsStyles.rowHint}>
+          <Text style={styles.cueInstructions}>
             Enter one spoken line per row. Otto chooses a line when the chat changes state.
           </Text>
           {cueMoments.map((m) => (

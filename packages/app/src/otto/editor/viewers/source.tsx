@@ -4,8 +4,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { highlightCode, type HighlightToken } from "@getpaseo/highlight";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
 import type { WorkspaceFileLocation } from "@/workspace/file-open";
-import type { EditorVisualTheme } from "@/file-pane/editor/extensions.web";
-import { selectSourcePresentation } from "@/file-pane/source/presentation";
+import type { EditorVisualTheme } from "@/file-panels/source/editor/extensions.web";
 import { Button } from "@/components/ui/button";
 import { FormTextInput } from "@/components/ui/form-field";
 import { EditorSearchForm } from "../search-form";
@@ -23,9 +22,8 @@ interface FileSourceViewProps {
   filename: string;
   location: WorkspaceFileLocation;
   navigationRevision: number;
-  size: number;
+  presentation: "highlighted" | "plain";
   theme: EditorVisualTheme;
-  tooLargeMessage: string;
 }
 
 interface SourceLine {
@@ -39,17 +37,8 @@ export function FileSourceView({
   filename,
   location,
   navigationRevision,
-  size,
-  tooLargeMessage,
+  presentation,
 }: FileSourceViewProps) {
-  const presentation = selectSourcePresentation({ size, platform: "native" });
-  if (presentation === "unsupported") {
-    return (
-      <View style={styles.unsupported} testID="file-source-too-large">
-        <Text style={styles.unsupportedText}>{tooLargeMessage}</Text>
-      </View>
-    );
-  }
   return (
     <VirtualizedSource
       content={content}
@@ -67,7 +56,7 @@ function VirtualizedSource({
   location,
   navigationRevision,
   presentation,
-}: Omit<FileSourceViewProps, "size" | "theme" | "tooLargeMessage"> & {
+}: Omit<FileSourceViewProps, "theme"> & {
   presentation: "highlighted" | "plain";
 }) {
   const listRef = useRef<FlatList<SourceLine>>(null);

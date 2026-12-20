@@ -1,7 +1,8 @@
+import { createTempDir } from "../../test-utils/temp-dir.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -10,11 +11,12 @@ import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 
 test("an existing Otto 0.9 conversation imports once, retains images and instructions, and resumes without rerunning tools", async () => {
-  const root = await mkdtemp(
+  const root = await createTempDir(
     path.join(
       fileURLToPath(new URL("../../../../../.tmp/", import.meta.url)),
       "otto-legacy-history-e2e-",
     ),
+    { cleanup: "manual" },
   );
   const requests: Array<{
     messages: Array<{ role: string; content: unknown; reasoning?: string; tool_call_id?: string }>;

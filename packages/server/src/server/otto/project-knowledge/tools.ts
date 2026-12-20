@@ -37,6 +37,9 @@ export function createKnowledgeTools(
     schema: S,
     run: (input: z.infer<S>) => Promise<unknown>,
   ): PaseoToolDefinition => ({
+    group: "plugin",
+    scope: "both",
+    permission: /^(inspect|list|read|lint)_/.test(name) ? "workspace.read" : "workspace.write",
     name,
     description,
     inputSchema: schema,

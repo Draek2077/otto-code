@@ -8,6 +8,7 @@ type GitMetadataEventRule = {
   scope: GitMetadataScope | "both";
   path: string;
   prune?: true;
+  diffInput?: true;
 } & (
   | { match: "exact" | "prefix" | "suffix"; route: "ignore" }
   | { match: "exact" | "prefix" | "suffix"; route: "owner" | "all"; refreshBase: boolean }
@@ -39,6 +40,7 @@ export const GIT_METADATA_EVENT_RULES = [
   },
   {
     id: "worktree-config",
+    diffInput: true,
     scope: "worktree",
     match: "exact",
     path: "config.worktree",
@@ -47,7 +49,7 @@ export const GIT_METADATA_EVENT_RULES = [
   },
   {
     id: "paseo-worktree-metadata",
-    scope: "worktree",
+    scope: "both",
     match: "exact",
     path: `${OTTO_WORKTREE_METADATA_DIRECTORY}/worktree.json`,
     route: "owner",
@@ -77,6 +79,14 @@ export const GIT_METADATA_EVENT_RULES = [
     route: "local-ref",
   },
   {
+    id: "tag",
+    scope: "common",
+    match: "prefix",
+    path: "refs/tags/",
+    route: "all",
+    refreshBase: true,
+  },
+  {
     id: "remote-branch",
     scope: "common",
     match: "prefix",
@@ -101,11 +111,21 @@ export const GIT_METADATA_EVENT_RULES = [
   },
   {
     id: "shared-config",
+    diffInput: true,
     scope: "common",
     match: "exact",
     path: "config",
     route: "all",
     refreshBase: true,
+  },
+  {
+    id: "shared-attributes",
+    diffInput: true,
+    scope: "common",
+    match: "exact",
+    path: "info/attributes",
+    route: "all",
+    refreshBase: false,
   },
   {
     id: "worktree-administration",
@@ -138,6 +158,14 @@ export const GIT_METADATA_EVENT_RULES = [
     route: "ignore",
     prune: true,
   },
+  {
+    id: "rerere-cache",
+    scope: "common",
+    match: "prefix",
+    path: "rr-cache/",
+    route: "ignore",
+    prune: true,
+  },
 ] as const satisfies readonly GitMetadataEventRule[];
 
 export function getPrunedGitMetadataPaths(scope: GitMetadataScope): string[] {
@@ -153,11 +181,7 @@ export function classifyGitMetadataPath(
   inputPath: string,
 ): GitMetadataEffect {
   const path = inputPath.replaceAll("\\", "/");
-  const rule = GIT_METADATA_EVENT_RULES.find(
-    (candidate) =>
-      (candidate.scope === "both" || candidate.scope === scope) &&
-      matchesGitMetadataPath(candidate.match, candidate.path, path),
-  );
+  const rule = findGitMetadataRule(scope, path);
   if (!rule || rule.route === "ignore") return { kind: "ignore" };
   if (rule.route === "owner" || rule.route === "all") {
     return { kind: rule.route, refreshBase: rule.refreshBase };
@@ -167,6 +191,19 @@ export function classifyGitMetadataPath(
     namespace: rule.route === "local-ref" ? "local" : "remote",
     ref: path.slice(rule.path.length),
   };
+}
+
+export function affectsGitDiffInterpretation(scope: GitMetadataScope, inputPath: string): boolean {
+  const rule = findGitMetadataRule(scope, inputPath.replaceAll("\\", "/"));
+  return rule !== undefined && "diffInput" in rule && rule.diffInput;
+}
+
+function findGitMetadataRule(scope: GitMetadataScope, path: string) {
+  return GIT_METADATA_EVENT_RULES.find(
+    (candidate) =>
+      (candidate.scope === "both" || candidate.scope === scope) &&
+      matchesGitMetadataPath(candidate.match, candidate.path, path),
+  );
 }
 
 function matchesGitMetadataPath(

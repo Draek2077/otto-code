@@ -1,12 +1,13 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { EditorSettingsStore } from "./settings.js";
 
 function fixture() {
   const base = path.resolve("../../.tmp/editor-settings-fixtures");
   mkdirSync(base, { recursive: true });
-  return mkdtempSync(path.join(base, "home-"));
+  return createTempDirSync(path.join(base, "home-"), { cleanup: "manual" });
 }
 describe("host Code settings continuity", () => {
   it("clamps old unbounded numeric policy without rewriting the installed configuration", () => {
@@ -29,7 +30,7 @@ describe("host Code settings continuity", () => {
       });
       expect(readFileSync(path.join(home, "otto-config.json"), "utf8")).toBe(legacy);
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      removeTempDirSync(home);
     }
   });
   it("inherits 0.9 LSP policy without rewriting old settings or discarding unknown fields", () => {
@@ -60,7 +61,7 @@ describe("host Code settings continuity", () => {
         languages: { future: true },
       });
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      removeTempDirSync(home);
     }
   });
   it("refuses stale revisions and preserves malformed settings byte for byte", () => {
@@ -75,7 +76,7 @@ describe("host Code settings continuity", () => {
       expect(() => store.save("anything", { enabled: true })).toThrow();
       expect(readFileSync(file, "utf8")).toBe("{corrupt");
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      removeTempDirSync(home);
     }
   });
 });

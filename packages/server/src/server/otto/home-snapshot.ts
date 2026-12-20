@@ -29,6 +29,36 @@ const PASEO_STORE_ENTRIES = [
   "integration-authorizations.json",
 ];
 
+// Windows may briefly deny a directory rename while an indexer examines a just-copied
+// file. This synchronous startup boundary cannot let any store open before publication.
+export function publishHomeSnapshot(
+  staging: string,
+  snapshotDir: string,
+  platform: NodeJS.Platform = process.platform,
+  rename: typeof renameSync = renameSync,
+): void {
+  const complete = path.join(snapshotDir, SNAPSHOT_COMPLETE_FILENAME);
+  const delays = [10, 25, 50, 100, 200];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      rename(staging, snapshotDir);
+      return;
+    } catch (error) {
+      if (existsSync(complete)) return;
+      const code = (error as NodeJS.ErrnoException).code;
+      const delay = delays[attempt];
+      if (
+        platform !== "win32" ||
+        delay === undefined ||
+        existsSync(snapshotDir) ||
+        (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")
+      )
+        throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+    }
+  }
+}
+
 // COMPAT(otto09HomeSnapshot): added in v0.10.0, remove after 2027-04-21 once 0.9 homes have migrated.
 export function ensureOttoHomeSnapshot(home: string): void {
   const marker = path.join(home, INITIALIZED_MARKER_FILENAME);
@@ -60,13 +90,9 @@ export function ensureOttoHomeSnapshot(home: string): void {
         path.join(staging, SNAPSHOT_COMPLETE_FILENAME),
         `${JSON.stringify({ takenAt: new Date().toISOString(), entries }, null, 2)}\n`,
       );
-      try {
-        renameSync(staging, snapshotDir);
-      } catch (error) {
-        if (!existsSync(complete)) throw error;
-      }
+      publishHomeSnapshot(staging, snapshotDir);
     } finally {
-      if (existsSync(staging)) rmSync(staging, { recursive: true });
+      if (existsSync(staging)) rmSync(staging, { recursive: true, maxRetries: 3, retryDelay: 25 });
     }
   }
   ensurePrivateDirectory(home);

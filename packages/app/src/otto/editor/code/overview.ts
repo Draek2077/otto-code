@@ -1,5 +1,5 @@
 import { EditorView } from "@codemirror/view";
-import type { EditorVisualTheme } from "@/file-pane/editor/extensions.web";
+import type { EditorVisualTheme } from "@/file-panels/source/editor/extensions.web";
 import { createOverviewRulerExtension } from "./overview-ruler";
 export interface EditorProblemColors {
   error: string;

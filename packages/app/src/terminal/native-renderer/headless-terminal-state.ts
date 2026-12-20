@@ -1,3 +1,7 @@
+import type { TerminalGridCellMetrics } from "./terminal-grid-metrics";
+import type { TerminalSelectionPoint, TerminalSelectionViewport } from "./terminal-selection";
+import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
+import type { TerminalCharacterWidths } from "../character-widths";
 import {
   Terminal as HeadlessTerminal,
   type IBufferCell,
@@ -17,11 +21,12 @@ export interface NativeHeadlessTerminalOptions {
   rows: number;
   cols: number;
   scrollbackLines?: number;
+  /** Defaults to `graphemes`, the table current daemons use. */
+  characterWidths?: TerminalCharacterWidths;
 }
 
 export interface NativeHeadlessTerminal {
   write(data: NativeTerminalWriteData): Promise<void>;
-  getState(): TerminalState;
   getViewportState(input?: TerminalViewportStateInput): TerminalViewportState;
   getInputModeState(): NativeHeadlessTerminalInputModeState;
   getBufferBounds(): TerminalBufferBounds;
@@ -31,9 +36,17 @@ export interface NativeHeadlessTerminal {
   dispose(): void;
 }
 
+interface WheelInput {
+  direction: "up" | "down";
+  point: TerminalSelectionPoint;
+  metrics: TerminalGridCellMetrics;
+  viewport: Pick<TerminalSelectionViewport, "cols" | "rows">;
+}
+
 export interface NativeHeadlessTerminalInputModeState {
   applicationCursorKeys: boolean;
   bracketedPaste: boolean;
+  encodeWheel: ((input: WheelInput) => string) | null;
 }
 
 export interface TerminalBufferWindowInput {
@@ -92,6 +105,16 @@ interface XtermCoreService {
 interface HeadlessTerminalWithCore {
   _core?: {
     coreService?: XtermCoreService;
+    mouseStateService?: {
+      encodeMouseEvent(event: {
+        button: 4;
+        action: 0 | 1;
+        col: number;
+        row: number;
+        x: number;
+        y: number;
+      }): string;
+    };
     _bufferService?: {
       buffer?: {
         lines?: {
@@ -163,35 +186,6 @@ function extractRow(
     rowCells.push(extractCell(line, col, reusableCell));
   }
   return rowCells;
-}
-
-function extractGrid(terminal: HeadlessTerminalInstance): TerminalCellRow[] {
-  const grid: TerminalCellRow[] = [];
-  const baseY = terminal.buffer.active.baseY;
-  const reusableCell = terminal.buffer.active.getNullCell();
-  for (let row = 0; row < terminal.rows; row += 1) {
-    grid.push(extractRow(terminal, baseY + row, reusableCell));
-  }
-  return grid;
-}
-
-function extractScrollback(
-  terminal: HeadlessTerminalInstance,
-  options: { scrollbackLines?: number },
-): TerminalCellRow[] {
-  const scrollback: TerminalCellRow[] = [];
-  const scrollbackLines = terminal.buffer.active.baseY;
-  const startRow =
-    typeof options.scrollbackLines === "number"
-      ? Math.max(0, scrollbackLines - options.scrollbackLines)
-      : 0;
-  const reusableCell = terminal.buffer.active.getNullCell();
-
-  for (let row = startRow; row < scrollbackLines; row += 1) {
-    scrollback.push(extractRow(terminal, row, reusableCell));
-  }
-
-  return scrollback;
 }
 
 function extractBufferWindow(
@@ -283,23 +277,30 @@ function extractCursorState(
 function extractInputModeState(
   terminal: HeadlessTerminalInstance,
 ): NativeHeadlessTerminalInputModeState {
-  const coreService = (terminal as unknown as HeadlessTerminalWithCore)._core?.coreService;
+  const core = (terminal as unknown as HeadlessTerminalWithCore)._core;
+  const coreService = core?.coreService;
+  const tracking = terminal.modes.mouseTrackingMode;
+  const mouse = core?.mouseStateService;
   return {
+    encodeWheel:
+      tracking === "none" || tracking === "x10" || !mouse
+        ? null
+        : ({ direction, point, metrics, viewport }) => {
+            const x = Math.max(0, Math.min(point.x, viewport.cols * metrics.cellWidth - 1));
+            const y = Math.max(0, Math.min(point.y, viewport.rows * metrics.cellHeight - 1));
+            const report = mouse.encodeMouseEvent({
+              button: 4, // xterm CoreMouseButton.WHEEL
+              action: direction === "up" ? 0 : 1,
+              col: Math.floor(x / metrics.cellWidth) + 1,
+              row: Math.floor(y / metrics.cellHeight) + 1,
+              x: Math.floor(x),
+              y: Math.floor(y),
+            });
+            // Legacy reports containing high bytes would be corrupted by UTF-8 transport.
+            return /[\x80-\uffff]/.test(report) ? "" : report;
+          },
     applicationCursorKeys: coreService?.decPrivateModes?.applicationCursorKeys === true,
     bracketedPaste: coreService?.decPrivateModes?.bracketedPasteMode === true,
-  };
-}
-
-function extractState(
-  terminal: HeadlessTerminalInstance,
-  options: { scrollbackLines?: number },
-): TerminalState {
-  return {
-    rows: terminal.rows,
-    cols: terminal.cols,
-    grid: extractGrid(terminal),
-    scrollback: extractScrollback(terminal, options),
-    cursor: extractCursorState(terminal),
   };
 }
 
@@ -340,6 +341,12 @@ export function createNativeHeadlessTerminal(
     scrollback: options.scrollbackLines ?? 1000,
     allowProposedApi: true,
   });
+  // Grapheme widths give each emoji cluster one two-column cell, the width the
+  // native renderer draws it at. Legacy hosts measure with xterm's default
+  // table, so their cursor reports and replay stay consistent with it.
+  if ((options.characterWidths ?? "graphemes") === "graphemes") {
+    terminal.loadAddon(new UnicodeGraphemesAddon());
+  }
   const decoder = new TextDecoder();
   let coordinateEpoch = 0;
   const coordinateStorage = new Map<object, TerminalCoordinateStorage>();
@@ -379,9 +386,6 @@ export function createNativeHeadlessTerminal(
           resolve();
         });
       });
-    },
-    getState(): TerminalState {
-      return extractState(terminal, { scrollbackLines: options.scrollbackLines });
     },
     getViewportState(input?: TerminalViewportStateInput): TerminalViewportState {
       return extractViewportState(

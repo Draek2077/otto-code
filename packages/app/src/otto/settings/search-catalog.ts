@@ -1,5 +1,4 @@
-import { buildKeyboardShortcutHelpSections } from "@/keyboard/keyboard-shortcuts";
-import { getShortcutOs } from "@/utils/shortcut-platform";
+import type { ShortcutSection } from "@/core-actions";
 import { builtinSidebarNavLabelKey, type SidebarNavItem } from "@/sidebar-nav/model";
 import type { Href } from "expo-router";
 import type { TFunction } from "i18next";
@@ -8,6 +7,7 @@ import type { SettingsView } from "@/navigation/settings-navigation";
 import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
 import type { HostFeatureName } from "@/runtime/host-features";
 import {
+  buildClientHostSettingsRoute,
   buildSettingsHostSectionRoute,
   buildSettingsSectionRoute,
   isSettingsSectionSlug,
@@ -53,6 +53,7 @@ interface Options {
   suggestions: boolean;
   vim: boolean;
   sidebar?: readonly SidebarNavItem[];
+  shortcuts?: readonly ShortcutSection[];
 }
 
 // Index display metadata only. Never inspect form values, host config, credentials or
@@ -68,6 +69,7 @@ export function settingsCatalog({
   suggestions,
   vim,
   sidebar = [],
+  shortcuts = [],
 }: Options) {
   const rows: SettingResult[] = [];
   const categories = new Map<Section, SettingResult>();
@@ -106,7 +108,7 @@ export function settingsCatalog({
     "language locale translation",
   );
   row(
-    "general",
+    "chat",
     "app-chat-agent-behavior-default-send",
     t("settings.general.defaultSend.label"),
     t("settings.general.sending"),
@@ -123,7 +125,7 @@ export function settingsCatalog({
       "serviceUrls",
     ]) {
       row(
-        "general",
+        "chat",
         "open-" + source,
         t(`settings.layout.openInSidePane.sources.${source}.label`),
         t("settings.layout.openInSidePane.title"),
@@ -180,9 +182,9 @@ export function settingsCatalog({
     row(
       "chat",
       "app-chat-presentation-tool-call-display",
-      t("settings.general.toolCallDetail.label"),
-      t("settings.general.toolCallDetail.description"),
-      "tools detailed overview",
+      t("settings.general.chatDisplay.label"),
+      t("settings.general.chatDisplay.description"),
+      "tool call display tools detailed overview collapse turns",
     );
     row(
       "chat",
@@ -281,6 +283,16 @@ export function settingsCatalog({
     reveal: "Diff preview",
   });
   function addNavigationRows() {
+    row(
+      "sidebar",
+      "sidebar-history",
+      "History",
+      "Show or hide History in the sidebar.",
+      "navigation",
+      {
+        searchKey: "history",
+      },
+    );
     for (const item of sidebar) {
       const title =
         item.kind === "builtin" ? t(builtinSidebarNavLabelKey(item.id)) : item.group.title;
@@ -293,23 +305,19 @@ export function settingsCatalog({
         { searchKey: item.key },
       );
     }
-    if (!desktop) return;
-    const groups = buildKeyboardShortcutHelpSections({
-      isDesktop: true,
-      isMac: getShortcutOs() === "mac",
-    });
-    for (const group of groups) {
+    for (const group of shortcuts) {
       for (const action of group.rows) {
         row(
           "shortcuts",
           "shortcut-" + group.id + "-" + action.id,
-          t(action.labelKey),
-          t(group.titleKey),
+          action.label,
+          group.title,
           "keyboard " + action.label,
           { searchKey: action.id },
         );
       }
     }
+    if (!desktop) return;
     row(
       "integrations",
       "desktop-cli",
@@ -397,13 +405,6 @@ export function settingsCatalog({
     t("settings.notifications.test"),
     "Test desktop notifications.",
   );
-  if (isNative)
-    row(
-      "diagnostics",
-      "app-diagnostics-diagnostics-use-legacy-terminal-renderer",
-      t("settings.diagnostics.legacyTerminalRenderer.label"),
-      t("settings.diagnostics.legacyTerminalRenderer.description"),
-    );
   row(
     "diagnostics",
     "app-diagnostics-diagnostics-app-diagnostic",
@@ -450,7 +451,7 @@ export function settingsCatalog({
   function addHostRows() {
     for (const key of ["name", "color", "badge"])
       row(
-        "host",
+        "hosts",
         "host-" + key,
         t("settings.host.appearance." + key + ".label"),
         t("settings.host.appearance.title"),
@@ -458,7 +459,7 @@ export function settingsCatalog({
       );
     for (const key of ["enableTools", "systemPrompt"])
       row(
-        "agents",
+        "tools",
         "agents-" + key,
         t("settings.host.orchestration." + key + ".title"),
         t("settings.host.orchestration." + key + ".hint"),
@@ -477,7 +478,7 @@ export function settingsCatalog({
       "Track agent activity in host terminals.",
     );
     row(
-      "metadata",
+      "workspaces",
       "metadata-selection",
       t("settings.metadataGeneration.selection"),
       t("settings.metadataGeneration.description"),
@@ -643,6 +644,12 @@ export function settingDestination(item: SettingResult, serverId: string | null)
     const route = buildPluginSettingsRoute(owner, pluginId, screenId);
     return { ...route, params: { ...route.params, setting: item.id } };
   }
+  if (item.section === "hosts" && item.id.startsWith("host-")) {
+    if (!serverId) return null;
+    return (buildClientHostSettingsRoute(serverId) +
+      "?setting=" +
+      encodeURIComponent(item.id)) as Href;
+  }
   const path = isSettingsSectionSlug(item.section)
     ? buildSettingsSectionRoute(item.section)
     : serverId && buildSettingsHostSectionRoute(serverId, item.section);
@@ -658,6 +665,7 @@ export function settingTarget(
   if (typeof setting !== "string") return;
   return rows.find((row) => {
     if (!row.label || row.id !== setting || row.unavailable) return false;
+    if (view.kind === "clientHost") return row.section === "hosts" && row.id.startsWith("host-");
     if (row.plugin)
       return (
         view.kind === "plugin" &&

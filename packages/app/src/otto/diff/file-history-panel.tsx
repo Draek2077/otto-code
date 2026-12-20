@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { History } from "lucide-react-native";
+import History from "lucide-react-native/icons/rotate-ccw-clock";
 import invariant from "tiny-invariant";
 import { useFetchQuery } from "@/data/query";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,10 @@ function accept<T>(result: { ok: true; value: T } | { ok: false; error: { messag
 }
 
 function FileHistoryPanel() {
-  const { serverId, workspaceId, target } = usePaneContext();
+  const {
+    workspace: { serverId, workspaceId },
+    target,
+  } = usePaneContext();
   invariant(target.kind === "file_history", "File History requires a history tab");
   // COMPAT(ottoFileHistory): added v0.10.0; remove after 2027-05-20.
   const supported = useHostFeature(serverId, "ottoFileHistory");

@@ -8,6 +8,23 @@ function expectMapped<T>(item: T | null): T {
 }
 
 describe("codex tool-call mapper", () => {
+  it.each([
+    { server: "test_mcp", tool: "echo_ping", mcp: { server: "test_mcp", tool: "echo_ping" } },
+    { server: "paseo", tool: "speak", mcp: { server: "paseo", tool: "speak" } },
+    { server: undefined, tool: "echo_ping", mcp: undefined },
+  ])("keeps the MCP identity of $tool from server $server", ({ server, tool, mcp }) => {
+    const item = mapCodexToolCallFromThreadItem({
+      type: "mcpToolCall",
+      id: "codex-mcp-1",
+      status: "completed",
+      server,
+      tool,
+      arguments: {},
+    });
+
+    expect(expectMapped(item).mcp).toEqual(mcp);
+  });
+
   it("maps commandExecution start into running canonical call", () => {
     const item = expectMapped(
       mapCodexToolCallFromThreadItem({
@@ -150,6 +167,55 @@ describe("codex tool-call mapper", () => {
     });
   });
 
+  it.each([1, 127])("reports command exit code %i without changing failed status", (exitCode) => {
+    const item = expectMapped(
+      mapCodexToolCallFromThreadItem({
+        type: "commandExecution",
+        id: "failed-search",
+        status: "failed",
+        command: "rg missing existing.txt",
+        aggregatedOutput: "diagnostic output",
+        exitCode,
+      }),
+    );
+
+    expect(item).toMatchObject({
+      status: "failed",
+      error: { message: `Command exited with code ${exitCode}` },
+      detail: {
+        type: "shell",
+        command: "rg missing existing.txt",
+        output: "diagnostic output",
+        exitCode,
+      },
+    });
+  });
+
+  it.each([-1, null])("keeps generic failure for an invocation failure: %s", (exitCode) => {
+    expect(
+      mapCodexToolCallFromThreadItem({
+        type: "commandExecution",
+        id: "invocation-failure",
+        status: "failed",
+        command: "pwd",
+        exitCode,
+      }),
+    ).toMatchObject({ status: "failed", error: { message: "Tool call failed" } });
+  });
+
+  it("preserves an explicit command error even with an exit code", () => {
+    expect(
+      mapCodexToolCallFromThreadItem({
+        type: "commandExecution",
+        id: "invocation-failure",
+        status: "failed",
+        command: "pwd",
+        exitCode: 1,
+        error: { message: "Invocation denied", code: "DENIED" },
+      }),
+    ).toMatchObject({ status: "failed", error: { message: "Invocation denied", code: "DENIED" } });
+  });
+
   it("maps running known tool variants with detail for early summaries", () => {
     const readItem = mapCodexToolCallFromThreadItem(
       {
@@ -211,6 +277,20 @@ describe("codex tool-call mapper", () => {
       query: "codex timeline",
       toolName: "web_search",
     });
+  });
+
+  it("accepts a nullable prompt in completed collaboration control items", () => {
+    expect(
+      mapCodexToolCallFromThreadItem({
+        type: "collabAgentToolCall",
+        id: "wait-child",
+        tool: "wait",
+        prompt: null,
+        status: "completed",
+        receiverThreadIds: ["child"],
+        agentsStates: { child: { status: "completed" } },
+      }),
+    ).toMatchObject({ callId: "wait-child", status: "completed" });
   });
 
   it("maps collabAgentToolCall into canonical sub-agent detail", () => {
@@ -528,6 +608,165 @@ describe("codex tool-call mapper", () => {
     });
   });
 
+  it.each([
+    ["inProgress", "running"],
+    ["completed", "completed"],
+  ])("keeps both fileChange diffs when the patch is %s", (status, expectedStatus) => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "codex-two-files",
+        status,
+        changes: [
+          {
+            path: "/tmp/repo/alpha.txt",
+            kind: { type: "update", move_path: null },
+            diff: "@@ -1 +1 @@\n-color = blue\n+color = green\n",
+          },
+          {
+            path: "/tmp/repo/beta.txt",
+            kind: { type: "update", move_path: null },
+            diff: "@@ -1 +1 @@\n-size = small\n+size = large\n",
+          },
+        ],
+      },
+      { cwd: "/tmp/repo" },
+    );
+
+    expect(item).toEqual({
+      type: "tool_call",
+      callId: "codex-two-files",
+      name: "apply_patch",
+      status: expectedStatus,
+      error: null,
+      detail: {
+        type: "edit",
+        filePath: "alpha.txt",
+        unifiedDiff: [
+          "diff --git a/alpha.txt b/alpha.txt",
+          "--- a/alpha.txt",
+          "+++ b/alpha.txt",
+          "@@ -1 +1 @@",
+          "-color = blue",
+          "+color = green",
+          "",
+          "diff --git a/beta.txt b/beta.txt",
+          "--- a/beta.txt",
+          "+++ b/beta.txt",
+          "@@ -1 +1 @@",
+          "-size = small",
+          "+size = large",
+        ].join("\n"),
+      },
+    });
+  });
+
+  it("uses the move destination in generated multi-file diff headers", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "codex-moved-file",
+        status: "completed",
+        changes: [
+          {
+            path: "/tmp/repo/old.txt",
+            kind: { type: "update", move_path: "/tmp/repo/new.txt" },
+            diff: "@@ -1 +1 @@\n-old\n+new\n",
+          },
+          {
+            path: "/tmp/repo/other.txt",
+            kind: { type: "update", move_path: null },
+            diff: "@@ -1 +1 @@\n-before\n+after\n",
+          },
+        ],
+      },
+      { cwd: "/tmp/repo" },
+    );
+
+    expect(item).toEqual({
+      type: "tool_call",
+      callId: "codex-moved-file",
+      name: "apply_patch",
+      status: "completed",
+      error: null,
+      detail: {
+        type: "edit",
+        filePath: "old.txt",
+        unifiedDiff: [
+          "diff --git a/old.txt b/new.txt",
+          "--- a/old.txt",
+          "+++ b/new.txt",
+          "@@ -1 +1 @@",
+          "-old",
+          "+new",
+          "",
+          "diff --git a/other.txt b/other.txt",
+          "--- a/other.txt",
+          "+++ b/other.txt",
+          "@@ -1 +1 @@",
+          "-before",
+          "+after",
+        ].join("\n"),
+      },
+    });
+  });
+
+  it("keeps update, add, and delete changes in one fileChange diff", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "codex-mixed-files",
+        status: "completed",
+        changes: [
+          {
+            path: "/tmp/repo/alpha.txt",
+            kind: { type: "update", move_path: null },
+            diff: "--- a/alpha.txt\n+++ b/alpha.txt\n@@ -1 +1 @@\n-blue\n+green\n",
+          },
+          { path: "/tmp/repo/new.txt", kind: { type: "add" }, diff: "new\n\nvalue\n" },
+          { path: "/tmp/repo/old.txt", kind: { type: "delete" }, diff: "old\n\nvalue\n" },
+        ],
+      },
+      { cwd: "/tmp/repo" },
+    );
+
+    expect(item).toEqual({
+      type: "tool_call",
+      callId: "codex-mixed-files",
+      name: "apply_patch",
+      status: "completed",
+      error: null,
+      detail: {
+        type: "edit",
+        filePath: "alpha.txt",
+        unifiedDiff: [
+          "diff --git a/alpha.txt b/alpha.txt",
+          "--- a/alpha.txt",
+          "+++ b/alpha.txt",
+          "@@ -1 +1 @@",
+          "-blue",
+          "+green",
+          "",
+          "diff --git a/new.txt b/new.txt",
+          "--- /dev/null",
+          "+++ b/new.txt",
+          "@@ -0,0 +1,3 @@",
+          "+new",
+          "+",
+          "+value",
+          "",
+          "diff --git a/old.txt b/old.txt",
+          "--- a/old.txt",
+          "+++ /dev/null",
+          "@@ -1,3 +0,0 @@",
+          "-old",
+          "-",
+          "-value",
+        ].join("\n"),
+      },
+    });
+  });
+
   it("maps fileChange object-style change payloads keyed by path", () => {
     const item = expectMapped(
       mapCodexToolCallFromThreadItem(
@@ -628,6 +867,103 @@ describe("codex tool-call mapper", () => {
     });
   });
 
+  it("maps Codex web search results to webResults", () => {
+    const opened = mapCodexToolCallFromThreadItem({
+      type: "webSearch",
+      id: "codex-open-page",
+      status: "completed",
+      query: "https://chatgpt.com/s/t_example",
+      action: { type: "openPage", url: "https://chatgpt.com/s/t_example" },
+      results: [
+        {
+          type: "text_result",
+          domain: "chatgpt.com",
+          ref_id: "turn0view0",
+          snippet: "Total lines: 40",
+          title: "ChatGPT - Example plan",
+          url: "https://chatgpt.com/s/t_example",
+        },
+      ],
+    });
+    expect(expectMapped(opened).detail).toEqual({
+      type: "search",
+      query: "https://chatgpt.com/s/t_example",
+      toolName: "web_search",
+      webResults: [{ title: "ChatGPT - Example plan", url: "https://chatgpt.com/s/t_example" }],
+    });
+
+    const searched = mapCodexToolCallFromThreadItem({
+      type: "webSearch",
+      id: "codex-search-results",
+      status: "completed",
+      query: "react native onLayout",
+      action: { type: "search", query: "react native onLayout", queries: null },
+      results: [
+        { type: "text_result", title: "View", url: "https://reactnative.dev/docs/view" },
+        { type: "text_result", title: "View (again)", url: "https://reactnative.dev/docs/view" },
+        { type: "text_result", title: null, url: "https://github.com/facebook/react-native" },
+        { type: "text_result", title: "Local", url: "file:///etc/hosts" },
+        { type: "image_result", thumbnail_url: "https://example.com/a.png" },
+        "plain text summary",
+      ],
+    });
+    expect(expectMapped(searched).detail).toEqual({
+      type: "search",
+      query: "react native onLayout",
+      toolName: "web_search",
+      webResults: [
+        { title: "View", url: "https://reactnative.dev/docs/view" },
+        {
+          title: "https://github.com/facebook/react-native",
+          url: "https://github.com/facebook/react-native",
+        },
+      ],
+    });
+    expect(expectMapped(searched).status).toBe("completed");
+
+    const noResults = mapCodexToolCallFromThreadItem({
+      type: "webSearch",
+      id: "codex-search-empty",
+      status: "completed",
+      query: "nothing here",
+      action: { type: "search", query: "nothing here" },
+      results: [],
+    });
+    expect(expectMapped(noResults).detail).toEqual({
+      type: "search",
+      query: "nothing here",
+      toolName: "web_search",
+    });
+  });
+
+  it("maps results for a page opened by reference ID without a display query", () => {
+    const mapped = expectMapped(
+      mapCodexToolCallFromThreadItem({
+        type: "webSearch",
+        id: "codex-open-by-reference",
+        status: "completed",
+        query: "",
+        action: { type: "other" },
+        results: [
+          {
+            type: "text_result",
+            ref_id: "turn0view0",
+            title: "Example page",
+            url: "https://example.com/page",
+          },
+        ],
+      }),
+    );
+
+    expect(mapped.detail).toEqual({
+      type: "search",
+      query: "",
+      toolName: "web_search",
+      webResults: [{ title: "Example page", url: "https://example.com/page" }],
+    });
+    expect(mapped.status).toBe("completed");
+  });
+
   it("maps failed tool calls with required error", () => {
     const item = expectMapped(
       mapCodexToolCallFromThreadItem({
@@ -646,6 +982,7 @@ describe("codex tool-call mapper", () => {
       type: "tool_call",
       callId: "codex-call-3",
       name: "custom.run",
+      mcp: { server: "custom", tool: "run" },
       status: "failed",
       error: { message: "boom" },
       detail: {
@@ -827,6 +1164,44 @@ describe("codex tool-call mapper", () => {
     });
   });
 
+  it("maps multi-file path-only updates to unknown detail", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "codex-multi-file-path-only",
+        status: "completed",
+        changes: [
+          { path: "/tmp/repo/first.ts", kind: "modify" },
+          { path: "/tmp/repo/second.ts", kind: { type: "update", move_path: null } },
+        ],
+      },
+      { cwd: "/tmp/repo" },
+    );
+
+    expect(item).toEqual({
+      type: "tool_call",
+      callId: "codex-multi-file-path-only",
+      name: "apply_patch",
+      status: "completed",
+      error: null,
+      detail: {
+        type: "unknown",
+        input: {
+          files: [
+            { path: "first.ts", kind: "modify" },
+            { path: "second.ts", kind: "update" },
+          ],
+        },
+        output: {
+          files: [
+            { path: "first.ts", kind: "modify" },
+            { path: "second.ts", kind: "update" },
+          ],
+        },
+      },
+    });
+  });
+
   it("maps path-only apply_patch tool-call payloads to unknown detail instead of empty edit detail", () => {
     const item = expectMapped(
       mapCodexToolCallEnvelope({
@@ -888,6 +1263,7 @@ describe("codex tool-call mapper", () => {
       type: "tool_call",
       callId: "codex-browser-screenshot",
       name: "paseo.browser_screenshot",
+      mcp: { server: "paseo", tool: "browser_screenshot" },
       status: "completed",
       error: null,
       detail: {
@@ -1101,4 +1477,187 @@ describe("codex tool-call mapper", () => {
       }
     `);
   });
+});
+
+describe("multi-file diff budget", () => {
+  it("retains a labeled diff for later files when the first diff exceeds the detail limit", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "large-multi-file",
+        status: "completed",
+        changes: [
+          {
+            path: "/repo/alpha.txt",
+            kind: "modify",
+            diff: "@@ -1 +1 @@\n-old\n+" + "a".repeat(14000),
+          },
+          { path: "/repo/beta.txt", kind: "modify", diff: "@@ -1 +1 @@\n-small\n+large\n" },
+        ],
+      },
+      { cwd: "/repo" },
+    );
+    expect(item?.detail.type).toBe("edit");
+    if (item?.detail.type !== "edit") throw new Error("Expected edit detail");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/alpha.txt b/alpha.txt");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/beta.txt b/beta.txt");
+    expect(item.detail.unifiedDiff).toContain("+large");
+    expect(item.detail.unifiedDiff!.length).toBeLessThanOrEqual(12000);
+  });
+});
+
+describe("multi-file preview metadata", () => {
+  it("preserves a path-keyed move destination", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "moved-keyed",
+        status: "completed",
+        changes: {
+          "/repo/old.txt": {
+            type: "update",
+            move_path: "/repo/new.txt",
+            unified_diff: "@@ -1 +1 @@\n-old\n+new\n",
+          },
+          "/repo/other.txt": { type: "update", unified_diff: "@@ -1 +1 @@\n-before\n+after\n" },
+        },
+      },
+      { cwd: "/repo" },
+    );
+    expect(item?.detail.type).toBe("edit");
+    if (item?.detail.type !== "edit") throw new Error("Expected edit");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/old.txt b/new.txt");
+    expect(item.detail.unifiedDiff).toContain("+++ b/new.txt");
+  });
+  it("names the file whose diff is shown when the first entry has no content", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "partial-content",
+        status: "completed",
+        changes: [
+          { path: "/repo/first.txt", kind: "modify" },
+          { path: "/repo/second.txt", kind: "modify", diff: "@@ -1 +1 @@\n-old\n+new\n" },
+        ],
+      },
+      { cwd: "/repo" },
+    );
+    expect(item?.detail).toMatchObject({ type: "edit", filePath: "second.txt" });
+  });
+  it("keeps whole labels and marks omitted files when many long paths exceed the preview", () => {
+    const paths = Array.from(
+      { length: 50 },
+      (_, index) => `src/${String(index).padStart(2, "0")}-${"x".repeat(108)}.txt`,
+    );
+    const item = mapCodexToolCallFromThreadItem({
+      type: "fileChange",
+      id: "many-files",
+      status: "completed",
+      changes: paths.map((path) => ({ path, kind: "modify", diff: "@@ -1 +1 @@\n-old\n+new\n" })),
+    });
+    if (item?.detail.type !== "edit") throw new Error("Expected edit");
+    const diff = item.detail.unifiedDiff!;
+    const headers = diff.split("\n").filter((line) => line.startsWith("diff --git "));
+    expect(headers.length).toBeGreaterThan(0);
+    const expectedHeaders = paths.map((path) => `diff --git a/${path} b/${path}`);
+    expect(expectedHeaders).toEqual(expect.arrayContaining(headers));
+    expect(diff).toContain("-old\n+new");
+    expect(diff).toContain(`${paths.length - headers.length} more files omitted`);
+    expect(diff.length).toBeLessThanOrEqual(12000);
+  });
+});
+
+describe("large multi-file additions", () => {
+  it("bounds a generated addition without throwing before later files are mapped", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "large-addition",
+        status: "completed",
+        changes: [
+          { path: "/repo/generated.txt", kind: { type: "add" }, diff: "x\n".repeat(150000) },
+          { path: "/repo/second.txt", kind: { type: "add" }, diff: "second\n" },
+        ],
+      },
+      { cwd: "/repo" },
+    );
+    if (item?.detail.type !== "edit") throw new Error("Expected edit");
+    expect(item.status).toBe("completed");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/generated.txt b/generated.txt");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/second.txt b/second.txt");
+    expect(item.detail.unifiedDiff).toContain("+second");
+    expect(item.detail.unifiedDiff!.length).toBeLessThanOrEqual(12000);
+  });
+});
+
+describe("move-only entries in multi-file previews", () => {
+  it("shows a move without manufacturing added file contents from provider metadata", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "move-only",
+        status: "completed",
+        changes: [
+          {
+            path: "/repo/old.txt",
+            kind: { type: "update", move_path: "/repo/new.txt" },
+            diff: "\n\nMoved to: /repo/new.txt",
+          },
+          { path: "/repo/second.txt", kind: "modify", diff: "@@ -1 +1 @@\n-small\n+large\n" },
+        ],
+      },
+      { cwd: "/repo" },
+    );
+    if (item?.detail.type !== "edit") throw new Error("Expected edit");
+    expect(item.detail.unifiedDiff).toContain("rename from old.txt\nrename to new.txt");
+    expect(item.detail.unifiedDiff).toContain("diff --git a/second.txt b/second.txt");
+    expect(item.detail.unifiedDiff).not.toContain("+Moved to:");
+    expect(item.detail.unifiedDiff).not.toContain("@@ -0,0");
+  });
+});
+
+describe("single-file move compatibility", () => {
+  it("retains the destination outside the multi-file preview path", () => {
+    const item = mapCodexToolCallFromThreadItem(
+      {
+        type: "fileChange",
+        id: "single-move",
+        status: "completed",
+        changes: [
+          {
+            path: "/repo/old.txt",
+            kind: { type: "update", move_path: "/repo/new.txt" },
+            diff: "\n\nMoved to: /repo/new.txt",
+          },
+        ],
+      },
+      { cwd: "/repo" },
+    );
+    expect(JSON.stringify(item)).toContain("new.txt");
+  });
+});
+
+describe("empty additions in multi-file previews", () => {
+  it.each(["inProgress", "completed"])(
+    "keeps an empty created file when the patch is %s",
+    (status) => {
+      const item = mapCodexToolCallFromThreadItem(
+        {
+          type: "fileChange",
+          id: "empty-addition",
+          status,
+          changes: [
+            { path: "/repo/empty.txt", kind: { type: "add" }, diff: "" },
+            { path: "/repo/second.txt", kind: "modify", diff: "@@ -1 +1 @@\n-old\n+new\n" },
+          ],
+        },
+        { cwd: "/repo" },
+      );
+      if (item?.detail.type !== "edit") throw new Error("Expected edit");
+      expect(item.detail.unifiedDiff).toContain(
+        "diff --git a/empty.txt b/empty.txt\n--- /dev/null\n+++ b/empty.txt",
+      );
+      expect(item.detail.unifiedDiff).toContain("diff --git a/second.txt b/second.txt");
+    },
+  );
 });

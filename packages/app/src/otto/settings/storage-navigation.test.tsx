@@ -3,9 +3,11 @@ import React from "react";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
+import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
 import { i18n } from "@/i18n/i18next";
 import { subscriptionFixture } from "@/runtime/subscription-fixture";
-import { HostPluginsPage } from "@/screens/settings/plugins-page";
+import { HostPluginSettings } from "@/screens/settings/plugins-page";
 import { PluginSettingsContent } from "@/plugins/settings";
 import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
 
@@ -20,6 +22,10 @@ const fixture = vi.hoisted(() => ({
   connected: true,
   client: {} as object,
 }));
+vi.mock("@/plugins/client-state/api", () => ({
+  getPluginClientApi: (plugin: { paseo: object }) => ({ paseo: plugin.paseo }),
+}));
+vi.mock("@/plugins/gallery", () => ({ PluginGalleryPage: () => null }));
 vi.mock("expo-router", () => ({ router: { push: fixture.push } }));
 vi.mock("@/plugins/registry", () => ({
   useInstalledPlugins: () => [...fixture.plugins.values()],
@@ -42,7 +48,9 @@ vi.mock("@/runtime/host-features", () => ({
 }));
 vi.mock("@/hooks/use-app-visible", () => ({ useAppVisible: () => fixture.visible }));
 vi.mock("@/components/retained-panel", () => ({ useRetainedPanelActive: () => fixture.retained }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/plugins/theme", () => ({ toPluginTheme: () => ({}) }));
 vi.mock("@/otto/artifacts/detail", () => ({}));
 vi.mock("@/otto/artifacts/create", () => ({}));
@@ -113,6 +121,11 @@ beforeEach(() => {
       id: pluginId,
       serverId: "selected",
       queryClient: cache(),
+      lifetime: new AbortController(),
+      i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
+      locale: "en",
+      subscribe: () =>
+        Object.assign(vi.fn(), { ready: Promise.resolve(), release: async () => {} }),
       settingsScreens: [{ id, title: name, Component }],
       paseo: { projects: { list: async () => ({ projects: [] }) } },
       invoke: (method: string, input: unknown) => fixture.invoke(pluginId, method, input),
@@ -130,25 +143,23 @@ afterAll(() => vi.unstubAllGlobals());
 function page(host = "selected") {
   return (
     <QueryClientProvider client={cache()}>
-      <HostPluginsPage serverId={host} />
+      <HostPluginSettings serverId={host} />
     </QueryClientProvider>
   );
 }
 function route(id: string) {
+  const scopes = createActionScopeStore();
+  const actions = createActionRegistry({ scopes });
   return (
-    <PluginSettingsContent
-      serverId="selected"
-      pluginId={"otto-" + id}
-      screenId={id}
-      onBackToPlugins={vi.fn()}
-      showBackToPlugins={false}
-    />
+    <ActionRegistryProvider actions={actions} scopes={scopes}>
+      <PluginSettingsContent serverId="selected" pluginId={"otto-" + id} screenId={id} />
+    </ActionRegistryProvider>
   );
 }
 
 test("built-in storage settings are reachable without any user-installed plugins", async () => {
   render(page());
-  await screen.findByText("No plugins configured");
+  await screen.findByTestId("otto-host-plugin-settings");
   expect(screen.getByText("Configure Knowledge")).toBeTruthy();
   expect(screen.getByText(/project overrides for new artifacts/)).toBeTruthy();
   expect(screen.getByText(/project overrides for new workflow documents/)).toBeTruthy();
@@ -178,7 +189,7 @@ test("storage links require the selected host's feature and registered screen", 
   fixture.features.delete("ottoArtifacts");
   fixture.plugins.set("otto-workflows", { settingsScreens: [{ id: "other" }] });
   const view = render(page());
-  await screen.findByText("No plugins configured");
+  await screen.findByTestId("otto-host-plugin-settings");
   expect(screen.queryByText("Configure Artifacts")).toBeNull();
   expect(screen.queryByText("Configure Workflows")).toBeNull();
   expect(screen.getByText("Configure Schedules")).toBeTruthy();
@@ -189,7 +200,7 @@ test("storage links require the selected host's feature and registered screen", 
 
   fixture.features.add("pluginSettings");
   view.rerender(page("other-host"));
-  await screen.findByText("No plugins configured");
+  await screen.findByTestId("otto-host-plugin-settings");
   expect(screen.queryByText("Configure Schedules")).toBeNull();
   expect(fixture.invoke).not.toHaveBeenCalled();
 });

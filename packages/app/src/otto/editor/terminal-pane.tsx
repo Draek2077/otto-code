@@ -1,3 +1,9 @@
+import { createInlinePathOpener } from "@/assistant-file-links";
+import { useOpenOutsideWorkspaceFolder } from "@/workspace/open-in-file-manager/outside-folder";
+import { useSessionStore } from "@/stores/session-store";
+import { openUrlInWorkspaceBrowser } from "@/desktop/browser/open-url-in-workspace";
+import type { TerminalLocalFileLinkTarget } from "@/terminal/local-links/terminal-local-link-provider";
+import type { OpenFileDisposition } from "@/workspace/file-open";
 import {
   useCallback,
   useEffect,
@@ -55,7 +61,7 @@ function ExternalEditor({ input, preferences }: { input: Input; preferences: Edi
       new FileTerminalController(
         {
           hostId: input.serverId,
-          workspaceId: pane.workspaceId,
+          workspaceId: pane.workspace.workspaceId,
           file:
             resolveWorkspaceFilePaths({ path: input.file, workspaceRoot: input.root })
               ?.absolutePath ?? input.file,
@@ -83,11 +89,45 @@ function ExternalEditor({ input, preferences }: { input: Input; preferences: Edi
   }, [model, input]);
   const openDirectory = useTerminalDirectory({
     serverId: input.serverId,
-    workspaceId: pane.workspaceId,
+    workspaceId: pane.workspace.workspaceId,
     root: input.root,
     isGit: false,
   });
   const openExplorer = useCallback(() => openDirectory(input.root), [openDirectory, input.root]);
+  const client = useSessionStore(
+    (sessionStore) => sessionStore.sessions[input.serverId]?.client ?? null,
+  );
+  const openOutsideDirectory = useOpenOutsideWorkspaceFolder(input.serverId);
+  const openFile = pane.openFileInWorkspace;
+  const pathOpener = useMemo(
+    () =>
+      createInlinePathOpener({
+        preserveResolvedFilePath: true,
+        pendingOpens: "all",
+        workspaceRoot: input.root,
+        client,
+        openFile: (location, disposition) => openFile({ location, disposition }),
+        openDirectory,
+        openOutsideDirectory,
+      }),
+    [input.root, client, openFile, openDirectory, openOutsideDirectory],
+  );
+  useEffect(() => () => pathOpener.cancel(), [pathOpener, retained, visible]);
+  const openPath = useCallback(
+    (link: TerminalLocalFileLinkTarget, disposition: OpenFileDisposition) => {
+      if (retained && visible) void pathOpener.open(link, disposition);
+    },
+    [pathOpener, retained, visible],
+  );
+  const openBrowser = useCallback(
+    (url: string) =>
+      openUrlInWorkspaceBrowser({
+        serverId: input.serverId,
+        workspaceId: pane.workspace.workspaceId,
+        url,
+      }),
+    [input.serverId, pane.workspace.workspaceId],
+  );
   const exited = useCallback(() => {
     model.exited();
     input.refresh();
@@ -121,9 +161,9 @@ function ExternalEditor({ input, preferences }: { input: Input; preferences: Edi
           terminalId={state.session.terminalId}
           isWorkspaceFocused={focus.isWorkspaceFocused}
           isPaneFocused={focus.isPaneFocused}
-          onOpenDirectory={openDirectory}
+          onOpenPath={openPath}
           onOpenFileExplorer={openExplorer}
-          onOpenWorkspaceFile={pane.openFileInWorkspace}
+          onOpenBrowserUrl={openBrowser}
           onExit={exited}
         />
       )}

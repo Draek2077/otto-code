@@ -10,6 +10,7 @@ pre-commit:
         # OTTO(visualizer): match oxfmt's pinned-renderer exclusion before
         # lefthook batches arguments; an all-ignored vendor batch exits 2.
         - "vendor/agent-flow/**"
+        - "packages/react-native-enriched-markdown/**"
         - "packages/app/src/otto/visualizer/visualizer-bundle.gen.ts"
         # OTTO(knowledge): generated records are excluded by the formatter.
         - ".otto/**"
@@ -19,6 +20,7 @@ pre-commit:
       # OTTO(visualizer): match the lint exclusion before argument batching too.
       exclude:
         - "vendor/agent-flow/**"
+        - "packages/react-native-enriched-markdown/**"
         - "packages/app/src/otto/visualizer/visualizer-bundle.gen.ts"
       run: npm run lint -- --threads=1 {staged_files}
     - name: typecheck

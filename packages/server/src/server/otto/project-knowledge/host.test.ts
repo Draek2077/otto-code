@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile, readdir, symlink } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, readFile, rm, writeFile, readdir, symlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
@@ -172,7 +173,7 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 
@@ -654,7 +655,7 @@ async function fixture(
   options: Pick<ConstructorParameters<typeof KnowledgeDaemonService>[0], "generation"> = {},
 ) {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "case-"));
+  const root = await createTempDir(path.join(parent, "case-"), { cleanup: "manual" });
   roots.push(root);
   const home = path.join(root, "home");
   const repo = path.join(root, "repo");

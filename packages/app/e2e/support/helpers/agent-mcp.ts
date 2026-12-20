@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { z } from "zod";
-import { getE2EDaemonPort } from "./daemon-port";
+import { getE2EDaemonPort, getE2EMcpRequestInit } from "./daemon-port";
+import { getServerId } from "./server-id";
 
 /** Verify both MCP representations using the selected catalog's text contract. */
 export async function callAgentMcp(
@@ -8,7 +9,15 @@ export async function callAgentMcp(
   args: Record<string, unknown>,
   textFormat: "json" | "summary-json" = "summary-json",
 ) {
-  const response = await fetch(`http://127.0.0.1:${getE2EDaemonPort()}/mcp/agents`, {
+  // OTTO(test-fixtures): the public /mcp/agents alias is a separately permissioned
+  // external server. Authenticate as the isolated worker owner over its private IPC endpoint.
+  const port = getE2EDaemonPort();
+  if (!/^srv_e2e_worker_\d+$/.test(getServerId()) || ["6788", "6868"].includes(port)) {
+    throw new Error("Agent MCP fixture requires an isolated Playwright worker.");
+  }
+  const response = await fetch(`http://127.0.0.1:${port}/_internal/mcp/agents`, {
+    ...getE2EMcpRequestInit(),
+    redirect: "error",
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({

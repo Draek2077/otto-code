@@ -39,7 +39,7 @@ describe("terminal path activation", () => {
         directories.push(path);
       },
     });
-    await opener.open({ path: "/project/src/config.d" }, "main");
+    await opener.open({ raw: "/project/src/config.d", path: "/project/src/config.d" }, "main");
     expect(reads).toEqual(["src/config.d"]);
     expect(directories).toEqual(["src/config.d"]);
     expect(files).toEqual([]);
@@ -65,7 +65,7 @@ describe("terminal path activation", () => {
         throw new Error("must open file");
       },
     });
-    await opener.open({ path: "main.ts", lineStart: 12, lineEnd: 14 }, "side");
+    await opener.open({ raw: "main.ts", path: "main.ts", lineStart: 12, lineEnd: 14 }, "side");
     expect(files).toEqual([
       {
         location: { path: "/project/src/main.ts", lineStart: 12, lineEnd: 14 },
@@ -91,7 +91,7 @@ describe("terminal path activation", () => {
         directories.push(path);
       },
     });
-    const open = opener.open({ path: "/project/src" }, "main");
+    const open = opener.open({ raw: "/project/src", path: "/project/src" }, "main");
     opener.cancel();
     settle();
     await open;

@@ -64,7 +64,7 @@ test("Context uses the active plugin session identity without changing durable c
   };
   const agents = contextAgents(
     { getAgent: () => live, listAgents: () => [live] },
-    { get: async () => null, list: async () => [] },
+    { get: async () => null, listAll: async () => [] },
   );
   try {
     const durable = session.describePersistence()?.sessionId;

@@ -4,6 +4,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { openEnclosingExamples } from "~/docs-example-target";
 import { getDocsHighlighter, docsRehypePlugins, docsRemarkPlugins } from "~/docs-rehype";
 
+const headingPlugins = docsRehypePlugins("Link to this section");
+
 function getCodeText(children: React.ReactNode): string {
   return React.Children.toArray(children).join("");
 }
@@ -135,7 +137,7 @@ export function DocsMarkdown({
     <div className="docs-prose">
       <ReactMarkdown
         remarkPlugins={docsRemarkPlugins}
-        rehypePlugins={docsRehypePlugins}
+        rehypePlugins={headingPlugins}
         components={standalone ? standaloneDocsMarkdownComponents : docsMarkdownComponents}
       >
         {children}

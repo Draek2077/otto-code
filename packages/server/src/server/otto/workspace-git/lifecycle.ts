@@ -34,7 +34,7 @@ interface Dependencies {
   serverId(): string;
   paseoHome: string;
   worktreesRoot?: string;
-  workspaceRegistry: Pick<WorkspaceRegistry, "list" | "get">;
+  workspaceRegistry: Pick<WorkspaceRegistry, "listAll" | "get">;
   projectRegistry: Pick<ProjectRegistry, "list" | "get">;
   workspaceGitService: Pick<WorkspaceGitService, "listWorktrees" | "resolveRepoRoot">;
   workspaceProvisioning: Pick<
@@ -81,7 +81,7 @@ export function createOttoWorkspaceLifecycle(deps: Dependencies) {
 
   async function allowedWorkspace(id: string) {
     const workspace = await workspaceRegistry.get(id);
-    if (!workspace || workspace.archivedAt || workspace.background) {
+    if (!workspace?.projectId || workspace.archivedAt || workspace.background) {
       throw new Error("That workspace is no longer available.");
     }
     const project = await projectRegistry.get(workspace.projectId);
@@ -91,7 +91,7 @@ export function createOttoWorkspaceLifecycle(deps: Dependencies) {
 
   async function moveChoices(workspaceId: string) {
     const [workspaces, projects] = await Promise.all([
-      workspaceRegistry.list(),
+      workspaceRegistry.listAll(),
       projectRegistry.list(),
     ]);
     const active = new Map(
@@ -101,7 +101,7 @@ export function createOttoWorkspaceLifecycle(deps: Dependencies) {
     );
     return workspaces
       .flatMap((workspace) => {
-        const project = active.get(workspace.projectId);
+        const project = workspace.projectId ? active.get(workspace.projectId) : undefined;
         if (
           workspace.archivedAt ||
           workspace.background ||
@@ -133,7 +133,7 @@ export function createOttoWorkspaceLifecycle(deps: Dependencies) {
       force: true,
       reason: "reattach-worktree",
     });
-    const records = await workspaceRegistry.list();
+    const records = await workspaceRegistry.listAll();
     return { repoRoot, projectRoot: project.rootPath, worktrees, records };
   }
 

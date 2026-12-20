@@ -2,8 +2,8 @@
 title: Provider options
 description: Sandboxing, permissions, and network rules for Codex, Claude, and OpenCode agents created from the SDK.
 nav: Provider options
-order: 55
-category: TypeScript SDK
+order: 57
+category: Reference
 ---
 
 <!-- OTTO(website): retain Otto public site and manual content. -->
@@ -21,9 +21,9 @@ Provider options are not a host boundary. They constrain the agent CLI, which ru
 Confine writes to one directory, cut off network access, and stop approval prompts so the run is unattended:
 
 ```ts
-import { createOttoClient } from "@otto-code/client";
+import { createPaseoClient } from "@otto-code/client";
 
-const client = createOttoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({
@@ -65,9 +65,9 @@ await client.close();
 Turn on Claude's own sandbox, restrict writes to the project, deny reads of credential directories, and allow only two domains:
 
 ```ts
-import { createOttoClient } from "@otto-code/client";
+import { createPaseoClient } from "@otto-code/client";
 
-const client = createOttoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({
@@ -117,9 +117,9 @@ await client.close();
 Allow reads and edits, deny anything that reaches outside the project, and gate shell commands by pattern:
 
 ```ts
-import { createOttoClient } from "@otto-code/client";
+import { createPaseoClient } from "@otto-code/client";
 
-const client = createOttoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({
@@ -150,7 +150,7 @@ console.log(result.status, result.lastMessage);
 await client.close();
 ```
 
-Every permission is `ask`, `allow`, or `deny`. Tools that take a target — `read`, `edit`, `glob`, `grep`, `list`, `bash`, `task`, `external_directory`, `repo_clone`, `repo_overview`, `lsp`, `skill` — also accept a pattern map, where later keys act as the fallback. Tools without a target — `todowrite`, `question`, `webfetch`, `websearch`, `codesearch`, `doom_loop` — take a bare action.
+Every permission is `ask`, `allow`, or `deny`. Tools that take a target, `read`, `edit`, `glob`, `grep`, `list`, `bash`, `task`, `external_directory`, `repo_clone`, `repo_overview`, `lsp`, `skill`, also accept a pattern map, where later keys act as the fallback. Tools without a target, `todowrite`, `question`, `webfetch`, `websearch`, `codesearch`, `doom_loop`, take a bare action.
 
 `permission: "deny"` as a bare string applies to everything at once.
 
@@ -158,7 +158,7 @@ An `ask` resolves to a permission request in Otto, and `waitForFinish()` returns
 
 ## Modes and options
 
-`modeId` picks a Otto mode from the provider's published list, which the daemon shows in the app and reports through [provider discovery](/docs/sdk/providers). `options` is the provider's own configuration. They are separate controls and you can set both:
+`modeId` picks an Otto mode from the provider's published list, which the daemon shows in the app and reports through [provider discovery](/docs/sdk/providers). `options` is the provider's own configuration. They are separate controls and you can set both:
 
 ```ts
 config: {

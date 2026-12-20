@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { expect, it, onTestFinished } from "vitest";
 import { BitbucketConnectionsStore } from "./connections.js";
 import { FileIntegrationRegistry, type IntegrationRegistry } from "../integrations/registry.js";
@@ -34,8 +35,10 @@ async function fixture(
 ) {
   const scratch = path.resolve(import.meta.dirname, "../../../../../..", ".tmp");
   await mkdir(scratch, { recursive: true });
-  const home = await mkdtemp(path.join(scratch, "bitbucket-connections-"));
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const home = await createTempDir(path.join(scratch, "bitbucket-connections-"), {
+    cleanup: "manual",
+  });
+  onTestFinished(() => removeTempDir(home));
   const file = path.join(home, "accounts.json");
   const registry = new FileIntegrationRegistry(file);
   const keys = new Map([

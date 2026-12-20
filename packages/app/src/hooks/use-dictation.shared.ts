@@ -1,3 +1,4 @@
+import type { AudioCaptureStartFailure } from "@/audio";
 import { i18n } from "@/i18n/i18next";
 import type { WakeDictationStart } from "@/otto/speech/wake/dictation-session"; // OTTO(wake-word)
 
@@ -24,6 +25,8 @@ export interface UseDictationResult {
   volume: number;
   duration: number;
   error: string | null;
+  startError: AudioCaptureStartFailure | null;
+  clearStartError: () => void;
   status: DictationStatus;
   startDictation: (initial?: WakeDictationStart) => Promise<void>; // OTTO(wake-word): bounded post-detection command handoff.
   cancelDictation: () => Promise<void>;

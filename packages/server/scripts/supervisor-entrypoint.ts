@@ -14,6 +14,8 @@ import { resolvePaseoHome } from "../src/server/paseo-home.js";
 import { daemonLogPath } from "../src/server/daemon-instance.js";
 import { PRIVATE_FILE_MODE } from "../src/server/private-files.js";
 import { loadPersistedConfig } from "../src/server/persisted-config.js";
+import { reapTerminalWorkers } from "../src/terminal/terminal-worker-reaper.js";
+import { sourceLoaderExecArgv } from "../src/server/source-loader.js";
 import { runSupervisor } from "./supervisor.js";
 import { resolveSupervisorLogFile } from "./supervisor-log-config.js";
 
@@ -70,7 +72,7 @@ function resolveDevWorkerEntry(): string {
 }
 
 function resolveWorkerExecArgv(workerEntry: string, devMode: boolean): string[] {
-  const execArgv = workerEntry.endsWith(".ts") ? ["--import", "tsx"] : [];
+  const execArgv = sourceLoaderExecArgv(workerEntry);
   if (!devMode) {
     return execArgv;
   }
@@ -110,8 +112,6 @@ async function main(): Promise<void> {
       : null;
 
   const paseoHome = resolvePaseoHome(workerEnv);
-  const persistedConfig = loadPersistedConfig(paseoHome);
-  const supervisorLogFile = resolveSupervisorLogFile(paseoHome, persistedConfig, workerEnv);
 
   try {
     await acquirePidLock(paseoHome, null, {
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
     });
   } catch (error) {
     if (error instanceof PidLockError) {
-      failStartup(error.message, error.message);
+      return await failStartup(error.message, error.message);
     }
     throw error;
   }
@@ -147,46 +147,67 @@ async function main(): Promise<void> {
     });
   };
 
-  const supervisor = runSupervisor({
-    name: "DaemonRunner",
-    startupMessage: "Starting daemon worker (IPC restart and crash restart enabled)",
-    resolveWorkerEntry: () => workerEntry,
-    workerArgs: config.workerArgs,
-    workerEnv,
-    workerExecArgv,
-    resolveWorkerSpawnSpec: packagedNodeEntrypointRunner
-      ? (resolvedWorkerEntry) => ({
-          command: process.execPath,
-          args: [
-            packagedNodeEntrypointRunner,
-            "node-script",
-            resolvedWorkerEntry,
-            ...config.workerArgs,
-          ],
-          env: {
-            ...workerEnv,
-            ELECTRON_RUN_AS_NODE: "1",
-          },
-        })
-      : undefined,
-    restartOnCrash: true,
-    logFile: supervisorLogFile,
-    onWorkerReady: async ({ listen, serverId }) => {
-      await updatePidLock(paseoHome, { listen, serverId }, { ownerPid: process.pid });
-    },
-    onWorkerExit: () =>
-      updatePidLock(paseoHome, { listen: null, serverId: null }, { ownerPid: process.pid }),
-    onSupervisorExit: releaseLock,
-  });
-  requestSupervisorShutdown = supervisor.requestShutdown;
+  // OTTO(config-migration): loading a 0.9 home can snapshot and rewrite its
+  // config. A second launch must never do that while an older owner is live.
+  try {
+    const persistedConfig = loadPersistedConfig(paseoHome);
+    const supervisorLogFile = resolveSupervisorLogFile(paseoHome, persistedConfig, workerEnv);
+    const supervisor = runSupervisor({
+      name: "DaemonRunner",
+      startupMessage: "Starting daemon worker (IPC restart and crash restart enabled)",
+      resolveWorkerEntry: () => workerEntry,
+      workerArgs: config.workerArgs,
+      workerEnv,
+      workerExecArgv,
+      resolveWorkerSpawnSpec: packagedNodeEntrypointRunner
+        ? (resolvedWorkerEntry) => ({
+            command: process.execPath,
+            args: [
+              packagedNodeEntrypointRunner,
+              "node-script",
+              resolvedWorkerEntry,
+              ...config.workerArgs,
+            ],
+            env: {
+              ...workerEnv,
+              ELECTRON_RUN_AS_NODE: "1",
+            },
+          })
+        : undefined,
+      restartOnCrash: true,
+      logFile: supervisorLogFile,
+      onWorkerReady: async ({ listen, serverId, ownerEndpoint }) => {
+        await updatePidLock(
+          paseoHome,
+          { listen, serverId, ...(ownerEndpoint ? { ownerEndpoint } : {}) },
+          { ownerPid: process.pid },
+        );
+      },
+      onWorkerExit: () =>
+        updatePidLock(
+          paseoHome,
+          { listen: null, serverId: null, ownerEndpoint: undefined },
+          { ownerPid: process.pid },
+        ),
+      onSupervisorExit: releaseLock,
+      cleanupTerminals: async (log) => {
+        const result = await reapTerminalWorkers({ paseoHome, log });
+        log("Terminal worker cleanup result", { ...result });
+      },
+    });
+    requestSupervisorShutdown = supervisor.requestShutdown;
+  } catch (error) {
+    await releaseLock();
+    throw error;
+  }
 }
 
 // The supervisor opens its log only after config and the PID lock succeed. A background
 // launch discards stderr, so earlier failures also go to the log the launcher points at.
-function failStartup(detail: string, summary: string): never {
+async function failStartup(detail: string, summary: string): Promise<never> {
   process.stderr.write(`${detail}\n`);
   try {
-    const logPath = daemonLogPath(resolvePaseoHome(process.env));
+    const logPath = await daemonLogPath(resolvePaseoHome(process.env));
     mkdirSync(path.dirname(logPath), { recursive: true });
     appendFileSync(
       logPath,
@@ -205,7 +226,7 @@ function failStartup(detail: string, summary: string): never {
   process.exit(1);
 }
 
-void main().catch((error) => {
-  if (error instanceof Error) failStartup(error.stack ?? error.message, error.message);
-  failStartup(String(error), String(error));
+void main().catch(async (error) => {
+  if (error instanceof Error) await failStartup(error.stack ?? error.message, error.message);
+  await failStartup(String(error), String(error));
 });

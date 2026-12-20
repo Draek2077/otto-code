@@ -18,6 +18,7 @@ export interface DesktopDaemonStatus {
   serverId: string;
   status: DesktopDaemonState;
   listen: string | null;
+  ownerEndpoint?: string;
   hostname: string | null;
   pid: number | null;
   home: string;
@@ -61,6 +62,7 @@ export interface LocalTransportTarget {
   [key: string]: unknown;
   transportType: "socket" | "pipe";
   transportPath: string;
+  serverId?: string;
 }
 
 export interface RemoteSshTransportTarget {
@@ -127,6 +129,7 @@ function parseDesktopDaemonStatus(raw: unknown): DesktopDaemonStatus {
     serverId: toStringOrNull(raw.serverId) ?? "",
     status: parseDesktopDaemonState(raw.status),
     listen: toStringOrNull(raw.listen),
+    ownerEndpoint: toStringOrNull(raw.ownerEndpoint) ?? undefined,
     hostname: toStringOrNull(raw.hostname),
     pid: toNumberOrNull(raw.pid),
     home: toStringOrNull(raw.home) ?? "",
@@ -324,6 +327,10 @@ export async function getCliInstallStatus(): Promise<InstallStatus> {
 
 export async function installCli(): Promise<InstallStatus> {
   return parseInstallStatus(await invokeDesktopCommand("install_cli"));
+}
+
+export async function uninstallCli(): Promise<InstallStatus> {
+  return parseInstallStatus(await invokeDesktopCommand("uninstall_cli"));
 }
 
 // COMPAT(desktopSkillSelectionMigration): added in v0.4.0; remove after 2027-02-16.

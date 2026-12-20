@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { Slash, type LucideIcon } from "lucide-react-native";
+import Slash from "lucide-react-native/icons/slash";
+import type { LucideIcon } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 

@@ -56,4 +56,17 @@ describe("Kanban project selection", () => {
       projectId: "second",
     });
   });
+  it("leaves a standalone workspace unbound until a project is explicitly selected", () => {
+    const hint = projectHint({ projectHostId: "a", projectId: null });
+    expect(hint).toBeNull();
+    expect(resolveProjectSelection({ hostId: "a", projects, explicit: null, hint })).toBeNull();
+    expect(
+      resolveProjectSelection({
+        hostId: "a",
+        projects,
+        explicit: { hostId: "a", projectId: "second" },
+        hint,
+      }),
+    ).toBe("second");
+  });
 });

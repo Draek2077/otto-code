@@ -27,7 +27,10 @@ vi.mock("@/constants/layout", async (original) => ({
   ...(await original<typeof import("@/constants/layout")>()),
   useIsCompactFormFactor: vi.fn(),
 }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ visible, children }: { visible: boolean; children: React.ReactNode }) =>
+    visible ? children : null,
+}));
 vi.mock("@/utils/confirm-dialog", () => ({ confirmDialog: vi.fn() }));
 vi.mock("@/components/settings", () => ({
   SettingsSelect: function SettingsSelect({
@@ -91,6 +94,7 @@ function fixture(entries: WorkflowEntry[] = [], link?: WorkflowEntry) {
     layout,
     theme: lightTheme,
     active,
+    openScreen: vi.fn(),
     params: {
       projectHostId: scope.hostId,
       projectId,
@@ -135,7 +139,7 @@ function fixture(entries: WorkflowEntry[] = [], link?: WorkflowEntry) {
   const client = new QueryClient();
   const surface = (projectId: string, active = true) => (
     <QueryClientProvider client={client}>
-      <PluginRpcProvider invoke={invoke}>
+      <PluginRpcProvider invoke={invoke} subscribe={vi.fn()}>
         <WorkflowsScreen {...props(projectId, active)} />
       </PluginRpcProvider>
     </QueryClientProvider>

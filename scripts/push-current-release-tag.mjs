@@ -1,3 +1,4 @@
+// OTTO(release): use the Otto stable and beta publishing pipeline on main.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";

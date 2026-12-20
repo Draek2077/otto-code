@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 // Mobile agent chat — the counterpart of the desktop chat pane, drawn at phone
 // width. Maps to the "agent chat" reference screenshot: header, collapsed slash
 // command, muted tool-call rows, an assistant turn, the diff-stat pill, and the

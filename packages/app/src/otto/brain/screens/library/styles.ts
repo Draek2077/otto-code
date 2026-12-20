@@ -92,6 +92,15 @@ const useBaseStyles = createBrainStyles((theme) => ({
     justifyContent: "space-between",
     gap: theme.spacing[2],
   },
+  itemTitle: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.base,
+  },
+  itemDescription: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    marginTop: theme.spacing[1],
+  },
   modelTitle: {
     flex: 1,
     minWidth: 0,

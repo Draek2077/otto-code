@@ -59,6 +59,12 @@ function fixture() {
     const provider = { id: "local", createSession: () => state.session };
     return {
       ready: Promise.resolve(),
+      reconfigure: () => {
+        throw new Error("Use the managed runtime to change providers.");
+      },
+      listLocalModels: async () => [],
+      downloadLocalModel: () => {},
+      deleteLocalModel: async () => {},
       getReadiness: readiness,
       resolveStt: () => provider,
       resolveDictationStt: () => provider,
@@ -109,7 +115,7 @@ describe("speech configuration lifetime", () => {
     runtime.start();
     const session = runtime.resolveStt()!.createSession({ logger });
     await session.connect();
-    await runtime.update({ openai: { tts: { model: "first" } } });
+    runtime.reconfigure({ openaiConfig: { tts: { model: "first" } } });
     await runtime.update({ openai: { tts: { model: "latest" } } });
     expect(runtime.changeState().pending).toBe(true);
     expect(services).toHaveLength(1);

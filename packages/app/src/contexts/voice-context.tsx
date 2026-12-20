@@ -15,12 +15,14 @@ import { SpeechPlaybackProvider } from "@/otto/speech/playback-context"; // OTTO
 import { speechGain } from "@/otto/speech/gain"; // OTTO(speech)
 import { speechDevicePreferences } from "@/otto/speech/device"; // OTTO(speech)
 import { wakeAwareAudioEngine } from "@/otto/speech/wake/capture-ownership"; // OTTO(wake-word)
+import { pluginAudioOutput } from "@/plugins/audio-output";
 import {
   createVoiceRuntime,
   type VoiceRuntime,
   type VoiceRuntimeSnapshot,
   type VoiceRuntimeTelemetrySnapshot,
 } from "@/voice/voice-runtime";
+import { loadThinkingCue } from "@/voice/thinking-cue";
 
 interface VoiceContextValue extends VoiceRuntimeSnapshot {
   startVoice: (serverId: string, agentId: string) => Promise<void>;
@@ -134,9 +136,6 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
           console.error("[VoiceEngine] Failed to stop after audio interruption:", error);
         });
       },
-      onError: (error) => {
-        console.error("[VoiceEngine] Capture error:", error);
-      },
     });
 
     const engine = wakeAwareAudioEngine(captureEngine); // OTTO(wake-word): release idle detection before live capture.
@@ -160,6 +159,7 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
       deactivateKeepAwake: async (tag) => {
         await deactivateKeepAwake(tag);
       },
+      loadThinkingCue,
     });
 
     engineRef.current = engine;
@@ -168,6 +168,8 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
 
   const engine = engineRef.current;
   const runtime = runtimeRef.current!;
+
+  useEffect(() => pluginAudioOutput.attach(engine), [engine]);
 
   useEffect(() => {
     return () => {

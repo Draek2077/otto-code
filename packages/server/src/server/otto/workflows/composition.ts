@@ -113,7 +113,7 @@ export function createWorkflowComposition(options: CompositionOptions) {
         },
         scope: async (workspaceId) => {
           const workspace = await options.workspaces.get(workspaceId);
-          if (!workspace || workspace.archivedAt)
+          if (!workspace?.projectId || workspace.archivedAt)
             throw new WorkflowError("invalid", "Select an active Workflow workspace.");
           return { hostId: options.hostId, projectId: workspace.projectId };
         },

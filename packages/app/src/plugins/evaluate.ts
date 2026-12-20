@@ -1,7 +1,9 @@
 import { ottoClientModule } from "@/otto/plugin-client-modules"; // OTTO(context-management): owned contracts and trusted UI registry.
+import { requirePluginText } from "@getpaseo/plugin/client/host";
 import type { createPluginHosts } from "./hosts";
 import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
+import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 // OTTO(provider-harness): connection definitions are the only client-safe harness export.
@@ -13,31 +15,48 @@ import * as ReactNative from "react-native";
 // eslint-disable-next-line no-restricted-imports -- plugin bundles receive TanStack's real runtime, not Paseo's query wrappers.
 import * as ReactQuery from "@tanstack/react-query";
 import * as Zod from "zod";
+import { type PluginCleanup } from "@getpaseo/plugin";
 import {
-  type PluginAttachmentSourceContribution,
-  type PluginCleanup,
-  type PluginThemeContribution,
-} from "@getpaseo/plugin";
-import {
-  type PluginCommandCenterItemContribution,
   type PluginClientContext,
-  type PluginClientSlashCommandContribution,
-  type PluginSidebarContribution,
-  type PluginScreenContribution,
+  type PluginAgentPanelContribution,
+  type PluginPanelParamsSchema,
+  type PluginWorkspacePanelContribution as WorkspacePanelInput,
   type PluginScreenProps,
   type PluginScreenTitle,
-  type PluginSidebarItemContribution,
+  type PluginText,
   type PluginSurfaceProps,
   type PluginTimelineRendererContribution,
   type PluginTimelineTransformerContribution,
-  type PluginWorkspacePanelContribution,
+  type PluginNotificationOpenHandler,
   type PluginButtonRegistration,
+  type PluginActionContribution,
+  type PluginKeybindingContribution,
 } from "@getpaseo/plugin/client";
-import type { EvaluatedPlugin, PluginSidebarSection } from "./types";
+import type {
+  EvaluatedPlugin,
+  PluginSidebarSection,
+  PluginAttachmentSourceContribution,
+  PluginThemeContribution,
+  PluginCommandCenterItemContribution,
+  PluginClientSlashCommandContribution,
+  PluginSidebarContribution,
+  PluginScreenContribution,
+  PluginSidebarItemContribution,
+  PluginWorkspacePanelContribution,
+  PluginWorkspaceRowBadgeItemContribution,
+  PluginComposerPillItemContribution,
+} from "./types";
 import type { ComponentType } from "react";
-import { resolvePluginIcon } from "./icons";
-import { pluginReactNativeRuntime } from "./react-native/runtime";
-import { parsePluginThemeContribution } from "./themes";
+import { parsePluginIcon, parseSerializablePluginIcon } from "./icons";
+import { parsePluginThemeContribution } from "./themes/palette";
+import { evaluatePluginSource } from "./uncaught-errors";
+import { createPluginShortcutRuntime, requireBareId } from "./shortcuts";
+import { parseChordString } from "@/keyboard/shortcut-string";
+import {
+  createPluginSidebarViewController,
+  defaultSidebarViewSelectionStore,
+  type SidebarViewSelectionStore,
+} from "./sidebar-view/selection";
 
 const CONTRIBUTION_ID = /^[a-z][a-z0-9-]*$/;
 const PANEL_LOCATIONS = ["workspace", "explorer"] as const;
@@ -47,6 +66,7 @@ const TIMELINE_ITEM_TYPES = new Set([
   "reasoning",
   "tool_call",
   "todo",
+  "notification",
   "error",
   "compaction",
 ]);
@@ -54,21 +74,44 @@ const TIMELINE_ITEM_TYPES = new Set([
 function normalizePanelLocations(
   panelId: string,
   locations: PluginWorkspacePanelContribution["locations"],
-): readonly (typeof PANEL_LOCATIONS)[number][] {
+): readonly (typeof PANEL_LOCATIONS)[number][] | null {
   if (locations === undefined) return ["workspace"];
   if (!Array.isArray(locations) || locations.length === 0) {
     throw new Error(`Workspace panel ${panelId} must support at least one location`);
   }
-  const normalized = locations.map((location) => {
-    if (!PANEL_LOCATIONS.includes(location as never)) {
-      throw new Error(`Workspace panel ${panelId} has invalid location: ${String(location)}`);
-    }
-    return location;
-  });
-  if (new Set(normalized).size !== normalized.length) {
+  if (locations.some((location) => typeof location !== "string")) {
+    throw new Error(`Workspace panel ${panelId} has invalid location`);
+  }
+  if (new Set(locations).size !== locations.length) {
     throw new Error(`Workspace panel ${panelId} has duplicate locations`);
   }
+  const normalized: (typeof PANEL_LOCATIONS)[number][] = [];
+  const unknown: string[] = [];
+  for (const location of locations) {
+    if (PANEL_LOCATIONS.includes(location as never)) {
+      normalized.push(location as (typeof PANEL_LOCATIONS)[number]);
+    } else {
+      unknown.push(location);
+    }
+  }
+  if (unknown.length > 0) {
+    console.warn(
+      `[Plugins] Workspace panel ${panelId} ignored unsupported locations: ${unknown.join(", ")}`,
+    );
+  }
+  if (normalized.length === 0) {
+    console.warn(`[Plugins] Skipping workspace panel ${panelId}: no supported locations`);
+    return null;
+  }
   return normalized;
+}
+
+function normalizePanelMinWidth(label: string, minWidth: unknown): number | undefined {
+  if (minWidth === undefined) return undefined;
+  if (typeof minWidth !== "number" || !Number.isFinite(minWidth) || minWidth <= 0) {
+    throw new Error(`${label} minWidth must be a positive finite number`);
+  }
+  return minWidth;
 }
 
 function isComponentType(value: unknown): boolean {
@@ -78,6 +121,10 @@ function isComponentType(value: unknown): boolean {
   );
 }
 
+function normalizePluginText(text: import("@getpaseo/plugin/client").PluginText) {
+  return typeof text === "string" ? text.trim() : requirePluginText(text);
+}
+
 function requireId(value: string, label: string): string {
   const id = value.trim();
   if (!CONTRIBUTION_ID.test(id)) throw new Error(`Invalid ${label}: ${value}`);
@@ -85,65 +132,136 @@ function requireId(value: string, label: string): string {
 }
 
 /** A non-empty string, or a function of the screen's params resolved when the header renders. */
-function requireScreenTitle(screenId: string, title: unknown): PluginScreenTitle {
-  if (typeof title === "function") return title as PluginScreenTitle;
-  if (typeof title === "string" && title.trim()) return title.trim();
+function requireScreenTitle(screenId: string, title: unknown): PluginScreenTitle<PluginText> {
+  if (typeof title === "function") return title as PluginScreenTitle<PluginText>;
+  try {
+    return requirePluginText(title);
+  } catch {}
   throw new Error(`Screen ${screenId} needs a title: a non-empty string or a function of params`);
 }
 
 export type PluginClientRuntime = Pick<
   PluginClientContext,
+  | "i18n"
   | "playAudio"
   | "paseo"
   | "rpc"
   | "openSettings"
   | "openScreen"
   | "openSurface"
+  | "composers"
   | "openPanel"
+  | "workspaceLayout"
+  | "subscribe"
   | "addComposerPill"
   | "addHeaderButton"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
   // OTTO(brain-ui): app-owned components supplied only to the trusted built-in.
   ottoBrain?: typeof import("@getpaseo/plugin/client/otto-brain");
+  sidebarViewStore?: SidebarViewSelectionStore;
+  lifetimeSignal?: AbortSignal;
 };
 
+// COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
+// The 0.12 entry exposed the reveal hook as well as UI components.
+const pluginReactNativeCompatRuntime = { ...pluginUiRuntime, useRevealedText };
+
+// PushNotificationIOS crashes iOS fatally via Metro's guardedLoadModule ->
+// RCTExceptionsManager.reportFatal because RCTPushNotificationManager is not linked
+// in Expo builds, bypassing PluginRegistry's try/catch. Omit it and raw `default`
+// while preserving all other enumerable react-native exports as lazy descriptors.
+export const OMITTED_REACT_NATIVE_EXPORTS = new Set(["PushNotificationIOS", "default"]);
+
+export function createPluginReactNativeRuntime(
+  source: Record<string, unknown>,
+): Record<string, unknown> {
+  const runtime: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    if (OMITTED_REACT_NATIVE_EXPORTS.has(key)) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (!descriptor) continue;
+    Object.defineProperty(runtime, key, descriptor);
+  }
+  return runtime;
+}
+
+const pluginReactNativeRuntime = createPluginReactNativeRuntime(
+  ReactNative as unknown as Record<string, unknown>,
+);
+
 export function runPluginClientBundle(
-  id: string,
+  installation: { serverId: string; pluginId: string },
   bundle: string,
   runtime: PluginClientRuntime,
   onChange: () => void = () => undefined,
 ): EvaluatedPlugin {
+  const id = installation.pluginId;
   const collector: Omit<EvaluatedPlugin, "id" | "cleanup"> = {
     surfaces: [],
     settingsScreens: [],
+    sidebarViews: [],
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
+    workspaceRowBadgeItems: [],
+    filePanels: [],
+    composerItems: [],
+    composerPillItems: [],
+    newWorkspaceItems: [],
     workspacePanels: [],
+    actions: [],
+    keybindings: [],
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
     themes: [],
+    chatFooterItems: [],
     timelineTransformers: [],
     timelineRenderers: [],
+    notificationOpenHandlers: [],
   };
   const surfaceIds = new Set<string>();
+  const sidebarViewIds = new Set<string>();
   const settingsScreenIds = new Set<string>();
   const sidebarItemIds: Record<PluginSidebarSection, Set<string>> = {
     header: new Set(),
     footer: new Set(),
   };
+  const workspaceRowItemIds = new Set<string>();
+  const filePanelIds = new Set<string>();
+  const composerItemIds = new Set<string>();
+  const composerPillItemIds = new Set<string>();
+  const newWorkspaceItemIds = new Set<string>();
   const workspacePanelIds = new Set<string>();
   const commandCenterItemIds = new Set<string>();
+  const actionIds = new Set<string>();
+  const skippedActionIds = new Set<string>();
+  const keybindingIds = new Set<string>();
   const clientSlashCommandNames = new Set<string>();
   const attachmentSourceIds = new Set<string>();
   const themeIds = new Set<string>();
+  const chatFooterItemIds = new Set<string>();
   const timelineTransformerIds = new Set<string>();
   const timelineRendererIds = new Set<string>();
   const removals = new Set<PluginCleanup>();
   let setupComplete = false;
   let stopped = false;
-  function trackButton(registration: PluginButtonRegistration): PluginButtonRegistration {
+  function trackCleanup(cleanup: PluginCleanup): PluginCleanup {
+    let active = true;
+    const remove = () => {
+      if (!active) return;
+      active = false;
+      removals.delete(remove);
+      void Promise.resolve(cleanup()).catch((error) => {
+        console.warn(`[Plugins] Cleanup failed for ${id}`, error);
+      });
+    };
+    removals.add(remove);
+    return remove;
+  }
+  function trackButton(
+    registration: PluginButtonRegistration<PluginText>,
+  ): PluginButtonRegistration<PluginText> {
     let active = true;
     const remove = () => {
       if (!active) return;
@@ -159,6 +277,46 @@ export function runPluginClientBundle(
       remove,
     };
   }
+  /** An action this plugin has added, by bare id; skipped actions propagate skipping, unknown ids throw. */
+  function resolveRegisteredAction(
+    value: unknown,
+  ): { ok: true; action: string } | { ok: false; skipped: string } {
+    const action = typeof value === "string" ? value.trim() : "";
+    if (skippedActionIds.has(action)) {
+      return { ok: false, skipped: action };
+    }
+    if (!actionIds.has(action)) {
+      throw new Error(`Unknown action "${String(value)}": add it with client.addAction first`);
+    }
+    return { ok: true, action };
+  }
+  function keybindingScope(
+    bindingId: string,
+    when: unknown,
+  ): { supported: true; scope: string | undefined } | { supported: false } {
+    if (when === undefined) return { supported: true, scope: undefined };
+    if (typeof when !== "object" || when === null || Array.isArray(when)) {
+      throw new Error(`Keybinding ${bindingId}: when supports only scope`);
+    }
+    const unknownKeys = Object.keys(when).filter((key) => key !== "scope");
+    if (unknownKeys.length > 0) {
+      console.warn(
+        `[Plugins] Skipping keybinding ${bindingId}: unsupported when predicate keys (${unknownKeys.join(", ")})`,
+      );
+      return { supported: false };
+    }
+    const scope = (when as { scope?: unknown }).scope;
+    return {
+      supported: true,
+      scope:
+        scope === undefined ? undefined : requireBareId(scope, `keybinding ${bindingId} scope`),
+    };
+  }
+  const shortcutRuntime = createPluginShortcutRuntime({
+    pluginId: id,
+    hasAction: (actionId) => actionIds.has(actionId),
+    isSkippedAction: (actionId) => skippedActionIds.has(actionId),
+  });
   const notifyChange = () => {
     if (setupComplete) onChange();
   };
@@ -186,13 +344,14 @@ export function runPluginClientBundle(
     const normalizedId = requireId(contribution.id, `sidebar ${section} item id`);
     if (ids.has(normalizedId))
       throw new Error(`Duplicate sidebar ${section} item: ${normalizedId}`);
-    const title = contribution.title.trim();
+    const title = normalizePluginText(contribution.title);
     if (!title) throw new Error(`Sidebar item ${normalizedId} has no title`);
     if (!isComponentType(contribution.Component)) {
       throw new Error(`Sidebar item ${normalizedId} is not a component`);
     }
     // OTTO(sidebar-icons): validate and retain feature-owned settings artwork.
-    if (contribution.icon !== undefined) resolvePluginIcon(contribution.icon);
+    if (contribution.icon !== undefined)
+      parseSerializablePluginIcon("Sidebar item " + normalizedId, contribution.icon);
     ids.add(normalizedId);
     return register(
       collector.sidebarItems[section],
@@ -200,16 +359,89 @@ export function runPluginClientBundle(
       () => ids.delete(normalizedId),
     );
   }
+  type EvaluatedPanelRegistrationInput =
+    | (Omit<Extract<PluginWorkspacePanelContribution, { context: "workspace" }>, "paramsSchema"> & {
+        params?: PluginPanelParamsSchema;
+      })
+    | (Omit<Extract<PluginWorkspacePanelContribution, { context: "agent" }>, "paramsSchema"> & {
+        params?: PluginPanelParamsSchema;
+      });
+  function registerPanel(contribution: EvaluatedPanelRegistrationInput): PluginCleanup {
+    const normalizedId = requireId(contribution.id, "workspace panel id");
+    if (workspacePanelIds.has(normalizedId)) {
+      throw new Error(`Duplicate workspace panel: ${normalizedId}`);
+    }
+    const title = normalizePluginText(contribution.title);
+    if (!title) throw new Error(`Workspace panel ${normalizedId} has no title`);
+    const icon = parsePluginIcon(`Workspace panel ${normalizedId}`, contribution.icon);
+    if (typeof contribution.Component !== "function") {
+      throw new Error(`Workspace panel ${normalizedId} is not a component`);
+    }
+    let paramsSchema: PluginPanelParamsSchema | undefined;
+    if (contribution.params !== undefined) {
+      if (!contribution.params || typeof contribution.params.safeParse !== "function") {
+        throw new Error(`Workspace panel ${normalizedId} has invalid params schema`);
+      }
+      paramsSchema = contribution.params;
+    }
+    if (contribution.identity !== undefined && typeof contribution.identity !== "function") {
+      throw new Error(`Workspace panel ${normalizedId} has invalid identity function`);
+    }
+    const locations = normalizePanelLocations(normalizedId, contribution.locations);
+    if (!locations) return () => {};
+    const minWidth = normalizePanelMinWidth(
+      `Workspace panel ${normalizedId}`,
+      contribution.minWidth,
+    );
+    workspacePanelIds.add(normalizedId);
+    const evaluated: EvaluatedPlugin["workspacePanels"][number] =
+      contribution.context === "agent"
+        ? {
+            id: normalizedId,
+            title,
+            icon,
+            context: "agent",
+            locations,
+            ...(minWidth !== undefined ? { minWidth } : {}),
+            ...(paramsSchema ? { paramsSchema } : {}),
+            ...(contribution.identity ? { identity: contribution.identity } : {}),
+            Component: contribution.Component,
+          }
+        : {
+            id: normalizedId,
+            title,
+            icon,
+            context: "workspace",
+            locations,
+            ...(minWidth !== undefined ? { minWidth } : {}),
+            ...(paramsSchema ? { paramsSchema } : {}),
+            ...(contribution.identity ? { identity: contribution.identity } : {}),
+            Component: contribution.Component,
+          };
+    return register(collector.workspacePanels, evaluated, () =>
+      workspacePanelIds.delete(normalizedId),
+    );
+  }
+  const sidebarView = createPluginSidebarViewController({
+    pluginId: id,
+    isOwnedViewId: (viewId) => sidebarViewIds.has(viewId),
+    isStopped: () => stopped,
+    signal: runtime.lifetimeSignal,
+    store: runtime.sidebarViewStore ?? defaultSidebarViewSelectionStore,
+    trackCleanup,
+  });
   const pluginContext: PluginClientContext = {
     ...runtime,
+    sidebarView,
     addSettingsScreen(contribution) {
       const screenId = requireId(contribution.id, "settings screen id");
       if (settingsScreenIds.has(screenId))
         throw new Error(`Duplicate settings screen: ${screenId}`);
-      if (!contribution.title.trim()) throw new Error(`Invalid settings screen: ${screenId}`);
-      resolvePluginIcon(contribution.icon);
+      if (!normalizePluginText(contribution.title))
+        throw new Error(`Invalid settings screen: ${screenId}`);
+      const icon = parsePluginIcon(`Settings screen ${screenId}`, contribution.icon);
       settingsScreenIds.add(screenId);
-      return register(collector.settingsScreens, { ...contribution, id: screenId }, () =>
+      return register(collector.settingsScreens, { ...contribution, id: screenId, icon }, () =>
         settingsScreenIds.delete(screenId),
       );
     },
@@ -230,11 +462,84 @@ export function runPluginClientBundle(
         () => surfaceIds.delete(normalizedId),
       );
     },
+    addComposerItem(contribution) {
+      const normalizedId = requireId(contribution.id, "composer item id");
+      if (composerItemIds.has(normalizedId))
+        throw new Error(`Duplicate composer item: ${normalizedId}`);
+      if (!isComponentType(contribution.Component)) {
+        throw new Error(`Composer item ${normalizedId} is not a component`);
+      }
+      composerItemIds.add(normalizedId);
+      return register(
+        collector.composerItems,
+        { id: normalizedId, Component: contribution.Component },
+        () => composerItemIds.delete(normalizedId),
+      );
+    },
+    addComposerPillItem(contribution: PluginComposerPillItemContribution) {
+      const itemId = requireId(contribution.id, "composer pill item id");
+      if (composerPillItemIds.has(itemId))
+        throw new Error(`Duplicate composer pill item: ${itemId}`);
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`Composer pill item ${itemId} has no title`);
+      if (!isComponentType(contribution.Component)) {
+        throw new Error(`Composer pill item ${itemId} is not a component`);
+      }
+      composerPillItemIds.add(itemId);
+      return register(
+        collector.composerPillItems,
+        { id: itemId, title, Component: contribution.Component },
+        () => composerPillItemIds.delete(itemId),
+      );
+    },
+    addNewWorkspaceItem(contribution) {
+      const normalizedId = requireId(contribution.id, "New workspace item id");
+      if (newWorkspaceItemIds.has(normalizedId))
+        throw new Error(`Duplicate New workspace item: ${normalizedId}`);
+      if (!isComponentType(contribution.Component)) {
+        throw new Error(`New workspace item ${normalizedId} is not a component`);
+      }
+      newWorkspaceItemIds.add(normalizedId);
+      return register(
+        collector.newWorkspaceItems,
+        { id: normalizedId, Component: contribution.Component },
+        () => newWorkspaceItemIds.delete(normalizedId),
+      );
+    },
+    addSidebarView(contribution) {
+      const normalizedId = requireId(contribution.id, "sidebar view id");
+      if (sidebarViewIds.has(normalizedId))
+        throw new Error(`Duplicate sidebar view: ${normalizedId}`);
+      if (!isComponentType(contribution.Component))
+        throw new Error(`Sidebar view ${normalizedId} is not a component`);
+      const title = requirePluginText(contribution.title);
+      sidebarViewIds.add(normalizedId);
+      return register(collector.sidebarViews, { ...contribution, id: normalizedId, title }, () =>
+        sidebarViewIds.delete(normalizedId),
+      );
+    },
     addSidebarHeaderItem(contribution: PluginSidebarItemContribution) {
       return addSidebarItem("header", contribution);
     },
     addSidebarFooterItem(contribution: PluginSidebarItemContribution) {
       return addSidebarItem("footer", contribution);
+    },
+    addWorkspaceRowBadgeItem(contribution: PluginWorkspaceRowBadgeItemContribution) {
+      const itemId = requireId(contribution.id, "workspace row badge item id");
+      if (workspaceRowItemIds.has(itemId))
+        throw new Error(`Duplicate workspace row badge item: ${itemId}`);
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`Workspace row badge item ${itemId} has no title`);
+      const icon = parsePluginIcon(`Workspace row badge item ${itemId}`, contribution.icon);
+      if (!isComponentType(contribution.Component)) {
+        throw new Error(`Workspace row badge item ${itemId} is not a component`);
+      }
+      workspaceRowItemIds.add(itemId);
+      return register(
+        collector.workspaceRowBadgeItems,
+        { id: itemId, title, icon, Component: contribution.Component },
+        () => workspaceRowItemIds.delete(itemId),
+      );
     },
     // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
     // Titled by its id; a legacy item pointing at it lends the header its own title instead.
@@ -249,12 +554,10 @@ export function runPluginClientBundle(
     // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
     addSidebarItem(contribution: PluginSidebarContribution) {
       const normalizedId = requireId(contribution.id, "sidebar item id");
-      if (!contribution.icon.trim()) throw new Error(`Sidebar item ${normalizedId} has no icon`);
-      resolvePluginIcon(contribution.icon.trim());
       const legacy = {
         id: normalizedId,
-        title: contribution.title.trim(),
-        icon: contribution.icon.trim(),
+        title: normalizePluginText(contribution.title),
+        icon: parsePluginIcon(`Sidebar item ${normalizedId}`, contribution.icon),
         surface: requireId(contribution.surface, "sidebar surface id"),
       };
       // Shares the header's ids: the sidebar orders both kinds of item under one key.
@@ -264,34 +567,190 @@ export function runPluginClientBundle(
       ids.add(normalizedId);
       return register(collector.legacySidebarItems, legacy, () => ids.delete(normalizedId));
     },
-    addWorkspacePanel(contribution: PluginWorkspacePanelContribution) {
-      const normalizedId = requireId(contribution.id, "workspace panel id");
-      if (workspacePanelIds.has(normalizedId)) {
-        throw new Error(`Duplicate workspace panel: ${normalizedId}`);
+    addFilePanel(contribution) {
+      const panelId = requireId(contribution.id, "file panel id");
+      if (filePanelIds.has(panelId)) throw new Error(`Duplicate file panel: ${panelId}`);
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`File panel ${panelId} has no title`);
+      const icon = parsePluginIcon(`File panel ${panelId}`, contribution.icon);
+      const files = contribution.files;
+      const validEntries = (entries: unknown, extension: boolean): entries is string[] =>
+        Array.isArray(entries) &&
+        entries.every(
+          (entry) =>
+            typeof entry === "string" &&
+            entry.trim() === entry &&
+            entry.length > 0 &&
+            !/[\\/*?]/.test(entry) &&
+            (!extension || !entry.includes(".")),
+        );
+      if (!files || typeof files !== "object" || Array.isArray(files)) {
+        throw new Error(`File panel ${panelId} has invalid selector`);
       }
-      const title = contribution.title.trim();
-      const icon = contribution.icon.trim();
-      if (!title) throw new Error(`Workspace panel ${normalizedId} has no title`);
-      if (!icon) throw new Error(`Workspace panel ${normalizedId} has no icon`);
-      if (contribution.context !== "workspace" && contribution.context !== "agent") {
-        throw new Error(`Workspace panel ${normalizedId} has invalid context`);
+      const unknownKeys = Object.keys(files).filter(
+        (key) => key !== "extensions" && key !== "filenames",
+      );
+      if (unknownKeys.length > 0) {
+        console.warn(
+          `[Plugins] File panel ${panelId} ignored unknown matcher keys: ${unknownKeys.join(", ")}`,
+        );
       }
-      if (typeof contribution.Component !== "function") {
-        throw new Error(`Workspace panel ${normalizedId} is not a component`);
+      const rawExtensions = (files as { extensions?: unknown }).extensions;
+      const rawFilenames = (files as { filenames?: unknown }).filenames;
+      let extensions: string[];
+      if (rawExtensions === undefined) {
+        if (unknownKeys.length === 0) {
+          throw new Error(`File panel ${panelId} has invalid selector`);
+        }
+        extensions = [];
+      } else if (!validEntries(rawExtensions, true)) {
+        throw new Error(`File panel ${panelId} has invalid selector`);
+      } else {
+        extensions = [...rawExtensions];
       }
-      resolvePluginIcon(icon);
-      const locations = normalizePanelLocations(normalizedId, contribution.locations);
-      workspacePanelIds.add(normalizedId);
+      if (rawFilenames !== undefined && !validEntries(rawFilenames, false)) {
+        throw new Error(`File panel ${panelId} has invalid selector`);
+      }
+      const filenames = rawFilenames !== undefined ? [...rawFilenames] : undefined;
+      if (extensions.length === 0 && !filenames?.length) {
+        if (unknownKeys.length > 0) {
+          console.warn(`[Plugins] Skipping file panel ${panelId}: no supported file matchers`);
+          return () => {};
+        }
+        throw new Error(`File panel ${panelId} has invalid selector`);
+      }
+      if (typeof contribution.Component !== "function")
+        throw new Error(`File panel ${panelId} is not a component`);
+      const minWidth = normalizePanelMinWidth(`File panel ${panelId}`, contribution.minWidth);
+      filePanelIds.add(panelId);
       return register(
-        collector.workspacePanels,
+        collector.filePanels,
         {
           ...contribution,
-          id: normalizedId,
+          id: panelId,
           title,
           icon,
-          locations,
+          ...(minWidth !== undefined ? { minWidth } : {}),
+          files: {
+            extensions,
+            ...(filenames ? { filenames } : {}),
+          },
         },
-        () => workspacePanelIds.delete(normalizedId),
+        () => filePanelIds.delete(panelId),
+      );
+    },
+    addAgentPanel(
+      contribution:
+        | PluginAgentPanelContribution<PluginText, PluginPanelParamsSchema>
+        | PluginAgentPanelContribution<PluginText>,
+    ) {
+      return registerPanel({
+        ...contribution,
+        context: "agent",
+      } as Parameters<typeof registerPanel>[0]);
+    },
+    addWorkspacePanel(
+      input:
+        | WorkspacePanelInput<PluginText, PluginPanelParamsSchema>
+        | WorkspacePanelInput<PluginText>,
+    ) {
+      // COMPAT(pluginAgentPanelAlias): added in v0.13.0, remove after 2027-04-23
+      if (input.context === "agent") return pluginContext.addAgentPanel(input);
+      // COMPAT(pluginPanelFlatProps): added in v0.13.0, remove after 2027-04-23
+      if (input.context !== undefined && input.context !== "workspace") {
+        if (typeof input.context === "string") {
+          console.warn(
+            `[Plugins] Skipping workspace panel ${String(input.id)}: unsupported context "${input.context}"`,
+          );
+          return () => {};
+        }
+        throw new Error(`Workspace panel ${input.id} has invalid context`);
+      }
+      return registerPanel({
+        ...input,
+        context: "workspace",
+      } as Parameters<typeof registerPanel>[0]);
+    },
+    addAction(contribution: PluginActionContribution<PluginText>) {
+      const actionId = requireBareId(contribution.id, "action id");
+      if (actionIds.has(actionId) || skippedActionIds.has(actionId)) {
+        throw new Error(`Duplicate action: ${actionId}`);
+      }
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`Action ${actionId} has no title`);
+      if (
+        contribution.context !== "global" &&
+        contribution.context !== "workspace" &&
+        contribution.context !== "agent"
+      ) {
+        const rawContext: unknown = Reflect.get(contribution, "context");
+        if (typeof rawContext === "string") {
+          console.warn(
+            `[Plugins] Skipping action ${actionId}: unsupported context "${rawContext}"`,
+          );
+          skippedActionIds.add(actionId);
+          let active = true;
+          const remove = () => {
+            if (!active) return;
+            active = false;
+            skippedActionIds.delete(actionId);
+            removals.delete(remove);
+          };
+          removals.add(remove);
+          return remove;
+        }
+        throw new Error(`Action ${actionId} has invalid context`);
+      }
+      if (contribution.run !== undefined && typeof contribution.run !== "function") {
+        throw new Error(`Action ${actionId} run must be a function`);
+      }
+      const icon =
+        contribution.icon === undefined
+          ? undefined
+          : parsePluginIcon(`Action ${actionId}`, contribution.icon);
+      actionIds.add(actionId);
+      return register(
+        collector.actions,
+        { ...contribution, id: actionId, title, ...(icon !== undefined ? { icon } : {}) },
+        () => actionIds.delete(actionId),
+      );
+    },
+    addKeybinding(contribution: PluginKeybindingContribution) {
+      const resolvedAction = resolveRegisteredAction(contribution.action);
+      if (!resolvedAction.ok) {
+        console.warn(
+          `[Plugins] Skipping keybinding for skipped action "${resolvedAction.skipped}"`,
+        );
+        return () => {};
+      }
+      const action = resolvedAction.action;
+      const bindingId =
+        contribution.id === undefined ? action : requireBareId(contribution.id, "keybinding id");
+      if (keybindingIds.has(bindingId)) {
+        throw new Error(
+          contribution.id === undefined
+            ? `Keybinding for ${action} needs its own id: the action's first keybinding already uses "${action}"`
+            : `Duplicate keybinding: ${bindingId}`,
+        );
+      }
+      const combo = typeof contribution.combo === "string" ? contribution.combo.trim() : "";
+      try {
+        parseChordString(combo);
+      } catch {
+        throw new Error(`Invalid combo for keybinding ${bindingId}: ${String(contribution.combo)}`);
+      }
+      const when = keybindingScope(bindingId, contribution.when);
+      if (!when.supported) return () => {};
+      keybindingIds.add(bindingId);
+      return register(
+        collector.keybindings,
+        {
+          id: bindingId,
+          action,
+          combo,
+          ...(when.scope !== undefined ? { scope: when.scope } : {}),
+        },
+        () => keybindingIds.delete(bindingId),
       );
     },
     addCommandCenterItem(contribution: PluginCommandCenterItemContribution) {
@@ -299,21 +758,51 @@ export function runPluginClientBundle(
       if (commandCenterItemIds.has(normalizedId)) {
         throw new Error(`Duplicate Command Center item: ${normalizedId}`);
       }
-      const title = contribution.title.trim();
-      const icon = contribution.icon.trim();
+      if ("action" in contribution) {
+        if (["onSelect", "title", "icon", "context"].some((field) => field in contribution)) {
+          throw new Error(
+            `Command Center item ${normalizedId} runs an action, so it takes its title, icon and context from the action and has no onSelect`,
+          );
+        }
+        const resolvedAction = resolveRegisteredAction(contribution.action);
+        if (!resolvedAction.ok) {
+          console.warn(
+            `[Plugins] Skipping Command Center item ${normalizedId} for skipped action "${resolvedAction.skipped}"`,
+          );
+          return () => {};
+        }
+        const action = resolvedAction.action;
+        commandCenterItemIds.add(normalizedId);
+        return register(
+          collector.commandCenterItems,
+          {
+            id: normalizedId,
+            action,
+            keywords: contribution.keywords?.map((keyword) => keyword.trim()).filter(Boolean),
+          },
+          () => commandCenterItemIds.delete(normalizedId),
+        );
+      }
+      const title = normalizePluginText(contribution.title);
       if (!title) throw new Error(`Command Center item ${normalizedId} has no title`);
-      if (!icon) throw new Error(`Command Center item ${normalizedId} has no icon`);
+      const icon = parsePluginIcon(`Command Center item ${normalizedId}`, contribution.icon);
       if (
         contribution.context !== "global" &&
         contribution.context !== "workspace" &&
         contribution.context !== "agent"
       ) {
+        const rawContext: unknown = Reflect.get(contribution, "context");
+        if (typeof rawContext === "string") {
+          console.warn(
+            `[Plugins] Skipping Command Center item ${normalizedId}: unsupported context "${rawContext}"`,
+          );
+          return () => {};
+        }
         throw new Error(`Command Center item ${normalizedId} has invalid context`);
       }
       if (typeof contribution.onSelect !== "function") {
         throw new Error(`Command Center item ${normalizedId} has no callback`);
       }
-      resolvePluginIcon(icon);
       commandCenterItemIds.add(normalizedId);
       return register(
         collector.commandCenterItems,
@@ -332,9 +821,16 @@ export function runPluginClientBundle(
       if (clientSlashCommandNames.has(name)) {
         throw new Error(`Duplicate client slash command: ${name}`);
       }
-      const description = contribution.description.trim();
+      const description = normalizePluginText(contribution.description);
       if (!description) throw new Error(`Client slash command ${name} has no description`);
       if (contribution.context !== "workspace" && contribution.context !== "agent") {
+        const rawContext: unknown = Reflect.get(contribution, "context");
+        if (typeof rawContext === "string") {
+          console.warn(
+            `[Plugins] Skipping client slash command ${name}: unsupported context "${rawContext}"`,
+          );
+          return () => {};
+        }
         throw new Error(`Client slash command ${name} has invalid context`);
       }
       if (typeof contribution.onSubmit !== "function") {
@@ -347,7 +843,7 @@ export function runPluginClientBundle(
           ...contribution,
           name,
           description,
-          argumentHint: contribution.argumentHint.trim(),
+          argumentHint: normalizePluginText(contribution.argumentHint),
         },
         () => clientSlashCommandNames.delete(name),
       );
@@ -357,19 +853,20 @@ export function runPluginClientBundle(
       if (attachmentSourceIds.has(normalizedId)) {
         throw new Error(`Duplicate attachment source: ${normalizedId}`);
       }
-      const title = contribution.title.trim();
-      const icon = contribution.icon.trim();
-      const pickerTitle = contribution.pickerTitle.trim();
-      const searchPlaceholder = contribution.searchPlaceholder.trim();
+      const title = normalizePluginText(contribution.title);
+      const pickerTitle = normalizePluginText(contribution.pickerTitle);
+      const searchPlaceholder = normalizePluginText(contribution.searchPlaceholder);
       const method = contribution.search.name.trim();
       if (!title) throw new Error(`Attachment source ${normalizedId} has no title`);
-      if (!icon) throw new Error(`Attachment source ${normalizedId} has no icon`);
+      const icon = parseSerializablePluginIcon(
+        `Attachment source ${normalizedId}`,
+        contribution.icon,
+      );
       if (!pickerTitle) throw new Error(`Attachment source ${normalizedId} has no picker title`);
       if (!searchPlaceholder) {
         throw new Error(`Attachment source ${normalizedId} has no search placeholder`);
       }
       if (!method) throw new Error(`Attachment source ${normalizedId} has no search RPC`);
-      resolvePluginIcon(icon);
       attachmentSourceIds.add(normalizedId);
       return register(
         collector.attachmentSources,
@@ -387,9 +884,28 @@ export function runPluginClientBundle(
     addTheme(contribution: PluginThemeContribution) {
       const normalizedId = requireId(contribution.id, "theme id");
       if (themeIds.has(normalizedId)) throw new Error(`Duplicate theme: ${normalizedId}`);
-      const theme = parsePluginThemeContribution({ ...contribution, id: normalizedId });
+      let theme: PluginThemeContribution;
+      try {
+        theme = parsePluginThemeContribution({ ...contribution, id: normalizedId });
+      } catch (error) {
+        console.warn(`[Plugins] Skipping unsupported theme ${normalizedId}`, error);
+        return () => {};
+      }
       themeIds.add(normalizedId);
       return register(collector.themes, theme, () => themeIds.delete(normalizedId));
+    },
+    addChatFooterItem(contribution) {
+      const normalizedId = requireId(contribution.id, "chat footer item id");
+      if (chatFooterItemIds.has(normalizedId))
+        throw new Error(`Duplicate chat footer item: ${normalizedId}`);
+      if (!isComponentType(contribution.Component))
+        throw new Error(`Chat footer item ${normalizedId} is not a component`);
+      chatFooterItemIds.add(normalizedId);
+      return register(
+        collector.chatFooterItems,
+        { id: normalizedId, Component: contribution.Component },
+        () => chatFooterItemIds.delete(normalizedId),
+      );
     },
     addTimelineTransformer(contribution: PluginTimelineTransformerContribution) {
       const normalizedId = requireId(contribution.id, "timeline transformer id");
@@ -400,9 +916,10 @@ export function runPluginClientBundle(
         throw new Error(`Timeline transformer ${normalizedId} has no item type`);
       }
       if (!TIMELINE_ITEM_TYPES.has(contribution.query.itemType)) {
-        throw new Error(
-          `Timeline transformer ${normalizedId} has invalid item type: ${contribution.query.itemType}`,
+        console.warn(
+          `[Plugins] Skipping timeline transformer ${normalizedId}: unsupported item type "${contribution.query.itemType}"`,
         );
+        return () => {};
       }
       if (typeof contribution.transform !== "function") {
         throw new Error(`Timeline transformer ${normalizedId} has no transform`);
@@ -435,6 +952,12 @@ export function runPluginClientBundle(
         timelineRendererIds.delete(rendererId),
       );
     },
+    onNotificationOpen(handler: PluginNotificationOpenHandler) {
+      if (typeof handler !== "function") {
+        throw new Error("onNotificationOpen takes a callback function");
+      }
+      return register(collector.notificationOpenHandlers, handler, () => {});
+    },
     addComposerPill(contribution) {
       if (stopped) throw new Error("Plugin has stopped");
       return trackButton(runtime.addComposerPill(contribution));
@@ -444,22 +967,28 @@ export function runPluginClientBundle(
       return trackButton(runtime.addHeaderButton(contribution));
     },
   };
+  const uiRuntime = { ...pluginUiRuntime, Shortcut: shortcutRuntime.Shortcut };
   const runtimeRequire = (name: string): unknown => {
     // OTTO(brain-ui): arbitrary plugins cannot borrow the built-in's daemon controller.
     if (name === "@getpaseo/plugin/client/otto-brain" && id === "otto-brain" && runtime.ottoBrain)
       return runtime.ottoBrain;
-    if (name === "@getpaseo/plugin/client/ui") return pluginUiRuntime;
     const ottoModule = ottoClientModule(id, name); // OTTO(context-management)
     if (ottoModule !== undefined) return ottoModule;
+    // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
+    if (name === "@getpaseo/plugin/client/react-native") return pluginReactNativeCompatRuntime;
+    if (name === "@getpaseo/plugin/client/ui") return uiRuntime;
     if (name === "react") return React;
     if (name === "react/jsx-runtime") return ReactJsxRuntime;
-    if (name === "react-native") return ReactNative;
+    if (name === "react-native") return pluginReactNativeRuntime;
     if (name === "@getpaseo/plugin") return pluginSharedRuntime;
     // OTTO(provider-harness): no Node-side provider code enters the client runtime.
     if (name === "@getpaseo/plugin/client")
       return {
         ...pluginClientRuntime,
-        useSettings,
+        useSettings: (definition: import("@getpaseo/plugin").SettingsDefinition) =>
+          useSettings(definition, id),
+        useActionScope: shortcutRuntime.useActionScope,
+        useActionHandler: shortcutRuntime.useActionHandler,
         openExternalUrl,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
         useHosts: () =>
@@ -469,15 +998,11 @@ export function runPluginClientBundle(
             runtime.hosts.getSnapshot,
           ),
       };
-    if (name === "@getpaseo/plugin/client/react-native") {
-      return pluginReactNativeRuntime;
-    }
     if (name === "@tanstack/react-query") return ReactQuery;
     if (name === "zod") return Zod;
     throw new Error(`Module "${name}" is not available in plugin client code`);
   };
-  const evaluate: (source: string) => unknown = globalThis.eval;
-  const factory = evaluate(bundle);
+  const factory = evaluatePluginSource(bundle, installation);
   if (typeof factory !== "function")
     throw new Error(`Plugin ${id} client bundle is not executable`);
   const exports = factory(runtimeRequire);
@@ -527,14 +1052,24 @@ export function runPluginClientBundle(
     cleanup,
     surfaces: collector.surfaces,
     settingsScreens: collector.settingsScreens,
+    sidebarViews: collector.sidebarViews,
     sidebarItems: collector.sidebarItems,
     legacySidebarItems: collector.legacySidebarItems,
+    workspaceRowBadgeItems: collector.workspaceRowBadgeItems,
+    filePanels: collector.filePanels,
+    composerItems: collector.composerItems,
+    composerPillItems: collector.composerPillItems,
+    newWorkspaceItems: collector.newWorkspaceItems,
     workspacePanels: collector.workspacePanels as EvaluatedPlugin["workspacePanels"],
+    actions: collector.actions,
+    keybindings: collector.keybindings,
     commandCenterItems: collector.commandCenterItems,
     clientSlashCommands: collector.clientSlashCommands,
     attachmentSources: collector.attachmentSources,
     themes: collector.themes,
+    chatFooterItems: collector.chatFooterItems,
     timelineTransformers: collector.timelineTransformers,
     timelineRenderers: collector.timelineRenderers,
+    notificationOpenHandlers: collector.notificationOpenHandlers,
   };
 }

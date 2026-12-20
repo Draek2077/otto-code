@@ -10,7 +10,7 @@ async function openKnowledge(input: { page: Page; compact: boolean }) {
   if (input.compact)
     await input.page.getByRole("button", { name: "Open menu", exact: true }).first().click();
   await input.page
-    .getByText("Knowledge", { exact: true })
+    .getByRole("button", { name: "Knowledge", exact: true })
     .filter({ visible: true })
     .first()
     .click();
@@ -20,7 +20,9 @@ async function openKnowledge(input: { page: Page; compact: boolean }) {
 }
 async function chooseProject(input: { page: Page; label: string }) {
   await input.page.getByRole("button", { name: /^Project \(/ }).click();
-  await input.page.getByRole("button", { name: input.label, exact: true }).click();
+  // Wide pickers use listbox options, compact pickers use buttons in a bottom sheet.
+  const choice = { name: input.label, exact: true };
+  await input.page.getByRole("option", choice).or(input.page.getByRole("button", choice)).click();
 }
 for (const compact of [false, true]) {
   test(`Knowledge retains scoped drafts across project changes and route departure (${compact ? "compact" : "wide"})`, async ({

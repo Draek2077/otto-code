@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
@@ -13,7 +14,7 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Fixture escaped");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 it.each([
@@ -46,7 +47,7 @@ it("keeps per-provider name restrictions scoped to that provider and action", ()
 });
 it("honors legacy fields kept by the primary Paseo passthrough schema, not just split sidecar values", async () => {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "primary-"));
+  const root = await createTempDir(path.join(parent, "primary-"), { cleanup: "manual" });
   roots.push(root);
   let config = MutableDaemonConfigSchema.parse({
     mcp: { injectIntoAgents: true, toolGroupsV2: [] },
@@ -65,7 +66,7 @@ it("honors legacy fields kept by the primary Paseo passthrough schema, not just 
 });
 it("reads changes without rewriting any retained keys or secrets, and refuses malformed policy", async () => {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "fixture-"));
+  const root = await createTempDir(path.join(parent, "fixture-"), { cleanup: "manual" });
   roots.push(root);
   const file = path.join(root, "otto-config.json");
   const policy = createRetainedKanbanToolPolicy(root);

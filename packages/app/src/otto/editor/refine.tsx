@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
+import { createPluginSubscribe } from "@/plugins/subscriptions";
+import { PluginRpcProvider, type PluginSubscribe } from "@getpaseo/plugin/client/host";
 import {
   discoverWorkspaceRefineFiles,
   type ContextNodeSchema,
@@ -127,6 +128,18 @@ export function useEditorRefine(surface: EditorSurface) {
     },
     [client],
   );
+  const subscribe = useCallback<PluginSubscribe>(
+    (...args) => {
+      if (!client) throw new Error("Connect to the workspace host.");
+      // Each plugin hook releases its handle when the component or client changes.
+      return createPluginSubscribe({
+        client,
+        pluginId: "otto-project-knowledge",
+        lifetime: new AbortController().signal,
+      })(...args);
+    },
+    [client],
+  );
   const available =
     supported && !!workspaceId && surface.workspaceOwned && isRefinableDocument(surface.file);
   const dialog =
@@ -143,7 +156,7 @@ export function useEditorRefine(surface: EditorSurface) {
         {error ? <Alert variant="error" description={error} /> : null}
         {!error && !result ? <Text style={styles.loading}>Reading documents…</Text> : null}
         {result ? (
-          <PluginRpcProvider invoke={invoke}>
+          <PluginRpcProvider invoke={invoke} subscribe={subscribe}>
             <RefineReview
               key={JSON.stringify(files)}
               discovery={result}

@@ -1,3 +1,5 @@
+import { OTTO_MCP_SERVER_NAME } from "@getpaseo/protocol/otto/identity";
+import { hasInternalPaseoMcpServer } from "../../agent/runtime-mcp-config.js";
 import type { Options as ClaudeOptions } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentLaunchContext, AgentSessionConfig } from "../../agent/agent-sdk-types.js";
 import type { WorkflowAgentRequest, WorkflowAgentBinding } from "./runtime-ports.js";
@@ -89,7 +91,9 @@ export function prepareWorkflowLaunch(
   }
   // Unknown third-party MCP authority is never inferred from readOnlyHint. The filtered internal catalog remains available.
   const mcpServers = Object.fromEntries(
-    Object.entries(config.mcpServers ?? {}).filter(([name]) => name === "paseo"),
+    Object.entries(config.mcpServers ?? {}).filter(
+      ([name]) => name === OTTO_MCP_SERVER_NAME && hasInternalPaseoMcpServer(config),
+    ),
   );
   const base = { ...config, mcpServers, toolPolicy: undefined };
   if (family === "otto-openai")
@@ -161,7 +165,7 @@ export function workflowClaudeOptions(
       : {}),
     disallowedTools: [...new Set([...(options.disallowedTools ?? []), ...delegationTools])],
     canUseTool: async (name, input, context) => {
-      const internal = name.startsWith("mcp__paseo__");
+      const internal = name.startsWith(`mcp__${OTTO_MCP_SERVER_NAME}__`);
       const allowed =
         !delegationTools.has(name) &&
         (!readOnly || internal || (policy.access === "read" && readTools.has(name)));

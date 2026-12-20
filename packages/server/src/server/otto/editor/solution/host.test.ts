@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir } from "node:fs/promises";
 import path from "node:path";
 import pino from "pino";
 import { EditorHost } from "../service.js";
@@ -18,7 +19,7 @@ describe("real read-only .NET solution integration", () => {
   it("does no directory or SDK discovery while disabled, then reads real .slnx projects and evaluated membership", async () => {
     const base = path.resolve("../../.tmp/editor-solution-fixtures");
     await mkdir(base, { recursive: true });
-    const home = await mkdtemp(path.join(base, "host-"));
+    const home = await createTempDir(path.join(base, "host-"), { cleanup: "manual" });
     const root = path.join(home, "workspace");
     await cp(path.resolve("../dotnet-probe/fixtures/sample"), root, { recursive: true });
     const host = new EditorHost(home, () => "host", pino({ level: "silent" }));
@@ -80,7 +81,7 @@ describe("real read-only .NET solution integration", () => {
       );
     } finally {
       await host.close();
-      await rm(home, { recursive: true, force: true });
+      await removeTempDir(home);
     }
   }, 30000);
 });

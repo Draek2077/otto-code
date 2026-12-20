@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   getPidLockInfo,
@@ -9,11 +8,19 @@ import {
   releasePidLock,
   type PidLockInfo,
 } from "./pid-lock.js";
+import {
+  createDaemonNotReadyError,
+  DaemonInstanceError,
+  daemonLogPath,
+  readDaemonInstance,
+} from "./daemon-files.js";
 import { daemonLaunchEnvironment } from "./config-environment.js";
-import { readPersistedConfig } from "./persisted-config.js";
-import treeKill from "tree-kill";
-const killTree = (pid: number, signal: string): Promise<void> =>
-  new Promise((resolve, reject) =>
+import { ensurePrivateDirectory } from "./private-files.js";
+import { withWorkerOwnerEndpoint } from "./worker-owner-endpoint.js";
+
+async function killTree(pid: number, signal: string): Promise<void> {
+  const { default: treeKill } = await import("tree-kill");
+  await new Promise<void>((resolve, reject) =>
     treeKill(pid, signal, (error) => {
       if (error) {
         reject(error);
@@ -22,76 +29,33 @@ const killTree = (pid: number, signal: string): Promise<void> =>
       resolve();
     }),
   );
+}
 
 // Process ownership only: desktop and CLI load this entry in their own processes.
-// Keep daemon bootstrap and WebSocket schemas out of its dependency tree.
-export { resolvePaseoHome } from "./paseo-home.js";
-export { ensurePrivateDirectory } from "./private-files.js";
-export { daemonLaunchEnvironment } from "./config-environment.js";
-export { readLocalCredentialForTarget } from "./local-credential.js";
+// Keep daemon bootstrap, persisted-config schemas, and terminal reaping out of its startup tree.
 export {
-  isSamePidLock as isSameDaemonInstance,
-  type PidLockInfo as DaemonInstance,
-} from "./pid-lock.js";
+  DaemonInstanceError,
+  daemonLogPath,
+  ensurePrivateDirectory,
+  isSameDaemonInstance,
+  readDaemonConfigSummary,
+  readDaemonInstance,
+  resolvePaseoHome,
+  waitForDaemonReady,
+  type DaemonConfigSummary,
+  type DaemonInstance,
+} from "./daemon-files.js";
+export { daemonLaunchEnvironment } from "./config-environment.js";
+export { TerminalCleanupNotConfirmedError } from "../terminal/terminal-cleanup-error.js";
 
-export class DaemonInstanceError extends Error {
-  constructor(
-    public readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
+export async function retryUnconfirmedTerminalCleanup(paseoHome: string): Promise<void> {
+  const { retryUnconfirmedTerminalCleanup: retry } =
+    await import("../terminal/terminal-worker-reaper.js");
+  await retry(paseoHome);
 }
 
-export async function readDaemonInstance(home: string): Promise<PidLockInfo | null> {
-  const lock = await getPidLockInfo(home);
-  return lock && isPidLockOwnerRunning(lock) ? lock : null;
-}
-
-export function daemonLogPath(home: string): string {
-  try {
-    return path.resolve(home, readPersistedConfig(home).log?.file?.path ?? "daemon.log");
-  } catch {
-    return path.join(home, "daemon.log");
-  }
-}
-
-export async function waitForDaemonReady(
-  home: string,
-  options: {
-    timeoutMs?: number;
-    instance?: PidLockInfo;
-    signal?: AbortSignal;
-  } = {},
-): Promise<PidLockInfo & { listen: string }> {
-  const deadline = Date.now() + (options.timeoutMs ?? 600_000);
-  while (true) {
-    options.signal?.throwIfAborted();
-    const instance = await readDaemonInstance(home);
-    if (!instance)
-      throw new DaemonInstanceError(
-        "DAEMON_NOT_RUNNING",
-        // OTTO(identity)
-        `Daemon is not running for ${home}. Start with: otto daemon start --home ${JSON.stringify(home)}`,
-      );
-    if (options.instance && !isSamePidLock(instance, options.instance)) {
-      throw new DaemonInstanceError(
-        "DAEMON_REPLACED",
-        `Supervisor changed for ${home}; refusing to follow PID ${instance.pid}.`,
-      );
-    }
-    if (instance.listen) return { ...instance, listen: instance.listen };
-    if (Date.now() >= deadline) throw notReady(home, instance);
-    await delay(100, undefined, { signal: options.signal });
-  }
-}
-
-function notReady(home: string, instance: PidLockInfo): DaemonInstanceError {
-  return new DaemonInstanceError(
-    "DAEMON_NOT_READY",
-    // OTTO(identity)
-    `Daemon PID ${instance.pid} remains running but is not ready for ${home}.\nLogs: ${daemonLogPath(home)}\nStatus: otto daemon status --home ${JSON.stringify(home)}\nStop: otto daemon stop --home ${JSON.stringify(home)}`,
-  );
+function notReady(home: string, instance: PidLockInfo): Promise<DaemonInstanceError> {
+  return createDaemonNotReadyError(home, instance);
 }
 
 async function requestInstanceStop(
@@ -99,15 +63,36 @@ async function requestInstanceStop(
   instance: PidLockInfo,
   options: {
     force?: boolean;
+    keepTerminals?: boolean;
     requestShutdown?: (instance: PidLockInfo & { listen: string }) => Promise<void>;
   },
 ) {
   let forced = false;
   let usedLifecycleRpc = false;
+  const requestShutdown = async (
+    shutdown: (ready: PidLockInfo & { listen: string }) => Promise<void>,
+    listen: string,
+  ) => {
+    // COMPAT(legacySupervisorOwnerEndpoint): added in v0.22.0, remove after 2027-06-15.
+    // Resolved only for the RPC, so an unreadable worker record cannot block a signal stop.
+    const ready = await withWorkerOwnerEndpoint(home, instance);
+    await shutdown({ ...ready, listen });
+  };
+  if (options.keepTerminals) {
+    // SIGTERM means "stop and close terminals"; keeping them always goes over the RPC.
+    if (!instance.listen || !options.requestShutdown) {
+      throw new DaemonInstanceError(
+        "STOP_NO_GRACEFUL_CHANNEL",
+        `PID ${instance.pid} for ${home} has no listen address, so it cannot be asked to keep its terminals.`,
+      );
+    }
+    await requestShutdown(options.requestShutdown, instance.listen);
+    return { forced, usedLifecycleRpc: true };
+  }
   if (process.platform === "win32") {
     if (instance.listen && options.requestShutdown) {
       try {
-        await options.requestShutdown({ ...instance, listen: instance.listen });
+        await requestShutdown(options.requestShutdown, instance.listen);
         usedLifecycleRpc = true;
       } catch (error) {
         if (!options.force) throw error;
@@ -144,6 +129,8 @@ export async function stopDaemonInstance(
   options: {
     instance?: PidLockInfo;
     force?: boolean;
+    // Leave the terminal worker running so the next daemon adopts it. Not valid with force.
+    keepTerminals?: boolean;
     timeoutMs?: number;
     killTimeoutMs?: number;
     requestShutdown?: (instance: PidLockInfo & { listen: string }) => Promise<void>;
@@ -155,6 +142,7 @@ export async function stopDaemonInstance(
   usedLifecycleRpc: boolean;
 }> {
   const { timeoutMs = 15_000, killTimeoutMs = 3_000 } = options;
+  assertStopOptions(options);
   const deadline = Date.now() + timeoutMs;
   const instance = await getPidLockInfo(home);
   if (options.instance && instance && !isSamePidLock(instance, options.instance)) {
@@ -166,6 +154,9 @@ export async function stopDaemonInstance(
   if (!instance || !isPidLockOwnerRunning(instance)) {
     if (instance)
       await releasePidLock(home, { ownerPid: instance.pid, startedAt: instance.startedAt });
+    // Terminals a `stop --keep-terminals` left behind belong to no daemon now; a plain stop
+    // closes them.
+    await closeLeftoverTerminals(home, { keepTerminals: options.keepTerminals, forced: false });
     return {
       action: "not_running",
       pid: instance?.pid ?? null,
@@ -202,7 +193,28 @@ export async function stopDaemonInstance(
       `Timed out waiting for supervisor PID ${instance.pid} in ${home} to exit${options.force ? "" : "; use --force to permit forced cleanup"}.`,
     );
   await releasePidLock(home, { ownerPid: instance.pid, startedAt: instance.startedAt });
+  // The supervisor already closed the terminals unless it was killed; this confirms it, and
+  // after --force (no graceful shutdown happened) does it at once.
+  await closeLeftoverTerminals(home, { keepTerminals: options.keepTerminals, forced });
   return { action: "stopped", pid: instance.pid, forced, usedLifecycleRpc };
+}
+
+function assertStopOptions(options: { force?: boolean; keepTerminals?: boolean }): void {
+  if (options.force && options.keepTerminals) {
+    throw new DaemonInstanceError(
+      "INVALID_STOP_OPTIONS",
+      "--force kills terminals; it cannot be combined with --keep-terminals.",
+    );
+  }
+}
+
+async function closeLeftoverTerminals(
+  home: string,
+  options: { keepTerminals?: boolean; forced: boolean },
+): Promise<void> {
+  if (options.keepTerminals) return;
+  const { reapTerminalWorkers } = await import("../terminal/terminal-worker-reaper.js");
+  await reapTerminalWorkers({ paseoHome: home, gracefulMs: options.forced ? 0 : undefined });
 }
 
 export async function startDaemonInstance(input: {
@@ -228,7 +240,12 @@ export async function startDaemonInstance(input: {
     onAcquired = () => {},
     onReady = () => {},
   } = input;
+  // A background daemon outlives its caller. It starts in the Paseo home, a directory that
+  // always exists, so deleting the caller's directory later cannot leave the daemon, its
+  // supervisor, and every process they spawn holding a directory that no longer exists.
+  if (!foreground) ensurePrivateDirectory(input.home);
   const child = spawn(input.command, input.args, {
+    cwd: foreground ? undefined : input.home,
     env: daemonLaunchEnvironment(input),
     detached: !foreground,
     stdio: foreground ? "inherit" : "ignore",
@@ -265,7 +282,7 @@ export async function startDaemonInstance(input: {
         onAcquired(instance);
       }
       if (exit) {
-        const logPath = daemonLogPath(input.home);
+        const logPath = await daemonLogPath(input.home);
         const log = await readFile(logPath, "utf8").catch(() => "");
         throw new DaemonInstanceError(
           "DAEMON_START_FAILED",
@@ -282,11 +299,11 @@ export async function startDaemonInstance(input: {
         };
       }
       if (Date.now() >= deadline) {
-        if (acquired) throw notReady(input.home, acquired);
+        if (acquired) throw await notReady(input.home, acquired);
         throw new DaemonInstanceError(
           "DAEMON_NOT_READY",
           // OTTO(identity)
-          `Supervisor PID ${child.pid} remains running but has not published its lock for ${input.home}. Logs: ${daemonLogPath(input.home)}. Check otto daemon status --home ${JSON.stringify(input.home)}. Stop with otto daemon stop --home ${JSON.stringify(input.home)} once its lock is published, or signal this PID.`,
+          `Supervisor PID ${child.pid} remains running but has not published its lock for ${input.home}. Logs: ${await daemonLogPath(input.home)}. Check otto daemon status --home ${JSON.stringify(input.home)}. Stop with otto daemon stop --home ${JSON.stringify(input.home)} once its lock is published, or signal this PID.`,
         );
       }
       await delay(100, undefined, { signal });

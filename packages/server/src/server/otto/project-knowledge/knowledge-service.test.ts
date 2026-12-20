@@ -1,12 +1,11 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import {
   lstat,
   mkdir,
-  mkdtemp,
   open,
   readFile,
   readdir,
   rename,
-  rm,
   symlink,
   writeFile,
   type FileHandle,
@@ -41,7 +40,7 @@ afterEach(async () => {
   for (const root of pending.splice(0)) {
     if (!root.startsWith(`${scratch}${path.sep}`))
       throw new Error("Fixture escaped scratch directory");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 
@@ -50,7 +49,7 @@ async function fixture(
   replacement?: KnowledgeReplacementPorts,
 ) {
   await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(path.join(scratch, "case-"));
+  const root = await createTempDir(path.join(scratch, "case-"), { cleanup: "manual" });
   pending.push(root);
   const projectRoot = path.join(root, "repo");
   const home = path.join(root, "host");

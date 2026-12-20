@@ -153,7 +153,7 @@ export function createGroupedStreamPresentation() {
 
   return (input: Parameters<typeof present>[0] & { groupConsecutiveActions: boolean }) => {
     const projected = present(input);
-    if (input.level !== "detailed" || !input.groupConsecutiveActions) {
+    if (input.display !== "full" || !input.groupConsecutiveActions) {
       source = undefined;
       tail = [];
       groups = EMPTY_GROUPS;

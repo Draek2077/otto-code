@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
+import { workspaceRef } from "@/workspace/ref";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RetainedPanelActivity } from "@/components/retained-panel";
@@ -21,8 +22,9 @@ vi.mock("@/constants/platform", async (original) => ({
   ...(await original<typeof import("@/constants/platform")>()),
   isDev: true,
 }));
-vi.mock("@/panels/register-panels", () => ({
-  ensurePanelsRegistered: () => registerPanel(agentPanelRegistration),
+registerPanel(agentPanelRegistration);
+vi.mock("@/workspace/open-in-file-manager/outside-folder", () => ({
+  useOpenOutsideWorkspaceFolder: () => vi.fn(),
 }));
 vi.mock("@/otto/architectural-views/chat-bridge", () => ({
   ArchitecturalChatBoundary: (props: {
@@ -39,10 +41,19 @@ vi.mock("@/hooks/use-settings", () => ({
   useSettings: (select: (settings: VisualizerPreferences) => unknown) => select(smallPip),
   useAppSettings: () => ({ settings: smallPip, updateSettings: save }),
 }));
-vi.mock("@/runtime/host-runtime", () => ({}));
+vi.mock("@/runtime/host-runtime", () => ({
+  getHostRuntimeStore: () => ({ getHosts: () => [], subscribeHostList: () => () => {} }),
+}));
 vi.mock("@/stores/draft-store", () => ({}));
+// The pane is mounted in a JS DOM window without a native navigation container.
+vi.mock("expo-router/react-navigation", () => ({
+  NavigationContext: React.createContext(null),
+  NavigationRouteContext: React.createContext(null),
+  useIsFocused: () => true,
+}));
 vi.mock("@/stores/navigation-active-workspace-store", () => ({
   useActiveWorkspaceSelection: () => selected,
+  navigateToLastWorkspace: vi.fn(),
 }));
 vi.mock("./background-retention", () => ({ retainVisualizerBackgrounds: () => {} }));
 vi.mock("./actions", () => ({ openVisualizerPlacement: vi.fn() }));
@@ -141,8 +152,7 @@ afterEach(() => {
 function buildChat(tab: WorkspaceTabDescriptor, workspaceId: string) {
   return buildWorkspacePaneContentModel({
     tab,
-    normalizedServerId: scope.serverId,
-    normalizedWorkspaceId: workspaceId,
+    workspace: workspaceRef(scope.serverId, workspaceId),
     host: "main",
     onOpenTab: vi.fn(),
     onOpenPreferredTarget: vi.fn(),
@@ -181,8 +191,7 @@ function Chat({
     <RetainedPanelActivity active={active}>
       <WorkspacePanelHost
         paneId="main"
-        normalizedServerId={scope.serverId}
-        normalizedWorkspaceId={workspaceId}
+        workspace={workspaceRef(scope.serverId, workspaceId)}
         activeTabId={agentId}
         tabs={tabs}
         isWorkspaceFocused

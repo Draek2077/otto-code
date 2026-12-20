@@ -49,6 +49,7 @@ export interface ScheduleUpsert {
 }
 export interface ScheduleStorePort {
   list(): Promise<StoredSchedule[]>;
+  listActive?(): Promise<StoredSchedule[]>;
   get(id: string): Promise<StoredSchedule | null>;
   create(schedule: Omit<StoredSchedule, "id">): Promise<StoredSchedule>;
   update(
@@ -61,7 +62,10 @@ export interface ScheduleStorePort {
     target: ScheduleTarget,
     options: ScheduleUpsert,
   ): Promise<StoredSchedule>;
-  delete(id: string, mutation?: ScheduleMutation): Promise<void>;
+  delete(
+    id: string,
+    mutation?: ScheduleMutation | ((schedule: StoredSchedule | null) => void),
+  ): Promise<void>;
 }
 export interface ScheduleSettlement {
   result?: ScheduleExecutionResult;

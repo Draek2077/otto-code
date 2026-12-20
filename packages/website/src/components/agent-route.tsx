@@ -1,3 +1,4 @@
+// OTTO(website): Otto agent pages use their own metadata and landing page.
 import { LandingPage } from "~/components/landing-page";
 import { getAgentPage } from "~/data/agent-pages";
 import { pageMeta } from "~/meta";

@@ -63,6 +63,7 @@ export function pairCommand(): Command {
     new Command("pair").description("Print the daemon pairing QR code and link"),
   )
     .option("--relay", "Enable relay without prompting")
+    .allowExcessArguments(false)
     .action(
       withGlobalOptions((options: PairOptions, _command: Command) => runPairCommand(options)),
     );
@@ -93,6 +94,7 @@ export async function resolveLocalPairingOffer(options: {
     relayPublicEndpoint: config.relayPublicEndpoint,
     relayUseTls: config.relayUseTls,
     relayPublicUseTls: config.relayPublicUseTls,
+    relayRequireProtectedSecurity: config.relayRequireProtectedSecurity,
     appBaseUrl: config.appBaseUrl,
     includeQr: true,
   });

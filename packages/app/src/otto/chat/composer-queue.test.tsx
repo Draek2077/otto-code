@@ -4,14 +4,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/i18next";
 import {
-  dispatchComposerAgentMessage,
   editQueuedComposerMessage,
   sendQueuedComposerMessageNow,
   queueComposerMessage,
-  type MessageSubmissionWriter,
   type QueueWriter,
   type QueuedComposerMessage,
-} from "@/composer/actions";
+} from "./local-queue";
+import { dispatchComposerAgentMessage, type MessageSubmissionWriter } from "@/composer/actions";
 import type { ComposerAttachment } from "@/attachments/types";
 import { ComposerQueue } from "./composer-queue";
 import { moveQueuedMessage, sendAllQueuedMessages, type QueueSubmit } from "./queue-actions";
@@ -24,10 +23,22 @@ const f = vi.hoisted(() => ({
   accept: vi.fn(),
   begin: vi.fn(),
 }));
-vi.mock("@/stores/session-store", () => ({
-  useSessionStore: (select: (state: unknown) => unknown) =>
-    select({ sessions: { host: { agentStreamHead: f.head, agentStreamTail: f.tail } } }),
-}));
+vi.mock("@/stores/session-store", () => {
+  const getState = () => ({
+    sessions: {
+      host: {
+        agentStreamHead: f.head,
+        agentStreamTail: f.tail,
+        queuedMessages: new Map(),
+      },
+    },
+  });
+  return {
+    useSessionStore: Object.assign((select: (state: unknown) => unknown) => select(getState()), {
+      getState,
+    }),
+  };
+});
 vi.mock("@/composer/submission/writer", () => ({
   createMessageSubmissionWriter: () => ({ begin: f.begin, accept: f.accept, reject: f.reject }),
 }));
@@ -347,10 +358,8 @@ it.each(["accepted", "rejected", "unknown"] as const)(
         text,
         attachments,
         submission,
-        client: { sendAgentMessage, uploadFile: vi.fn() },
+        client: { sendAgentMessage, uploadFile: vi.fn(), getLastServerInfoMessage: () => null },
         activeTurnBehavior: "steer",
-        activeTurnId: "turn",
-        encodeImages: async () => [],
       }),
     );
     render(<Track behavior="steer" />);
@@ -362,7 +371,11 @@ it.each(["accepted", "rejected", "unknown"] as const)(
       "Message 1\n\nMessage 2",
       expect.objectContaining({ activeTurnBehavior: "steer" }),
     );
-    expect(f.begin).toHaveBeenCalledWith("chat", expect.objectContaining({ turnId: "turn" }));
+    expect(f.begin).toHaveBeenCalledWith(
+      "chat",
+      expect.objectContaining({ text: "Message 1\n\nMessage 2" }),
+      undefined,
+    );
     expect(f.reject).toHaveBeenCalledOnce();
     expect(onError).toHaveBeenLastCalledWith("Lost response");
     expect(current()).toEqual(outcome === "accepted" ? [] : original);

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { DiffViewer } from "@/components/diff-viewer";
 import type { DiffLine } from "@/utils/tool-call-parsers";
-import { highlightDiffLines } from "@/utils/diff-highlight";
+import { useHighlightedDiffLines } from "@/utils/diff-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import type { EditorReviewPort } from "./workspace-ports";
@@ -41,7 +41,7 @@ function preview(file: PlannedFile): DiffLine[] | null {
       lines.push({ type, content });
     }
   }
-  return highlightDiffLines(lines, file.file);
+  return lines;
 }
 function FileRow({
   file,
@@ -74,6 +74,7 @@ export function EditorRenameReview({ surface }: { surface: EditorReviewPort }) {
   const compact = useIsCompactFormFactor();
   const file = state.plan?.files.find((entry) => entry.file === selected) ?? state.plan?.files[0];
   const lines = useMemo(() => (file ? preview(file) : null), [file]);
+  const highlighted = useHighlightedDiffLines(lines ?? [], file?.file);
   const close = useCallback(() => surface.closePanel(), [surface]);
   const apply = useCallback(async () => {
     if (
@@ -148,7 +149,7 @@ export function EditorRenameReview({ surface }: { surface: EditorReviewPort }) {
           </View>
         ) : null}
         <View style={styles.preview}>
-          {file && lines ? <DiffViewer diffLines={lines} fillAvailableHeight /> : null}
+          {file && lines ? <DiffViewer diffLines={highlighted} fillAvailableHeight /> : null}
           {file && !lines ? (
             <Alert variant="warning">
               This diff exceeded the preview time or size limit. No files were changed. Use a

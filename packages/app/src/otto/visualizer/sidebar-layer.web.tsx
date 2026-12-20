@@ -1,10 +1,39 @@
-import type { ReactElement, CSSProperties } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
+import { useAppSettings } from "@/hooks/use-settings";
 import { getOverlayRoot } from "@/lib/overlay-root";
-// The ambient PIP is layer 1; transient sidebars are layer 2. Existing floating
-// menus start at 10 and modals at 20, preserving their interaction ownership.
-const style: CSSProperties = { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 2 };
-export function visualizerSidebarLayer(children: ReactElement) {
+import { visualizerPlacement } from "./preferences";
+
+const slotStyle = { display: "contents" } as const;
+
+function SidebarLayer({ children, transient }: { children: ReactElement; transient: boolean }) {
+  const { settings } = useAppSettings();
+  const elevated = transient && visualizerPlacement(settings) === "pip";
+  // Keep one portal target so docking and resizing preserve the workspace list and its scroll.
+  // Only a transient sidebar above an active PIP leaves the normal shell layout.
+  const [host] = useState(() => document.createElement("div"));
+  const attach = useCallback(
+    (slot: HTMLDivElement | null) => {
+      if (!slot) {
+        host.remove();
+        return;
+      }
+      // The PIP is layer 1, menus start at 10, and dialogs start at 20.
+      host.style.cssText = elevated
+        ? "position:fixed;inset:0;pointer-events:none;z-index:2"
+        : "display:contents";
+      (elevated ? getOverlayRoot() : slot).appendChild(host);
+    },
+    [elevated, host],
+  );
+  return (
+    <div ref={attach} style={slotStyle}>
+      {createPortal(children, host)}
+    </div>
+  );
+}
+
+export function visualizerSidebarLayer(children: ReactElement, transient: boolean) {
   if (typeof document === "undefined") return children;
-  return createPortal(<div style={style}>{children}</div>, getOverlayRoot());
+  return <SidebarLayer transient={transient}>{children}</SidebarLayer>;
 }

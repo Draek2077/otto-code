@@ -45,7 +45,7 @@ export function createProjectRecovery(deps: Dependencies) {
       const first = await planRelocation(
         input,
         await deps.projects.list(),
-        await deps.workspaces.list(),
+        await deps.workspaces.listAll(),
       );
       const ids = new Set(first.workspaces.map((w) => w.workspaceId));
       await deps.prepare(ids, () =>

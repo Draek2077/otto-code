@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { LiveFileModel } from "@/file-pane/live-file/model";
+import type { FileHandle } from "@/file-panels/file";
 import { createMissingSourceFile } from "./create-file";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
@@ -18,7 +18,7 @@ export function EditorMissingFile({
 }: {
   client: DaemonClient;
   target: { cwd: string; path: string };
-  model: LiveFileModel;
+  model: FileHandle;
   refresh(): void;
 }) {
   const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -44,7 +44,7 @@ export function EditorMissingFile({
     };
   }, [active]);
   const create = useCallback(async () => {
-    if (pending.current || !active || model.getSnapshot().observation?.status !== "missing") return;
+    if (pending.current || !active || model.getSnapshot().status !== "missing") return;
     const generation = authority.current;
     pending.current = true;
     setBusy(true);
@@ -61,7 +61,7 @@ export function EditorMissingFile({
       if (
         !generation.active ||
         generation !== authority.current ||
-        model.getSnapshot().observation?.status !== "missing"
+        model.getSnapshot().status !== "missing"
       )
         return;
       await createMissingSourceFile((input) => client.createFileEntry(input), target);
@@ -74,7 +74,7 @@ export function EditorMissingFile({
       if (mounted.current) setBusy(false);
     }
   }, [active, client, target, model, refresh]);
-  if (snapshot.observation?.status !== "missing") return null;
+  if (snapshot.status !== "missing") return null;
   return (
     <View>
       {error ? <Alert variant="error">{error}</Alert> : null}

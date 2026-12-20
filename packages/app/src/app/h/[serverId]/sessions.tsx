@@ -1,3 +1,4 @@
+// OTTO(history): existing links open the retained History page.
 import { Redirect } from "expo-router";
 import { buildSessionsRoute } from "@/utils/host-routes";
 

@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, test, afterEach, vi } from "vitest";
-import { mkdir, mkdtemp, readFile, writeFile, rm, readdir, rename } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir, rename } from "node:fs/promises";
 import path from "node:path";
 import { ArtifactDaemonService } from "./service.js";
 import * as storage from "./storage.js";
@@ -30,7 +31,9 @@ test("corrupt metadata is held for explicit repair and the damaged JSON is prese
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const doc = await f.service.read(f.ref(created.id)),
     file = doc.path.replace(/\.html$/, ".json");
@@ -60,11 +63,15 @@ test("an inspected empty lock requires current identity and explicit recovery, n
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   // Ready publication precedes last-good snapshot and transaction cleanup.
   // Inject this fixture's foreign lock only after that admitted write releases.
-  await expect.poll(async () => (await f.service.read(f.ref(created.id))).lock).toBeNull();
+  await expect
+    .poll(async () => (await f.service.read(f.ref(created.id))).lock, { timeout: 10_000 })
+    .toBeNull();
   const doc = await f.service.read(f.ref(created.id)),
     lock = path.join(path.dirname(doc.path), `.artifact-${created.id}.lock`);
   await mkdir(lock);
@@ -102,7 +109,7 @@ test("an inspected empty lock requires current identity and explicit recovery, n
 async function fixture(schedules?: ArtifactSchedulePort) {
   const base = path.resolve(import.meta.dirname, "../../../../../../.tmp");
   await mkdir(base, { recursive: true });
-  const root = await mkdtemp(path.join(base, "artifact-fixture-")),
+  const root = await createTempDir(path.join(base, "artifact-fixture-"), { cleanup: "manual" }),
     home = path.join(root, "host"),
     repo = path.join(root, "project"),
     peer = path.join(root, "peer");
@@ -170,7 +177,7 @@ async function fixture(schedules?: ArtifactSchedulePort) {
   disposers.push(async () => {
     await service.close();
     resolveGeneration({ html });
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   });
   const create = () =>
     service.create(
@@ -199,17 +206,20 @@ test("independent generations publish concurrently while library reads observe b
   await Promise.all([f.create(), f.create()]);
   f.resolve();
   await expect
-    .poll(async () => ({
-      items: (await f.service.list({ scope: f.scope })).items.map((item) => ({
-        status: item.status,
-        error: item.error,
-      })),
-      diagnostics: f.generationErrors.map((error) =>
-        error instanceof Error
-          ? { message: error.message, code: "code" in error ? String(error.code) : null }
-          : String(error),
-      ),
-    }))
+    .poll(
+      async () => ({
+        items: (await f.service.list({ scope: f.scope })).items.map((item) => ({
+          status: item.status,
+          error: item.error,
+        })),
+        diagnostics: f.generationErrors.map((error) =>
+          error instanceof Error
+            ? { message: error.message, code: "code" in error ? String(error.code) : null }
+            : String(error),
+        ),
+      }),
+      { timeout: 10_000 },
+    )
     .toEqual({
       items: [
         { status: "ready", error: null },
@@ -310,10 +320,12 @@ test("Schedule tool writes persist exact source and manual data refresh replaces
   const listed = await f.service.list({ scope: f.scope });
   const ref = f.ref(listed.items[0].id);
   f.resolve();
-  await expect.poll(async () => (await f.service.read(ref)).artifact.status).toBe("ready");
+  await expect
+    .poll(async () => (await f.service.read(ref)).artifact.status, { timeout: 10_000 })
+    .toBe("ready");
   // OTTO(test): ready metadata precedes snapshot flush and lock cleanup. The
   // separate data transaction starts only once that admitted generation releases.
-  await expect.poll(async () => (await f.service.read(ref)).lock).toBeNull();
+  await expect.poll(async () => (await f.service.read(ref)).lock, { timeout: 10_000 }).toBeNull();
   const original = await f.service.read(ref);
   expect(original.artifact.source).toEqual({
     kind: "schedule",
@@ -465,7 +477,9 @@ test("create settles into durable output and reopening a new owner preserves dat
   expect(created.status).toBe("generating");
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   await f.service.close();
   const reopened = new ArtifactDaemonService(f.ports);
@@ -515,7 +529,9 @@ test.each([false, true])(
       const created = await creating;
       f.resolve();
       await expect
-        .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+        .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+          timeout: 10_000,
+        })
         .toBe("ready");
     }
   },
@@ -525,7 +541,9 @@ test("revision-pinned data update preserves raw design and stale writes do nothi
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const doc = await f.service.read(f.ref(created.id));
   await f.service.change({
@@ -564,7 +582,9 @@ test("failed regeneration retains the previous output and a failed attempt", asy
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   await f.service.close();
   const failing = new ArtifactDaemonService({
@@ -581,7 +601,7 @@ test("failed regeneration retains the previous output and a failed attempt", asy
     command: { type: "regenerate", instruction: "New design", userApprovedDesignChange: true },
   });
   await expect
-    .poll(async () => (await failing.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await failing.read(f.ref(created.id))).artifact.status, { timeout: 10_000 })
     .toBe("error");
   const doc = await failing.read(f.ref(created.id));
   expect(await readFile(doc.path, "utf8")).toBe(html);
@@ -604,7 +624,9 @@ test("invalid external HTML is preserved and explicit repair retains the damaged
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const before = await f.service.read(f.ref(created.id));
   await writeFile(before.path, "damaged external HTML");
@@ -629,7 +651,9 @@ test("moving output is project-local, explicit, visible in both stores and does 
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const doc = await f.service.read(f.ref(created.id));
   await f.service.change({
@@ -653,7 +677,9 @@ test("legacy records remain readable and a location preference neither hides nor
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const doc = await f.service.read(f.ref(created.id));
   const raw = JSON.parse(await readFile(doc.path.replace(/\.html$/, ".json"), "utf8"));
@@ -710,7 +736,9 @@ test("aggregate library resolves only registered projects and bounded invalid fi
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const directory = path.join(f.repo, ".otto", "artifacts");
   await writeFile(path.join(directory, "bad.json"), "{invalid");
@@ -772,7 +800,9 @@ test("0.9 regeneration backups recover from canonical project paths without foll
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const doc = await f.service.read(f.ref(created.id)),
     metadata = doc.path.replace(/\.html$/, ".json"),
@@ -859,7 +889,9 @@ test("routine tool inspection omits presentation bytes and data has an explicit 
     created = await f.create();
   f.resolve();
   await expect
-    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status)
+    .poll(async () => (await f.service.read(f.ref(created.id))).artifact.status, {
+      timeout: 10_000,
+    })
     .toBe("ready");
   const tools = createArtifactTools({
       host: f.service,

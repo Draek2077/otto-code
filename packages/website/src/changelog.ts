@@ -1,3 +1,4 @@
+// OTTO(website): Load English Otto content without the Paseo translation catalog.
 import changelogMarkdown from "../../../CHANGELOG.md?raw";
 
 export interface ChangelogRelease {

@@ -53,7 +53,8 @@ function useWorkspaceHint(props: KanbanScreenProps) {
   const workspaceId = props.params.projectHostId === props.host.id ? props.params.workspaceId : "";
   const load = useCallback(async () => {
     const workspace = await paseo.workspaces.ref(workspaceId ?? "").refresh();
-    return workspace ? { hostId: props.host.id, projectId: workspace.projectId } : null;
+    // Standalone workspaces have no board owner. Leave project selection to the user.
+    return projectHint({ projectHostId: props.host.id, projectId: workspace?.projectId });
   }, [paseo, props.host.id, workspaceId]);
   const state = useRead({
     key: `${props.host.id}/${workspaceId ?? ""}`,

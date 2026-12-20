@@ -1,3 +1,4 @@
+// OTTO(website): Use the shared Otto site palette for commands and examples.
 import * as React from "react";
 import { motion, AnimatePresence, type Transition } from "framer-motion";
 import { CodeBlock } from "./code-block";
@@ -67,6 +68,9 @@ export function CommandDialog({
               onClick={handleClose}
             />
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={title}
               initial={PANEL_INITIAL}
               animate={PANEL_ANIMATE}
               exit={PANEL_EXIT}

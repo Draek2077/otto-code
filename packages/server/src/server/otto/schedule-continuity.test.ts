@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
@@ -7,12 +8,14 @@ import { ScheduleStore } from "../schedule/store.js";
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 async function fixture() {
   const scratch = fileURLToPath(new URL("../../../../../.tmp/", import.meta.url));
   await mkdir(scratch, { recursive: true });
-  const dir = await mkdtemp(path.join(scratch, "schedule-continuity-"));
+  const dir = await createTempDir(path.join(scratch, "schedule-continuity-"), {
+    cleanup: "manual",
+  });
   roots.push(dir);
   const store = new ScheduleStore(dir, pino({ level: "silent" }));
   const schedule = await store.create({

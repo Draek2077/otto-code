@@ -1,11 +1,13 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
+import { pauseWorkspaceTerminalWorker } from "../support/helpers/workspace-setup";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
 import { expectOpenTabCount } from "../support/helpers/sheet";
 import {
   closeCompactWorkspaceMenu,
+  compactWorkspaceMenu,
   goBackInMenu,
   menuRow,
   openCompactWorkspaceMenu,
@@ -188,5 +190,140 @@ test("compact header menu runs, shows, and stops workspace scripts", async ({ pa
     });
   } finally {
     await workspace.cleanup();
+  }
+});
+
+async function restartScriptAcrossHeaderRemoval(page: Page, terminalId: string) {
+  await openRunningScriptPage(page, "lint");
+  const resumeWorker = await pauseWorkspaceTerminalWorker(terminalId);
+  try {
+    await menuRow(page, "Restart").click();
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveCount(0);
+    await expect(page.getByTestId("workspace-scripts-button")).toBeVisible();
+  } finally {
+    resumeWorker();
+  }
+}
+
+async function expectScriptTerminalReplaced(
+  workspace: Awaited<ReturnType<typeof openWorkspaceWithScripts>>,
+  previousId: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const after = await workspace.client.listTerminals(undefined, undefined, {
+          workspaceId: workspace.workspaceId,
+        });
+        return after.terminals.filter((terminal) => terminal.id !== previousId).length;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(1);
+}
+
+test("pending script restart survives removal of the compact header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const workspace = await openWorkspaceWithScripts(page);
+  try {
+    await runScriptFromScriptsPage(page, "lint");
+    const before = await workspace.client.listTerminals(undefined, undefined, {
+      workspaceId: workspace.workspaceId,
+    });
+    expect(before.terminals).toHaveLength(1);
+    await restartScriptAcrossHeaderRemoval(page, before.terminals[0]!.id);
+    await expectScriptTerminalReplaced(workspace, before.terminals[0]!.id);
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
+async function expectWorkspaceArchivedAndPriorPresent(input: {
+  page: Page;
+  workspaceA: Awaited<ReturnType<typeof seedWorkspace>>;
+  workspaceB: Awaited<ReturnType<typeof seedWorkspace>>;
+}) {
+  await expect(input.page).not.toHaveURL(
+    (url) => url.pathname.endsWith(`/workspace/${input.workspaceB.workspaceId}`),
+    { timeout: 30_000 },
+  );
+  await expect(input.page).toHaveURL((url) => url.pathname === "/new", {
+    timeout: 30_000,
+  });
+  await expect
+    .poll(
+      async () => {
+        const { entries } = await input.workspaceB.client.fetchWorkspaces();
+        const ids = new Set(entries.map((entry) => entry.id));
+        return {
+          hasA: ids.has(input.workspaceA.workspaceId),
+          hasB: ids.has(input.workspaceB.workspaceId),
+        };
+      },
+      { timeout: 30_000 },
+    )
+    .toEqual({ hasA: true, hasB: false });
+}
+
+test("compact header menu archives the switched-to workspace and redirects to /new without archiving the prior workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const serverId = getServerId();
+  const workspaceA = await seedWorkspace({ repoPrefix: "compact-archive-a-", title: "Alpha" });
+  const workspaceB = await seedWorkspace({ repoPrefix: "compact-archive-b-", title: "Beta" });
+  try {
+    const agentA = await workspaceA.client.createAgent({
+      provider: "mock",
+      cwd: workspaceA.repoPath,
+      workspaceId: workspaceA.workspaceId,
+      title: "Agent Alpha",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+    await workspaceB.client.createAgent({
+      provider: "mock",
+      cwd: workspaceB.repoPath,
+      workspaceId: workspaceB.workspaceId,
+      title: "Agent Beta",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+
+    await openAgentRoute(page, { workspaceId: workspaceA.workspaceId, agentId: agentA.id });
+    const entryA = page.getByTestId(`workspace-deck-entry-${serverId}:${workspaceA.workspaceId}`);
+    const entryB = page.getByTestId(`workspace-deck-entry-${serverId}:${workspaceB.workspaceId}`);
+    await expect(entryA).toBeVisible({ timeout: 30_000 });
+    await expect(entryA.getByTestId("workspace-header-title")).toHaveText("Alpha");
+
+    await test.step("switch to workspace B from the compact sidebar, retaining workspace A in the deck", async () => {
+      await page.getByTestId("menu-button").filter({ visible: true }).click();
+      const rowB = page
+        .getByTestId(`sidebar-workspace-row-${serverId}:${workspaceB.workspaceId}`)
+        .filter({ visible: true });
+      await expect(rowB).toBeVisible({ timeout: 30_000 });
+      await rowB.click();
+
+      await expect(page).toHaveURL(
+        (url) => url.pathname.endsWith(`/workspace/${workspaceB.workspaceId}`),
+        { timeout: 30_000 },
+      );
+      await expect(entryB).toBeVisible({ timeout: 30_000 });
+      await expect(entryB.getByTestId("workspace-header-title")).toHaveText("Beta");
+      await expect(entryA).toHaveCount(1);
+      await expect(entryA).toBeHidden();
+    });
+
+    await test.step("archive workspace B from its compact header menu and verify redirect to /new while A remains unarchived", async () => {
+      await entryB.getByTestId("workspace-header-menu-trigger").click();
+      await expect(compactWorkspaceMenu(page)).toBeVisible({ timeout: 10_000 });
+      await menuRow(page, "Archive workspace").click();
+
+      await expectWorkspaceArchivedAndPriorPresent({ page, workspaceA, workspaceB });
+    });
+  } finally {
+    await workspaceA.cleanup();
+    await workspaceB.cleanup();
   }
 });

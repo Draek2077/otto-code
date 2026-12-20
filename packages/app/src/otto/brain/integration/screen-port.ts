@@ -122,7 +122,7 @@ export class BrainScreenFacade implements BrainScreenPort {
     this.publish();
   }
   getSnapshot = () => this.snapshot;
-  setPresentation(label: string, contentMaxWidth: number, outlinePadding: number): void {
+  setPresentation(label: string, contentMaxWidth: number | null, outlinePadding: number): void {
     if (
       this.host.label === label &&
       this.preferences.contentMaxWidth === contentMaxWidth &&

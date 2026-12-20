@@ -1,12 +1,13 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import { GitFetchSettingsStore } from "./settings.js";
 
 const roots: string[] = [];
 function prepare() {
-  const home = mkdtempSync(path.join(tmpdir(), "otto-git-policy-"));
+  const home = createTempDirSync(path.join(tmpdir(), "otto-git-policy-"), { cleanup: "manual" });
   roots.push(home);
   const file = path.join(home, "workspace-git", "settings.json");
   return {
@@ -17,7 +18,7 @@ function prepare() {
   };
 }
 afterEach(() => {
-  for (const home of roots.splice(0)) rmSync(home, { recursive: true, force: true });
+  for (const home of roots.splice(0)) removeTempDirSync(home);
 });
 
 test("reading defaults or saving no change creates no settings file", () => {

@@ -1,4 +1,6 @@
+import { AppearanceText as Text } from "@/appearance/text";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { useContainedControlSize } from "@/components/ui/control-size";
 import {
   default as React,
   useCallback,
@@ -9,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type {
   PressableProps,
   PressableStateCallbackType,
@@ -19,14 +21,14 @@ import type {
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
-  buttonIconSize,
+  controlIconSize,
   createControlGeometry,
-  type ButtonControlSize,
+  type ControlSize,
 } from "@/components/ui/control-geometry";
+import { ShortcutToneProvider, type ShortcutTone } from "@/components/ui/shortcut";
 import type { Theme } from "@/styles/theme";
 
 type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive";
-type ButtonSize = ButtonControlSize;
 
 type LeftIcon =
   | ReactElement
@@ -42,10 +44,23 @@ interface ButtonIconProps {
 }
 
 function ButtonIcon({ loading, leftIcon, iconSize, iconColor }: ButtonIconProps) {
+  const slotStyle = useMemo(
+    () =>
+      leftIcon
+        ? {
+            width: iconSize,
+            height: iconSize,
+            alignItems: "center" as const,
+            justifyContent: "center" as const,
+          }
+        : undefined,
+    [iconSize, leftIcon],
+  );
   if (loading) {
+    // Match the icon slot dimensions so swapping to a spinner keeps the button width locked.
     return (
-      <View>
-        <LoadingSpinner size="small" color={iconColor} />
+      <View style={slotStyle}>
+        <LoadingSpinner size={leftIcon ? iconSize : "small"} color={iconColor} />
       </View>
     );
   }
@@ -61,12 +76,14 @@ function ButtonIcon({ loading, leftIcon, iconSize, iconColor }: ButtonIconProps)
     !leftIcon.prototype?.isReactComponent &&
     leftIcon.length > 0
   ) {
-    return <View>{(leftIcon as (color: string) => ReactElement)(iconColor)}</View>;
+    return (
+      <View style={slotStyle}>{(leftIcon as (color: string) => ReactElement)(iconColor)}</View>
+    );
   }
 
   const Icon = leftIcon as ComponentType<{ color: string; size: number }>;
   return (
-    <View>
+    <View style={slotStyle}>
       <Icon color={iconColor} size={iconSize} />
     </View>
   );
@@ -101,15 +118,11 @@ const styles = StyleSheet.create((theme) => {
     md: {
       ...geometry.buttonMd,
     },
-    xs: {
-      ...geometry.buttonXs,
-    },
     sm: {
       ...geometry.buttonSm,
     },
-    lg: {
-      ...geometry.buttonLg,
-    },
+    iconOnlySm: geometry.buttonIconOnlySm,
+    iconOnlyMd: geometry.buttonIconOnlyMd,
     default: {
       backgroundColor: theme.colors.accent,
       borderColor: theme.colors.accent,
@@ -138,11 +151,11 @@ const styles = StyleSheet.create((theme) => {
     },
     text: {
       color: theme.colors.foreground,
-      ...geometry.buttonText,
-      fontWeight: theme.fontWeight.normal,
+      ...geometry.buttonTextMd,
+      fontWeight: theme.fontWeight.medium,
     },
-    textXs: {
-      ...geometry.buttonTextXs,
+    textSm: {
+      ...geometry.buttonTextSm,
     },
     textDefault: {
       color: theme.colors.accentForeground,
@@ -159,14 +172,21 @@ const styles = StyleSheet.create((theme) => {
   };
 });
 
+function shortcutToneFor(variant: ButtonVariant): ShortcutTone {
+  if (variant === "default") return "accent";
+  if (variant === "destructive") return "destructive";
+  return "neutral";
+}
+
 export function Button({
   children,
   variant = "secondary",
-  size = "md",
+  size: sizeProp,
   leftIcon,
   trailing,
   style,
   textStyle,
+  numberOfLines,
   disabled,
   loading = false,
   accessibilityRole,
@@ -176,15 +196,19 @@ export function Button({
   Omit<PressableProps, "style"> & {
     ref?: React.Ref<View>;
     variant?: ButtonVariant;
-    size?: ButtonSize;
+    size?: ControlSize | "xs";
     leftIcon?: LeftIcon;
     trailing?: ReactNode;
     style?: StyleProp<ViewStyle>;
     textStyle?: StyleProp<TextStyle>;
+    numberOfLines?: number;
     loading?: boolean;
   }
 >) {
   const [hovered, setHovered] = useState(false);
+  const containedSize = useContainedControlSize();
+  // OTTO(control-density): map legacy 28pt inline actions to the adaptive 28pt pointer control.
+  const size = sizeProp === "xs" ? "sm" : (sizeProp ?? containedSize ?? "md");
   const isDisabled = disabled || loading;
 
   let variantStyle: ViewStyle;
@@ -200,16 +224,9 @@ export function Button({
     variantStyle = styles.destructive;
   }
 
-  let sizeStyle: ViewStyle;
-  if (size === "xs") {
-    sizeStyle = styles.xs;
-  } else if (size === "sm") {
-    sizeStyle = styles.sm;
-  } else if (size === "lg") {
-    sizeStyle = styles.lg;
-  } else {
-    sizeStyle = styles.md;
-  }
+  const isIconOnly = children == null && leftIcon != null;
+  const sizeStyle = size === "sm" ? styles.sm : styles.md;
+  const iconOnlyStyle = size === "sm" ? styles.iconOnlySm : styles.iconOnlyMd;
   const isGhostHovered = hovered && variant === "ghost";
 
   const handleHoverIn = useCallback(() => setHovered(true), []);
@@ -219,18 +236,19 @@ export function Button({
     ({ pressed }: PressableStateCallbackType): StyleProp<ViewStyle> => [
       styles.base,
       sizeStyle,
+      isIconOnly ? iconOnlyStyle : null,
       variantStyle,
       pressed ? styles.pressed : null,
       isDisabled ? styles.disabled : null,
       style,
     ],
-    [sizeStyle, variantStyle, isDisabled, style],
+    [sizeStyle, isIconOnly, iconOnlyStyle, variantStyle, isDisabled, style],
   );
 
   const resolvedTextStyle = useMemo(
     () => [
       styles.text,
-      size === "xs" ? styles.textXs : null,
+      size === "sm" ? styles.textSm : null,
       variant === "default" ? styles.textDefault : null,
       variant === "destructive" ? styles.textDestructive : null,
       variant === "ghost" ? styles.textGhost : null,
@@ -244,6 +262,8 @@ export function Button({
     () => ({ ...accessibilityStateProp, disabled: isDisabled, busy: loading }),
     [accessibilityStateProp, isDisabled, loading],
   );
+
+  const shortcutTone = shortcutToneFor(variant);
 
   function resolveIconMapping() {
     if (variant === "default") {
@@ -268,14 +288,20 @@ export function Button({
       onHoverOut={handleHoverOut}
       style={pressableStyle}
     >
-      <ThemedButtonIcon
-        loading={loading}
-        leftIcon={leftIcon}
-        iconSize={buttonIconSize[size]}
-        uniProps={resolveIconMapping()}
-      />
-      {children != null ? <Text style={resolvedTextStyle}>{children}</Text> : null}
-      {trailing}
+      <ShortcutToneProvider tone={shortcutTone}>
+        <ThemedButtonIcon
+          loading={loading}
+          leftIcon={leftIcon}
+          iconSize={controlIconSize[size]}
+          uniProps={resolveIconMapping()}
+        />
+        {children != null ? (
+          <Text numberOfLines={numberOfLines} style={resolvedTextStyle}>
+            {children}
+          </Text>
+        ) : null}
+        {trailing}
+      </ShortcutToneProvider>
     </Pressable>
   );
 }

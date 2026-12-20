@@ -1,9 +1,10 @@
 import { useMemo, useState, useCallback, useEffect, type ReactElement } from "react";
 import { View, Text } from "react-native";
-import { useIsFocused } from "@react-navigation/native";
+import { useIsFocused } from "expo-router/react-navigation";
 import { router } from "expo-router";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { ChevronLeft, Import } from "lucide-react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import Import from "lucide-react-native/icons/import";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { MenuHeader } from "@/components/headers/menu-header";
@@ -16,7 +17,6 @@ import { type AgentHistoryHostError, useAgentHistory } from "@/hooks/use-agent-h
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useImportSession } from "@/hooks/use-import-session";
 import { useHosts } from "@/runtime/host-runtime";
-import { buildOpenProjectRoute } from "@/utils/host-routes";
 import { useHistoryToolbar } from "@/otto/history/history-toolbar"; // OTTO(history)
 
 /** Long enough that a typed word is one request, short enough to feel live. */
@@ -131,7 +131,8 @@ function SessionsScreenContent() {
   const showLoadError = isError && agents.length === 0;
 
   const handleBack = useCallback(() => {
-    router.navigate(buildOpenProjectRoute());
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
   }, []);
 
   const handleClearSearch = useCallback(() => setSearchInput(""), []);

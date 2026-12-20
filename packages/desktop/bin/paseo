@@ -21,15 +21,16 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)
 RESOURCES_DIR=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
 
 MACOS_DIR="${RESOURCES_DIR}/../MacOS"
-# OTTO(identity): the bundled app executables are named Otto.
-MACOS_HELPER_EXECUTABLE="${RESOURCES_DIR}/../Frameworks/Otto Helper.app/Contents/MacOS/Otto Helper"
+# OTTO(identity): use the signed plugin helper for the bundled CLI.
+MACOS_HELPER_EXECUTABLE="${RESOURCES_DIR}/../Frameworks/Otto Helper (Plugin).app/Contents/MacOS/Otto Helper (Plugin)"
 
-# macOS CLI invocations must enter Electron through the agent Helper. Launching
-# the main APPL executable here makes later daemon supervision inherit app UI
-# lifecycle behavior.
+# macOS CLI invocations must enter Electron through the Plugin Helper: it runs
+# as an LSUIElement agent (avoiding main APPL Dock/UI lifecycle inheritance)
+# and is the only helper signed with disable-library-validation so daemon and
+# forked plugin workers can load third-party native .node addons.
 if [ -d "${MACOS_DIR}" ]; then
   if [ ! -x "${MACOS_HELPER_EXECUTABLE}" ]; then
-    echo "Bundled Otto Helper executable not found at ${MACOS_HELPER_EXECUTABLE}" >&2
+    echo "Bundled Otto Helper (Plugin) executable not found at ${MACOS_HELPER_EXECUTABLE}" >&2
     exit 1
   fi
   APP_EXECUTABLE="${MACOS_HELPER_EXECUTABLE}"

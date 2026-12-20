@@ -1,3 +1,4 @@
+# OTTO(release): beta tags distribute through the existing TestFlight group only.
 name: Release iOS Beta
 
 on:
@@ -23,3 +24,4 @@ jobs:
       external_groups:
         - Paseo Beta
       submit_beta_review: true
+      wait_processing_timeout_seconds: 3600

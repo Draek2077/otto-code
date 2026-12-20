@@ -1,3 +1,4 @@
+import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
 import { subscriptionFixture } from "@/runtime/subscription-fixture";
 /**
  * @vitest-environment jsdom
@@ -9,7 +10,57 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PluginListItem, PluginLogEntry } from "@getpaseo/protocol/messages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HostPluginsPage } from "./plugins-page";
+// OTTO(settings): the gallery owns the list; actions and logs live on the plugin detail page.
+import { PluginGalleryPage } from "@/plugins/gallery/gallery-page";
+import { PluginActionsMenu } from "@/plugins/gallery/menus";
+import { usePluginActions } from "@/plugins/gallery/actions";
+import { usePluginList } from "@/plugins/plugin-list";
+
+vi.mock("react-native-keyboard-controller", async () => ({
+  KeyboardAwareScrollView: (await import("react-native")).ScrollView,
+}));
+vi.mock("@/contexts/toast-api-context", () => ({
+  useToast: () => ({ show: vi.fn(), error: vi.fn() }),
+}));
+vi.mock("@/plugins/registry", () => ({ useInstalledPlugins: () => [] }));
+vi.mock("@/plugins/gallery/queries", async () => {
+  const { usePluginList: useLivePluginList } = await import("@/plugins/plugin-list");
+  return {
+    useLivePluginList,
+    usePluginDirectory: () => ({ query: { data: undefined }, supported: false }),
+  };
+});
+vi.mock("@/plugins/gallery/browse-tab", () => ({
+  BrowseTab: () => <div data-testid="browse-tab" />,
+}));
+vi.mock("@/plugins/gallery/install-sheet", () => ({ InstallPluginSheet: () => null }));
+vi.mock("@/plugins/gallery/installed-tab", () => ({ InstalledTab: () => null }));
+vi.mock("@/plugins/gallery/plugins-off-alert", () => ({ PluginsOffAlert: () => null }));
+vi.mock("@/components/markdown/parser-ready", () => ({ preloadMarkdownParser: () => {} }));
+
+function PluginDetailActions({ serverId }: { serverId: string }) {
+  const installed = usePluginList(serverId).data?.[0];
+  const actions = usePluginActions(serverId);
+  const runAction = React.useCallback<
+    NonNullable<React.ComponentProps<typeof PluginActionsMenu>["onAction"]>
+  >(
+    (action) => {
+      if (installed) void actions.run(action, installed);
+    },
+    [actions, installed],
+  );
+  return installed ? (
+    <>
+      <span>{installed.id}</span>
+      <PluginActionsMenu
+        serverId={serverId}
+        plugin={installed}
+        pendingAction={actions.pending?.action}
+        onAction={runAction}
+      />
+    </>
+  ) : null;
+}
 
 void testI18n;
 
@@ -61,6 +112,7 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
 
 vi.mock("react-native-reanimated", () => ({
   default: { View: "div" },
+  useReducedMotion: () => true,
   FadeIn: { duration: () => undefined }, // OTTO(settings): opened plugin menus use this entrance.
   Keyframe: class {
     duration() {
@@ -129,7 +181,7 @@ function createClient() {
 
 type PluginClient = ReturnType<typeof createClient>;
 
-function renderPage(client: PluginClient | null): void {
+function renderPage(client: PluginClient | null, gallery = false): void {
   runtime.client = client as unknown as DaemonClient | null;
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -137,15 +189,23 @@ function renderPage(client: PluginClient | null): void {
       mutations: { retry: false },
     },
   });
+  const scopes = createActionScopeStore();
+  const actions = createActionRegistry({ scopes });
   const element: ReactElement = (
-    <QueryClientProvider client={queryClient}>
-      <HostPluginsPage serverId="host-a" />
-    </QueryClientProvider>
+    <ActionRegistryProvider actions={actions} scopes={scopes}>
+      <QueryClientProvider client={queryClient}>
+        {gallery ? (
+          <PluginGalleryPage serverId="host-a" />
+        ) : (
+          <PluginDetailActions serverId="host-a" />
+        )}
+      </QueryClientProvider>
+    </ActionRegistryProvider>
   );
   render(element);
 }
 
-describe("HostPluginsPage", () => {
+describe("Host plugin gallery and actions", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
     runtime.connected = true;
@@ -165,7 +225,7 @@ describe("HostPluginsPage", () => {
 
   it("renders the offline state", () => {
     runtime.connected = false;
-    renderPage(null);
+    renderPage(null, true);
 
     expect(screen.getByRole("alert").textContent).toContain("Plugin host is offline");
   });
@@ -173,7 +233,7 @@ describe("HostPluginsPage", () => {
   it("renders a catalog error and retries through the real query", async () => {
     const client = createClient();
     client.listPlugins.mockRejectedValueOnce(new Error("catalog exploded"));
-    renderPage(client);
+    renderPage(client, true);
 
     expect(await screen.findByText("Unable to load plugins")).toBeDefined();
     expect(screen.getByText("catalog exploded")).toBeDefined();
@@ -181,12 +241,12 @@ describe("HostPluginsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => expect(client.listPlugins).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText("No plugins configured")).toBeDefined();
+    expect(await screen.findByTestId("browse-tab")).toBeDefined();
   });
 
   it.each([
     ["reloadPlugin", "Reload"],
-    ["removePlugin", "Remove"],
+    ["removePlugin", "Uninstall"],
   ] as const)("runs %s from the plugin actions menu", async (method, action) => {
     const client = createClient();
     client.listPlugins.mockResolvedValue([plugin()]);

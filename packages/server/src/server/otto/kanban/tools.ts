@@ -179,6 +179,13 @@ export function createKanbanTools(host: Host, resolve: ResolveBinding): PaseoToo
     schema: S,
     run: (input: z.infer<S>) => Promise<unknown>,
   ): PaseoToolDefinition => ({
+    group: "plugin",
+    scope: "both",
+    permission: ["kanban_list_boards", "kanban_get_board", "kanban_get_create_options"].includes(
+      name,
+    )
+      ? "workspace.read"
+      : "workspace.write",
     name,
     description,
     inputSchema: schema,

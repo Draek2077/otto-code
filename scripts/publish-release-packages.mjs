@@ -1,3 +1,4 @@
+// OTTO(release): use the Otto stable and beta publishing pipeline on main.
 // Publishes Otto's npm packages. Run by .github/workflows/npm-publish.yml on a
 // release tag, through npm trusted publishing; never a local release step.
 //

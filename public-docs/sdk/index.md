@@ -3,14 +3,16 @@ title: TypeScript SDK
 description: Run Otto coding agents from a TypeScript program.
 nav: Overview
 order: 50
-category: TypeScript SDK
+category: Getting started
 ---
 
 <!-- OTTO(website): retain Otto public site and manual content. -->
 
 # TypeScript SDK
 
-`@otto-code/client` is a TypeScript library that drives a Otto daemon from your own program. You pick a provider and model, give an agent a prompt and a directory, and wait for the answer.
+The published package is `@otto-code/client`. It keeps the Paseo SDK export names so existing code can use the same types and client factory.
+
+`@otto-code/client` is a TypeScript library that drives an Otto daemon from your own program. You pick a provider and model, give an agent a prompt and a directory, and wait for the answer.
 
 The daemon does the work: it launches the provider CLI, keeps the session alive, and streams it to the Otto app. Your program is a client. Agents you create show up in Otto next to the ones you started by hand, and they stay there after your program exits.
 
@@ -32,9 +34,9 @@ It listens on `ws://127.0.0.1:6868/ws`.
 ## Run an agent
 
 ```ts
-import { createOttoClient } from "@otto-code/client";
+import { createPaseoClient } from "@otto-code/client";
 
-const client = createOttoClient({ url: "ws://127.0.0.1:6868/ws" });
+const client = createPaseoClient({ url: "ws://127.0.0.1:6868/ws" });
 await client.connect();
 
 const agent = await client.agents.create({

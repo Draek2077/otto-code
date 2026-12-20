@@ -22,7 +22,7 @@ function discoverDocsRoutes(): string[] {
         walk(full);
         continue;
       }
-      if (!entry.name.endsWith(".md")) continue;
+      if (!entry.name.endsWith(".md") || entry.name.endsWith(".zh-CN.md")) continue;
       const rel = path
         .relative(docsDir, full)
         .replace(/\.md$/, "")
@@ -115,14 +115,8 @@ export default defineConfig((): UserConfig => {
     },
     plugins: [
       cloudflare({ viteEnvironment: { name: "ssr" } }),
-      tsConfigPaths({
-        // Otto checks out git worktrees under `.claude/worktrees/`. Those are
-        // separate checkouts without `node_modules`, so their tsconfigs (e.g.
-        // expo-module-scripts/tsconfig.base extends) can't resolve and make
-        // tsconfck throw EXTENDS_RESOLVE during discovery. They're never part
-        // of this project's TS graph, so skip them entirely.
-        skip: (dir) => dir === ".claude",
-      }),
+      // OTTO(website): resolve site aliases without crawling generated server output or other checkouts.
+      tsConfigPaths({ projects: [path.join(__dirname, "tsconfig.json")] }),
       tanstackStart({
         router: {
           quoteStyle: "double",

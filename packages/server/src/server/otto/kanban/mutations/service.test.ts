@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -21,7 +22,7 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected mutation fixture root");
-    await rm(root, { recursive: true });
+    await removeTempDir(root);
   }
 });
 function intent(): BoardMutationIntent {
@@ -86,7 +87,7 @@ function board(): EditableBoard {
 }
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "kanban-mutation-"));
+  const root = await createTempDir(path.join(parent, "kanban-mutation-"), { cleanup: "manual" });
   roots.push(root);
   const state = {
     snapshot: board(),

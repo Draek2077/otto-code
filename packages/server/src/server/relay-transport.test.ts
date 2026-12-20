@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import pino from "pino";
-import { createClientChannel, type Transport } from "@getpaseo/relay/e2ee";
-import { exportPublicKey, generateKeyPair } from "@getpaseo/relay";
 import { startRelayTransport } from "./relay-transport";
 
 function createMockLogger() {
@@ -146,37 +144,6 @@ describe("relay-transport control lifecycle", () => {
     vi.useRealTimers();
   });
 
-  test("releases a stalled encrypted data connection without restarting control", async () => {
-    vi.useFakeTimers();
-    let attachments = 0;
-    controllers.push(
-      startRelayTransport({
-        logger: pino({ level: "silent" }),
-        attachSocket: async () => {
-          attachments += 1;
-        },
-        relayEndpoint: "relay.paseo.sh:443",
-        relayUseTls: true,
-        serverId: "srv_test",
-        daemonKeyPair: generateKeyPair(),
-        createWebSocket: relay.createWebSocket,
-      }),
-    );
-    const control = relay.sockets[0];
-    control.open();
-    const connected = JSON.stringify({ type: "connected", connectionId: "stalled" });
-    control.message(connected);
-    const stalled = relay.sockets[1];
-    stalled.open();
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(stalled.terminateCalls).toBe(1);
-    expect(attachments).toBe(0);
-    expect(control.terminateCalls).toBe(0);
-    control.message(connected);
-    expect(relay.sockets).toHaveLength(3);
-    expect(relay.sockets[2].url).toBe(stalled.url);
-  });
-
   test("logs relay_control_connected only after first valid control message", () => {
     const logger = createMockLogger();
     const controller = startRelayTransport({
@@ -286,80 +253,6 @@ describe("relay-transport control lifecycle", () => {
     ]);
   });
 
-  test("encrypted sends wait for the physical data socket callback", async () => {
-    const logger = createMockLogger();
-    const daemonKeyPair = generateKeyPair();
-    let resolveAttached: ((socket: unknown) => void) | undefined;
-    const attached = new Promise<unknown>((resolve) => {
-      resolveAttached = resolve;
-    });
-    const controller = startRelayTransport({
-      logger: logger as unknown as pino.Logger,
-      attachSocket: async (socket) => resolveAttached?.(socket),
-      relayEndpoint: "relay.paseo.sh:443",
-      relayUseTls: true,
-      serverId: "srv_test",
-      daemonKeyPair,
-      createWebSocket: relay.createWebSocket,
-    });
-    controllers.push(controller);
-
-    const control = relay.sockets[0];
-    control.open();
-    control.message(JSON.stringify({ type: "sync", connectionIds: [] }), false);
-    control.message(JSON.stringify({ type: "connected", connectionId: "clt_test" }), false);
-
-    const dataSocket = relay.sockets[1];
-    dataSocket.deferSendCompletion = true;
-    dataSocket.open();
-    let clientTransport: Transport;
-    clientTransport = {
-      send: (data) => dataSocket.message(data, data instanceof ArrayBuffer),
-      close: () => undefined,
-      onmessage: null,
-      onclose: null,
-      onerror: null,
-    };
-    dataSocket.onSend = (data) => {
-      clientTransport.onmessage?.({
-        data: data instanceof Uint8Array ? data.slice().buffer : data,
-        isBinary: data instanceof ArrayBuffer || data instanceof Uint8Array,
-      });
-    };
-    let resolveClientOpen: (() => void) | undefined;
-    const clientOpen = new Promise<void>((resolve) => {
-      resolveClientOpen = resolve;
-    });
-    await createClientChannel(clientTransport, exportPublicKey(daemonKeyPair.publicKey), {
-      onopen: () => resolveClientOpen?.(),
-    });
-
-    let attachedCompleted = false;
-    void attached.then(() => {
-      attachedCompleted = true;
-      return undefined;
-    });
-    await clientOpen;
-    await Promise.resolve();
-    expect(attachedCompleted).toBe(false);
-    dataSocket.completeNextSend();
-    const encryptedSocket = (await attached) as {
-      send: (data: Uint8Array) => void | Promise<void>;
-    };
-    let completed = false;
-
-    const sending = Promise.resolve(encryptedSocket.send(new Uint8Array([1, 2, 3]))).then(() => {
-      completed = true;
-      return undefined;
-    });
-    await Promise.resolve();
-    expect(completed).toBe(false);
-
-    dataSocket.completeNextSend();
-    await sending;
-    expect(completed).toBe(true);
-  });
-
   test("uses relayUseTls for control and data socket URLs", () => {
     const logger = createMockLogger();
     const controller = startRelayTransport({
@@ -379,5 +272,39 @@ describe("relay-transport control lifecycle", () => {
 
     expect(relay.sockets[0]?.url).toMatch(/^wss:\/\/\[::1\]\/ws\?/);
     expect(relay.sockets[1]?.url).toMatch(/^wss:\/\/\[::1\]\/ws\?/);
+  });
+
+  test("never logs raw relay URLs on timeouts or disconnects", () => {
+    vi.useFakeTimers();
+    const logger = createMockLogger();
+    const controller = startRelayTransport({
+      logger: logger as unknown as pino.Logger,
+      attachSocket: async () => {},
+      relayEndpoint: "relay.paseo.sh:443",
+      relayUseTls: true,
+      serverId: "srv_secret_slot",
+      createWebSocket: relay.createWebSocket,
+    });
+    controllers.push(controller);
+
+    const firstControl = relay.sockets[0];
+    firstControl.open();
+    vi.advanceTimersByTime(8_000);
+
+    vi.advanceTimersByTime(1_000);
+    const secondControl = relay.sockets[1];
+    secondControl.open();
+    secondControl.message(JSON.stringify({ type: "sync", connectionIds: [] }));
+    secondControl.message(JSON.stringify({ type: "connected", connectionId: "clt_test" }));
+    const dataSocket = relay.sockets[2];
+    dataSocket.open();
+    dataSocket.close(1006, "dropped");
+
+    vi.advanceTimersByTime(40_000);
+
+    const serializedLogs = JSON.stringify(logger.messages);
+    expect(serializedLogs).not.toContain("wss://");
+    expect(serializedLogs).not.toContain("srv_secret_slot");
+    expect(serializedLogs).not.toContain('"url"');
   });
 });

@@ -15,12 +15,12 @@ export function OttoProviderConfigurationAction({
   serverId: string;
   provider: string;
   hasModels: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const pluginId = "otto-openai-compatible-provider";
   const plugin = useInstalledPlugin(serverId, pluginId);
   const open = useCallback(() => {
-    onOpen();
+    onOpen?.();
     router.push(buildPluginSettingsRoute(serverId, pluginId, "connection"));
   }, [serverId, onOpen]);
   if (

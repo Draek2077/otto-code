@@ -190,8 +190,8 @@ test("change gating allows superseded workflow runs to cancel", () => {
   const ci = readFileSync(ciWorkflowPath, "utf8");
   assert.match(
     ci,
-    /^concurrency:\n  group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n  cancel-in-progress: true$/m,
-    "a newer push to any ref, main included, cancels the superseded run",
+    /^concurrency:\n  group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}$/m,
+    "a superseded PR run cancels and a main run finishes",
   );
   for (const workflowPath of [ciWorkflowPath, dockerWorkflowPath, nixWorkflowPath]) {
     const source = readFileSync(workflowPath, "utf8");
@@ -216,6 +216,8 @@ test("focused contracts stay inside existing required checks", () => {
   assert.match(server, /npm run test --workspace=@getpaseo\/server/);
   assert.ok(!jobs.has("hub-cli-contract"));
 
+  assert.match(desktop, /PASEO_WEB_PLATFORM=electron npx expo export --platform web/);
+  assert.match(desktop, /E2E_WEB_DIST_DIR: packages\/app\/dist/);
   assert.match(desktop, /test:e2e:renderer/);
   assert.match(desktop, /test:e2e:browser-tabs/);
   assert.match(desktop, /npm run test --workspace=@getpaseo\/desktop/);
@@ -268,6 +270,7 @@ test("PR routing declares stable behavior ownership", () => {
       "packages/desktop/**",
       "packages/app/src/desktop/**",
       "packages/app/src/otto/browser/**",
+      "packages/app/src/**/*.electron.{ts,tsx}",
       "packages/server/src/server/browser-tools/**",
       "packages/server/src/server/otto/preview/**",
       "packages/app/e2e/support/**",
@@ -279,15 +282,25 @@ test("PR routing declares stable behavior ownership", () => {
       "vendor/agent-flow/**",
       "packages/app/**",
       "packages/expo-two-way-audio/**",
+      "packages/react-native-enriched-markdown/**",
     ],
     sdk: [
       "packages/otto-brain/**",
       "packages/plugin/**",
       "plugin-examples/**",
       "public-docs/plugins/**",
+      "skills/paseo-plugin/**",
       "packages/client/**",
       "packages/highlight/**",
       "packages/protocol/**",
+      "packages/workflows/**",
+    ],
+    nix_hash: [
+      "package-lock.json",
+      "nix/**",
+      "flake.lock",
+      "scripts/fix-lockfile.mjs",
+      "scripts/update-nix.sh",
     ],
     browser: [
       "packages/otto-visualizer/**",
@@ -301,7 +314,7 @@ test("PR routing declares stable behavior ownership", () => {
       "packages/server/src/server/agent/providers/codex-app-server-agent.ts",
       "packages/server/src/server/agent/providers/claude/agent.ts",
       "packages/server/src/server/agent/plugin-provider.ts",
-      "packages/server/src/server/plugins/{index,plugin-process,plugin-process-protocol,runtime}.ts",
+      "packages/server/src/server/plugins/{index,managed-source,plugin-process,plugin-process-protocol,runtime}.ts",
       "packages/server/src/executable-resolution/**",
       "packages/plugin/src/server/provider.ts",
       "packages/app/src/!(desktop)/**",
@@ -312,9 +325,20 @@ test("PR routing declares stable behavior ownership", () => {
       "packages/app/index.ts",
       "packages/app/*config.{cjs,js,ts}",
       "packages/app/package.json",
+      "packages/react-native-enriched-markdown/**",
     ],
     relay: ["packages/relay/**"],
-    cli: ["packages/cli/**"],
+    website: [
+      "packages/website/**",
+      "packages/protocol/**",
+      "public-docs/**",
+      "CHANGELOG.md",
+      "CHANGELOG.zh-CN.md",
+      "README*.md",
+      "assets/brand/**",
+      "packages/app/assets/images/editor-apps/finder.png",
+    ],
+    cli: ["packages/cli/**", "packages/server/**", "packages/plugin/**", "plugins/**"],
   });
 });
 
@@ -346,16 +370,10 @@ test("browser and desktop tests have exclusive, directory-owned suites", () => {
   assert.ok(desktopSpecs.length > 0);
   assert.ok(browserSpecs.every((path) => path.startsWith("packages/app/e2e/browser/")));
   assert.ok(desktopSpecs.every((path) => path.startsWith("packages/desktop/e2e/")));
-  // OTTO(browser-actions): fork-owned Electron contributions stay separate from Paseo modules.
-  assert.ok(
-    electronModules.every(
-      (path) =>
-        path.startsWith("packages/app/src/desktop/") ||
-        path.startsWith("packages/app/src/otto/browser/") ||
-        path.startsWith("packages/app/src/otto/visualizer/") || // OTTO(visualizer): private guest has an explicit desktop owner.
-        path === "packages/app/src/otto/widgets/widget-frame.electron.tsx", // OTTO(widgets): the isolated widget guest has a desktop owner.
-    ),
-  );
+  // OTTO(browser-actions): Electron modules outside desktop/ must also trigger desktop CI.
+  assert.ok(electronModules.length > 0);
+  assert.ok(filters.desktop.includes("packages/app/src/**/*.electron.{ts,tsx}"));
+  assert.ok(filters.desktop.includes("packages/app/src/otto/browser/**"));
 
   const desktopPackage = JSON.parse(readFileSync(desktopPackagePath, "utf8"));
   assert.match(desktopPackage.scripts.test, /--exclude ["']e2e\/\*\*["']/);
@@ -380,6 +398,7 @@ test("browser and desktop tests have exclusive, directory-owned suites", () => {
     "packages/desktop/**",
     "packages/app/src/desktop/**",
     "packages/app/src/otto/browser/**",
+    "packages/app/src/**/*.electron.{ts,tsx}",
     "packages/server/src/server/browser-tools/**",
     "packages/server/src/server/otto/preview/**",
     "packages/app/e2e/support/**",
@@ -398,7 +417,7 @@ test("browser and desktop tests have exclusive, directory-owned suites", () => {
     "packages/server/src/server/agent/providers/codex-app-server-agent.ts",
     "packages/server/src/server/agent/providers/claude/agent.ts",
     "packages/server/src/server/agent/plugin-provider.ts",
-    "packages/server/src/server/plugins/{index,plugin-process,plugin-process-protocol,runtime}.ts",
+    "packages/server/src/server/plugins/{index,managed-source,plugin-process,plugin-process-protocol,runtime}.ts",
     "packages/server/src/executable-resolution/**",
     "packages/plugin/src/server/provider.ts",
     "packages/app/src/!(desktop)/**",
@@ -409,15 +428,24 @@ test("browser and desktop tests have exclusive, directory-owned suites", () => {
     "packages/app/index.ts",
     "packages/app/*config.{cjs,js,ts}",
     "packages/app/package.json",
+    "packages/react-native-enriched-markdown/**",
   ]);
 });
 
-test("packaging runs on main without allocating pull-request runners", () => {
+test("Docker publishes from tags and Nix verifies packaging changes on pull requests", () => {
   for (const workflowPath of [dockerWorkflowPath, nixWorkflowPath]) {
     const source = readFileSync(workflowPath, "utf8");
     const trigger = source.split("jobs:", 1)[0];
     assert.match(trigger, /push:\s*\n\s+branches: \[main\]/);
-    assert.doesNotMatch(trigger, /pull_request/);
+    if (workflowPath === nixWorkflowPath) {
+      assert.match(trigger, /pull_request:\s*\n\s+paths:/);
+      assert.match(trigger, /- "nix\/\*\*"/);
+      assert.match(trigger, /- "package-lock.json"/);
+      assert.match(source, /nix build/);
+    } else {
+      assert.doesNotMatch(trigger, /pull_request/);
+      assert.match(trigger, /tags:/);
+    }
     assert.doesNotMatch(source, /dorny\/paths-filter/);
   }
 });
@@ -426,7 +454,7 @@ test("desktop packaging smokes main pushes and only the pull requests that touch
   const source = readFileSync(new URL(".github/workflows/desktop-packages.yml", repoRoot), "utf8");
   const trigger = source.split("jobs:", 1)[0];
   assert.match(trigger, /push:\s*\n\s+branches: \[main\]/);
-  assert.match(trigger, /pull_request:\s*\n\s+branches: \[main\]\s*\n\s+paths:/);
+  assert.match(trigger, /pull_request:\s*\n\s+paths:/);
   assert.match(trigger, /- "packages\/desktop\/\*\*"/);
   assert.doesNotMatch(source, /dorny\/paths-filter/);
   for (const action of ["actions/checkout", "actions/setup-node", "actions/upload-artifact"]) {
@@ -462,12 +490,25 @@ test("stable iOS releases upload once and distribute to external testers before 
   assert.match(review, /bundle exec fastlane ios submit_review/);
 });
 
-test("eight Playwright shards share two-worker coverage", () => {
+test("eight Playwright shards share three-worker coverage", () => {
   const source = readFileSync(ciWorkflowPath, "utf8");
   const jobs = jobBlocks(source);
-  assert.equal(jobs.size, 21);
+  assert.equal(jobs.size, 24);
+  const webBundle = jobs.get("web-bundle")?.join("\n") ?? "";
+  assert.match(webBundle, /^    needs: changes$/m);
+  assert.match(
+    webBundle,
+    /cd packages\/app && PASEO_WEB_PROFILING=1 npx expo export --platform web/,
+  );
+  assert.match(webBundle, /name: e2e-build-outputs/);
   for (let shard = 1; shard <= 8; shard++) {
     const job = jobs.get(`playwright-${shard}`).join("\n");
+    assert.match(job, /^    needs: \[changes, web-bundle\]$/m);
+    assert.doesNotMatch(
+      job,
+      /needs\.web-bundle\.result == 'success'/,
+      "required Playwright checks must fail rather than skip when web-bundle fails",
+    );
     assert.match(job, new RegExp(`PLAYWRIGHT_SHARD: "${shard}/8"`));
     assert.match(job, new RegExp(`PLAYWRIGHT_ARTIFACT: "${shard}"`));
     assert.match(
@@ -476,7 +517,9 @@ test("eight Playwright shards share two-worker coverage", () => {
     );
   }
   const shared = jobs.get("playwright-1").join("\n");
-  assert.match(shared, /E2E_WORKERS: "2"/);
+  assert.match(shared, /if: \$\{\{ needs\.web-bundle\.result != 'success' \}\}/);
+  assert.match(shared, /E2E_WORKERS: "3"/);
+  assert.match(shared, /E2E_WEB_DIST_DIR: packages\/app\/dist/);
   const weights = /PWTEST_SHARD_WEIGHTS: "([\d:]+)"/.exec(shared)[1].split(":").map(Number);
   assert.equal(weights.length, 8);
   assert.ok(weights.every((weight) => weight > 0));
@@ -494,8 +537,7 @@ test("quality preserves commands and routes each domain independently after fail
   const commands = {
     format: ["npm run format:check"],
     quality: [
-      "npx --yes lockfile-lint --path package-lock.json --type npm --allowed-hosts npm --validate-https --validate-integrity",
-      "npm audit signatures",
+      "npm exec --no -- lockfile-lint --path package-lock.json --type npm --allowed-hosts npm --allowed-urls https://github.com/getpaseo/zod-aot/releases/download/v0.21.9-paseo.1/zod-aot-0.21.9-paseo.1.tgz --validate-https --validate-integrity",
       "npm run lint",
       "node --test scripts/oxlint/paseo-plugin.test.mjs",
     ],
@@ -507,8 +549,11 @@ test("quality preserves commands and routes each domain independently after fail
       "npm run test --workspace=@getpaseo/protocol",
       "npm run test --workspace=@getpaseo/client",
       "npm run test --workspace=@getpaseo/highlight",
+      "npm run build:workflows",
+      "npm run test --workspace=@getpaseo/workflows",
       "npm run typecheck:examples --workspace=@getpaseo/client",
     ],
+    nix_hash: ["./scripts/update-nix.sh --check"],
   };
   const checks = [...quality.matchAll(/        if: \$\{\{ (.+) \}\}\n        run: (.+)/g)];
   assert.deepEqual(
@@ -546,6 +591,13 @@ test("quality preserves commands and routes each domain independently after fail
   assert.equal(accepts(jobCondition, {}, { cancelled: true }), false);
 });
 
+test("plugin SDK tests run on real Windows", () => {
+  const sdk = jobBlocks(readFileSync(ciWorkflowPath, "utf8")).get("sdk-tests-windows").join("\n");
+  assert.match(sdk, /^    runs-on: windows-latest$/m);
+  assert.match(sdk, /run: npm run test --workspace=@getpaseo\/plugin$/m);
+  assert.doesNotMatch(sdk, /continue-on-error/);
+});
+
 test("Windows units and integration run independently with complete routed coverage", () => {
   const source = readFileSync(ciWorkflowPath, "utf8");
   const jobs = jobBlocks(source);
@@ -553,10 +605,11 @@ test("Windows units and integration run independently with complete routed cover
   const windows = jobs.get("server-tests-windows").join("\n");
   const integration = jobs.get("server-integration-windows").join("\n");
   assert.match(ubuntu, /run: npm run test --workspace=@getpaseo\/server/);
-  assert.match(windows, /run: npm run test:unit --workspace=@getpaseo\/server/);
+  assert.match(windows, /run: npm run test:unit --workspace=@getpaseo\/server -- --shard=2\/2/);
   assert.doesNotMatch(windows, /run: npm run test(?: |:integration)/);
+  assert.match(integration, /run: npm run test:unit --workspace=@getpaseo\/server -- --shard=1\/2/);
   assert.match(integration, /run: npm run test:integration --workspace=@getpaseo\/server/);
-  assert.doesNotMatch(integration, /test:unit|server_plugin_tests|server_hub_contract/);
+  assert.doesNotMatch(integration, /server_plugin_tests|server_hub_contract/);
   for (const job of [windows, integration]) {
     assert.match(job, /^    needs: changes$/m, "both phases become eligible independently");
     assert.match(job, /^    runs-on: windows-latest$/m);
@@ -586,17 +639,17 @@ test("Windows units and integration run independently with complete routed cover
   assert.equal(scripts.test, "npm run test:unit && npm run test:integration");
   assert.equal(scripts["test:unit"], 'vitest run --fileParallelism --exclude "**/*.e2e.test.ts"');
   const invocations = scripts["test:integration"].split(" && ");
-  // Each vitest start costs about half a minute on Windows, so the four
+  // Each vitest start costs about half a minute on Windows, so the
   // name-filtered files share one invocation and one combined filter.
   assert.equal(invocations.length, 2);
-  assert.ok(invocations.every((command) => command.startsWith("vitest run --maxWorkers=1 ")));
+  assert.ok(invocations.every((command) => command.startsWith("vitest run --fileParallelism ")));
   assert.doesNotMatch(invocations[0], / -t /);
   assert.equal(
     invocations[1],
-    'vitest run --maxWorkers=1 src/server/daemon-e2e/git-operations.e2e.test.ts src/server/session.create-agent-worktree-autoarchive.e2e.test.ts src/server/agent/providers/opencode-bridge.local.e2e.test.ts src/server/daemon-e2e/relay-transport.e2e.test.ts -t "merges into|creates a worktree and auto-archives both|versioned runtime|oversized attachments"',
+    'vitest run --fileParallelism src/server/agent/providers/omp/history.e2e.test.ts src/server/daemon-e2e/git-operations.e2e.test.ts src/server/session.create-agent-worktree-autoarchive.e2e.test.ts src/server/agent/providers/opencode-bridge.local.e2e.test.ts src/server/daemon-e2e/relay-transport.e2e.test.ts src/server/agent/agent-mcp.e2e.test.ts src/server/plugins/agent-tools.e2e.test.ts -t "agent MCP protocol negotiation|merges into|creates a worktree and auto-archives both|versioned runtime|oversized attachments|connected hosts|password-protected daemon refuses|replays selected OMP history|changes the launch wrap|negotiates protected endpoint security"',
   );
   const serverConfig = readFileSync(new URL("packages/server/vitest.config.ts", repoRoot), "utf8");
-  assert.doesNotMatch(serverConfig, /maxWorkers/);
+  assert.doesNotMatch(serverConfig, /maxWorkers:\s*1\b/);
 
   function condition(job) {
     return /    if: \$\{\{ (.+) \}\}/.exec(job)[1];
@@ -609,9 +662,10 @@ test("Windows units and integration run independently with complete routed cover
   }
   const unitCondition = condition(windows);
   const integrationCondition = condition(integration);
-  const unitStep = /      - name: Run server unit tests\n        if: \$\{\{ (.+) \}\}/.exec(
-    windows,
-  )[1];
+  const unitStep =
+    /      - name: Run server unit tests \(shard 2\/2\)\n        if: \$\{\{ (.+) \}\}/.exec(
+      windows,
+    )[1];
   const hubStep =
     /      - &server_hub_contract\n        name: Run Hub CLI\/daemon contract\n        if: \$\{\{ (.+) \}\}/.exec(
       ubuntu,
@@ -635,4 +689,11 @@ test("Windows units and integration run independently with complete routed cover
     assert.equal(selected(unitCondition, outputs, true), false);
     assert.equal(selected(integrationCondition, outputs, true), false);
   }
+});
+
+// OTTO(integration): a shallow checkout omits the upstream parent used by seams.mjs.
+test("the fork audit can read its recorded Paseo base", () => {
+  const changes = jobBlocks(readFileSync(ciWorkflowPath, "utf8")).get("changes").join("\n");
+  assert.match(changes, /uses: actions\/checkout@[\w.]+[^]*?fetch-depth: 0/);
+  assert.match(changes, /run: node scripts\/otto\/seams\.mjs --check/);
 });

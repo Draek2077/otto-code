@@ -16,7 +16,8 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { FloatingSurface, FloatingScrollView } from "@/components/ui/floating";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { Button } from "@/components/ui/button";
-import { getOverlayRoot, useOverlayLayer, useWebOverlayRegistration } from "@/lib/overlay-root";
+import { useOverlayRegistration, type KeyboardInputEvent } from "@/keyboard";
+import { getOverlayRoot, useOverlayLayer } from "@/lib/overlay-root";
 import { isWeb } from "@/constants/platform";
 import { BrowserHistoryModel } from "./history-model";
 
@@ -58,14 +59,16 @@ export function BrowserHistorySuggestions({
   );
   const retry = useCallback(() => model.search(query), [model, query]);
   const overlayKey = useCallback(
-    (event: KeyboardEvent) => {
+    (event: KeyboardInputEvent) => {
       if (event.key !== "Escape") return false;
       model.dismiss();
       return true;
     },
     [model],
   );
-  const setScope = useWebOverlayRegistration({
+  const { ref: setScope } = useOverlayRegistration({
+    name: "otto/browser-history",
+    keys: ["Escape"],
     active: visible,
     layer,
     onKeyDown: overlayKey,

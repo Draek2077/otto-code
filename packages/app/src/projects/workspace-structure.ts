@@ -1,5 +1,6 @@
 import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-store";
 import { projectDisplayNameFromProjectId } from "@/utils/project-display-name";
+import { compareNames, compareText } from "@/utils/collation";
 
 export interface WorkspaceStructureHostPlacement {
   projectOffline?: boolean; // OTTO(project-recovery): scoped to this host, never the whole group.
@@ -23,12 +24,22 @@ export interface WorkspaceStructureProject {
 
 export interface WorkspaceStructure {
   projects: WorkspaceStructureProject[];
+  /** Workspaces that belong to no project, across every host, in the active sort. */
+  unownedWorkspaceKeys: string[];
 }
 
 interface WorkspaceStructureSession {
   serverId: string;
   projects: Iterable<ProjectDescriptor>;
   workspaces: Iterable<WorkspaceDescriptor>;
+}
+
+export type WorkspaceSort = "manual" | "created" | "lastPrompt";
+
+interface WorkspaceSortItem {
+  workspaceName: string;
+  workspaceKey: string;
+  sortTime: number;
 }
 
 interface ProjectDraft {
@@ -39,13 +50,17 @@ interface ProjectDraft {
   projectKind: WorkspaceDescriptor["projectKind"];
   iconWorkingDir: string;
   hosts: Map<string, WorkspaceStructureHostPlacement>;
-  workspaces: Array<{ workspaceId: string; workspaceName: string; workspaceKey: string }>;
+  workspaces: WorkspaceSortItem[];
 }
 
-/** The single app boundary that turns host-local projects into grouped display projects. */
-export function buildWorkspaceStructureProjects(input: {
+/**
+ * The single app boundary that turns host-local projects into grouped display projects, and
+ * collects the workspaces that belong to no project into one list across hosts.
+ */
+export function buildWorkspaceStructure(input: {
   sessions: WorkspaceStructureSession[];
-}): WorkspaceStructureProject[] {
+  workspaceSort?: WorkspaceSort;
+}): WorkspaceStructure {
   const byProject = new Map<string, ProjectDraft>();
   const projectEntries: Array<{ serverId: string; project: ProjectDescriptor }> = [];
   const keyCountsByServer = new Map<string, Map<string, number>>();
@@ -80,19 +95,28 @@ export function buildWorkspaceStructureProjects(input: {
     );
   }
 
+  const unownedWorkspaces: WorkspaceSortItem[] = [];
   for (const session of input.sessions) {
     for (const workspace of session.workspaces) {
-      const viewKey = viewKeyByServerProjectId.get(session.serverId)?.get(workspace.projectId);
-      if (!viewKey) continue;
-      byProject.get(viewKey)?.workspaces.push({
-        workspaceId: workspace.id,
+      const item: WorkspaceSortItem = {
+        sortTime: workspaceSortTime(workspace, input.workspaceSort),
         workspaceName: workspace.name,
         workspaceKey: `${session.serverId}:${workspace.id}`,
-      });
+      };
+      if (workspace.projectId === null) {
+        unownedWorkspaces.push(item);
+        continue;
+      }
+      const viewKey = viewKeyByServerProjectId.get(session.serverId)?.get(workspace.projectId);
+      if (!viewKey) continue;
+      byProject.get(viewKey)?.workspaces.push(item);
     }
   }
+  const compareWorkspaces = input.workspaceSort
+    ? compareWorkspaceTimes
+    : compareWorkspaceStructureItems;
 
-  return Array.from(byProject.values())
+  const projects = Array.from(byProject.values())
     .map((draft) => ({
       viewKey: draft.viewKey,
       projectKey: draft.projectKey,
@@ -101,16 +125,20 @@ export function buildWorkspaceStructureProjects(input: {
       iconWorkingDir: draft.iconWorkingDir,
       hosts: Array.from(draft.hosts.values()),
       workspaceKeys: draft.workspaces
-        .sort(compareWorkspaceStructureItems)
+        .sort(compareWorkspaces)
         .map((workspace) => workspace.workspaceKey),
     }))
     .sort(
       (left, right) =>
-        left.projectName.localeCompare(right.projectName, undefined, {
-          numeric: true,
-          sensitivity: "base",
-        }) || left.viewKey.localeCompare(right.viewKey),
+        compareNames(left.projectName, right.projectName) ||
+        compareText(left.viewKey, right.viewKey),
     );
+  return {
+    projects,
+    unownedWorkspaceKeys: unownedWorkspaces
+      .sort(compareWorkspaces)
+      .map((workspace) => workspace.workspaceKey),
+  };
 }
 
 export function createProjectViewKey(
@@ -198,14 +226,25 @@ function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
   return value;
 }
 
-function compareWorkspaceStructureItems(
-  left: { workspaceId: string; workspaceName: string },
-  right: { workspaceId: string; workspaceName: string },
-): number {
+function compareWorkspaceStructureItems(left: WorkspaceSortItem, right: WorkspaceSortItem): number {
   return (
-    left.workspaceName.localeCompare(right.workspaceName, undefined, {
-      numeric: true,
-      sensitivity: "base",
-    }) || left.workspaceId.localeCompare(right.workspaceId, undefined, { sensitivity: "base" })
+    compareNames(left.workspaceName, right.workspaceName) ||
+    compareText(left.workspaceKey, right.workspaceKey)
   );
+}
+
+export function workspaceSortTime(
+  workspace: Pick<WorkspaceDescriptor, "createdAt" | "lastUserMessageAt">,
+  sort: WorkspaceSort | undefined,
+): number {
+  if (!sort) return 0;
+  const time =
+    sort === "lastPrompt"
+      ? (workspace.lastUserMessageAt ?? workspace.createdAt)
+      : workspace.createdAt;
+  return time?.getTime() ?? 0;
+}
+
+function compareWorkspaceTimes(left: WorkspaceSortItem, right: WorkspaceSortItem): number {
+  return right.sortTime - left.sortTime || left.workspaceKey.localeCompare(right.workspaceKey);
 }

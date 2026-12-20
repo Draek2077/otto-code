@@ -8,7 +8,9 @@ import { createScheduleApi } from "./api";
 import { ScheduleEditor } from "./editor";
 import { createScheduleSources } from "./sources";
 
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
 vi.mock("@/components/ui/switch", () => ({
   Switch: ({

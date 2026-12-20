@@ -1,3 +1,5 @@
+import { stripLinuxDesktopRuntimeEnv } from "./paseo-env.js";
+
 // Daemon configuration inputs. General provider credentials and executable/runtime
 // controls remain available to managed launches and their agent processes.
 export const DAEMON_SETTING_ENV_KEYS = [
@@ -35,6 +37,8 @@ export const DAEMON_SETTING_ENV_KEYS = [
   "PASEO_RELAY_PUBLIC_ENDPOINT",
   "PASEO_RELAY_PUBLIC_USE_TLS",
   "PASEO_RELAY_USE_TLS",
+  // COMPAT(serviceProxyRemoved): added in v0.19.0, remove after 2027-06-01.
+  // Kept here so startup deprecation checks can detect and warn on legacy env vars.
   "PASEO_SERVICE_PROXY_ENABLED",
   "PASEO_SERVICE_PROXY_LISTEN",
   "PASEO_SERVICE_PROXY_PUBLIC_BASE_URL",
@@ -79,14 +83,23 @@ export function daemonLaunchEnvironment(input: {
   home: string;
   mode: "managed" | "deployment";
   desktopManaged?: boolean;
+  platform?: NodeJS.Platform;
 }): NodeJS.ProcessEnv {
   const env = { ...input.env };
+  // OTTO(environment): the worker applies OTTO_* aliases on entry. Exclude both
+  // spellings so inherited overrides cannot come back after managed launch.
+  const dropSetting = (key: string) => {
+    delete env[key];
+    if (key.startsWith("PASEO_")) delete env["OTTO_" + key.slice(6)];
+  };
   if (input.mode === "managed") {
-    for (const key of DAEMON_SETTING_ENV_KEYS) delete env[key];
+    for (const key of DAEMON_SETTING_ENV_KEYS) dropSetting(key);
   }
-  delete env.PASEO_HOST;
-  delete env.PASEO_DESKTOP_MANAGED;
+  dropSetting("PASEO_HOST");
+  dropSetting("PASEO_DESKTOP_MANAGED");
+  stripLinuxDesktopRuntimeEnv(env, { platform: input.platform });
   env.PASEO_HOME = input.home;
+  env.OTTO_HOME = input.home; // OTTO(environment): keep children on the selected home.
   if (input.desktopManaged) env.PASEO_DESKTOP_MANAGED = "1";
   return env;
 }

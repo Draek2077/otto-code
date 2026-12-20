@@ -1,10 +1,9 @@
-import { useMemo, useState, useCallback, useId } from "react";
+import { useEffect, useMemo, useState, useCallback, useId } from "react";
 import { Image, View, Text } from "react-native";
 import Svg, { Defs, Pattern, Rect, SvgXml } from "react-native-svg";
 import { Buffer } from "buffer";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
-import type { ExplorerFile } from "@/stores/session-store";
 import { ZoomableViewport } from "@/components/zoomable-viewport";
 import { ZoomableImage } from "@/components/zoomable-viewport/image";
 import { readImageDimensions } from "./image-dimensions";
@@ -15,23 +14,39 @@ const background = (theme: Theme) => ({ fill: theme.colors.surface0 });
 const square = (theme: Theme) => ({ fill: theme.colors.surface2 });
 /** Preserve Paseo's native pinch, web wheel/pan and toolbar. Otto contributes
  * header-derived dimensions, natural-size fitting and an image-only checker. */
-export function EditorImagePreview({ uri, file }: { uri: string; file: ExplorerFile }) {
+export function EditorImagePreview({ uri, mimeType }: { uri: string; mimeType: string }) {
   const id = useId().replaceAll(":", "");
   const source = useMemo(() => ({ uri }), [uri]);
-  const svg = useMemo(
+  // The file handle owns the URL. Decode native data URLs once and ask the
+  // platform for dimensions when the handle supplied a blob or local URL.
+  const bytes = useMemo(
     () =>
-      isNative && file.mimeType === "image/svg+xml" && file.encoding === "base64" && file.content
-        ? Buffer.from(file.content, "base64").toString("utf8")
+      uri.startsWith("data:") && uri.includes(";base64,")
+        ? Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64")
         : null,
-    [file.mimeType, file.encoding, file.content],
+    [uri],
   );
-  const size = useMemo(
-    () =>
-      file.content && file.encoding === "base64"
-        ? readImageDimensions(Buffer.from(file.content, "base64"), file.mimeType)
-        : null,
-    [file.content, file.encoding, file.mimeType],
+  const svg = isNative && mimeType === "image/svg+xml" && bytes ? bytes.toString("utf8") : null;
+  const intrinsic = useMemo(
+    () => (bytes ? readImageDimensions(bytes, mimeType) : null),
+    [bytes, mimeType],
   );
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (intrinsic) return;
+    let active = true;
+    Image.getSize(
+      uri,
+      (width, height) => {
+        if (active && width > 0 && height > 0) setMeasured({ width, height });
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [uri, intrinsic]);
+  const size = intrinsic ?? measured;
   const fit = useMemo(
     () => (size ? { maxWidth: size.width, maxHeight: size.height } : undefined),
     [size],

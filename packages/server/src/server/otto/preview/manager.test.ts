@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test, vi } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { PreviewManager, type PreviewProcess } from "./manager.js";
@@ -11,11 +12,13 @@ const managers: PreviewManager[] = [];
 afterEach(async () => {
   for (const manager of managers.splice(0)) await manager.close().catch(() => {});
   vi.useRealTimers();
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 const entry = { name: "web", runtimeExecutable: "npm", runtimeArgs: ["run", "dev"], port: 8200 };
 async function fixture(port = 8200) {
-  const cwd = await mkdtemp(path.join(os.tmpdir(), "otto-preview-manager-"));
+  const cwd = await createTempDir(path.join(os.tmpdir(), "otto-preview-manager-"), {
+    cleanup: "manual",
+  });
   roots.push(cwd);
   await mkdir(path.join(cwd, ".claude"));
   const file = path.join(cwd, ".claude", "launch.json");

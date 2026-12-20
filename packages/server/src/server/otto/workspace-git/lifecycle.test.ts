@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test, vi } from "vitest";
@@ -22,13 +23,15 @@ const scope = { hostId: "host", projectId: "project" };
 afterEach(async () => {
   for (const root of created.splice(0)) {
     if (!root.startsWith(temporary)) throw new Error("Fixture boundary");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const scratch = await mkdtemp(path.join(temporary, "worktree-lifecycle-"));
+  const scratch = await createTempDir(path.join(temporary, "worktree-lifecycle-"), {
+    cleanup: "manual",
+  });
   created.push(scratch);
   const root = await realpath(scratch);
   const archivedPath = path.join(root, "archived");
@@ -84,7 +87,7 @@ async function fixture() {
     serverId: () => "host",
     paseoHome: root,
     workspaceRegistry: {
-      list: async () => [...records.values()],
+      listAll: async () => [...records.values()],
       get: async (id) => records.get(id) ?? null,
     },
     projectRegistry: {

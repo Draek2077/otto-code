@@ -165,7 +165,7 @@ export async function dispatchSuggestion(host: SuggestedTaskHost, method: string
       worktree: selection.mode === "worktree" ? { action: "branch-off" } : undefined,
       initialPrompt: text,
       promptFailure: "log",
-      notifyOnFinish: selection.mode !== "subagent",
+      subscribe: selection.mode !== "subagent",
     });
     return {
       action: "open",

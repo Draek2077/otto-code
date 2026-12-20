@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
@@ -12,12 +13,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected project metadata fixture cleanup");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "project-metadata-"));
+  const root = await createTempDir(path.join(parent, "project-metadata-"), { cleanup: "manual" });
   roots.push(root);
   const file = path.join(root, "projects.json");
   const project = createPersistedProjectRecord({
@@ -224,7 +225,9 @@ it("preserves an external registry edit observed during store-retention preparat
 
 it("allows defaults for a genuinely new host but refuses an existing empty or corrupt project registry", async () => {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "project-defaults-empty-"));
+  const root = await createTempDir(path.join(parent, "project-defaults-empty-"), {
+    cleanup: "manual",
+  });
   roots.push(root);
   const file = path.join(root, "projects.json");
   const registry = new FileBackedProjectRegistry(file, pino({ level: "silent" }));

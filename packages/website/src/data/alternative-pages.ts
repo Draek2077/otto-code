@@ -1,3 +1,4 @@
+// OTTO(website): Load English Otto content without the Paseo translation catalog.
 export interface AlternativePage {
   slug: string;
   name: string;

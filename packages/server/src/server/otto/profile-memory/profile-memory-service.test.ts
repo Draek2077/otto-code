@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pino from "pino";
@@ -28,7 +29,7 @@ let roster: AgentProfile[];
 let service: ProfileMemoryService;
 
 beforeEach(async () => {
-  root = await mkdtemp(path.join(tmpdir(), "otto-memory-service-"));
+  root = await createTempDir(path.join(tmpdir(), "otto-memory-service-"), { cleanup: "manual" });
   store = new ProfileMemoryStore(root);
   roster = [personality()];
   service = new ProfileMemoryService({
@@ -42,7 +43,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
+  await removeTempDir(root);
 });
 
 describe("isProfileMemoryEnabled", () => {

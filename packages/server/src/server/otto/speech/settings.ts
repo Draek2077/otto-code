@@ -8,7 +8,7 @@ import {
   LocalSttModelIdSchema,
   LocalTtsModelIdSchema,
 } from "../../speech/providers/local/models.js";
-import { localTtsLayout, localTtsSpeaker, localTtsVoices } from "./model-catalog.js";
+import { defaultLocalTtsSpeaker, localTtsSpeaker, localTtsVoices } from "./model-catalog.js";
 import { readPreservedSpeechSelection, restoreSpeechSelection } from "./selection.js";
 
 export function speechRevision(persisted: PersistedConfig, home: string): string {
@@ -64,7 +64,7 @@ function readStt(
     provider,
     localModel,
     selected?.model,
-    resolved.openai?.stt?.model,
+    (role === "dictation" ? resolved.openai?.dictationStt : resolved.openai?.stt)?.model,
   );
   return { provider, model, language: resolved.speech.sttLanguages?.[role] ?? "en" };
 }
@@ -87,7 +87,9 @@ function readLocalTts(
     local?.voiceTts ?? selected?.model ?? DEFAULT_LOCAL_TTS_MODEL,
   );
   const speaker =
-    local?.voiceTtsSpeakerId ?? selected?.speakerId ?? localTtsLayout(model).defaultSpeakerId;
+    local?.voiceTtsSpeakerId ??
+    (selected?.provider === "local" ? selected.speakerId : undefined) ??
+    defaultLocalTtsSpeaker(model);
   return {
     provider: "local",
     model,
@@ -104,14 +106,26 @@ function readCloudTts(
   return {
     provider: "openai",
     model: cloud?.model ?? selected?.model ?? "tts-1",
-    voice: cloud?.voice ?? selected?.voice ?? "alloy",
+    voice:
+      cloud?.voice ?? (selected?.provider === "openai" ? selected.voice : undefined) ?? "alloy",
     speed: cloud?.speed ?? selected?.speed ?? 1,
   };
 }
+function connectionFor(persisted: PersistedConfig, endpoint: "stt" | "tts") {
+  const features = persisted.features;
+  const voice = features?.voiceMode?.[endpoint];
+  if (voice?.provider === "openai") return voice;
+  const dictation = features?.dictation?.stt;
+  if (endpoint === "stt" && dictation?.provider === "openai") return dictation;
+  const saved = persisted.providers?.ottoSpeech;
+  if (endpoint === "stt") return saved?.voiceStt ?? saved?.dictationStt ?? saved?.stt;
+  return saved?.tts;
+}
+
 function readUrl(persisted: PersistedConfig, env: NodeJS.ProcessEnv, endpoint: "stt" | "tts") {
-  const provider = persisted.providers?.openai;
+  const provider = persisted.providers?.ottoSpeech;
   const values = [
-    provider?.[endpoint]?.baseUrl,
+    connectionFor(persisted, endpoint)?.baseUrl,
     env[endpoint === "stt" ? "OPENAI_STT_BASE_URL" : "OPENAI_TTS_BASE_URL"],
     provider?.baseUrl,
     env.OPENAI_BASE_URL,
@@ -124,8 +138,8 @@ export function speechCredential(
   env: NodeJS.ProcessEnv,
   endpoint: "stt" | "tts",
 ) {
-  const openai = persisted.providers?.openai;
-  const stored = Boolean(openai?.[endpoint]?.apiKey?.trim());
+  const openai = persisted.providers?.ottoSpeech;
+  const stored = Boolean(connectionFor(persisted, endpoint)?.apiKey?.trim());
   if (stored) return { stored, effectiveSource: "stored" as const };
   if (env[endpoint === "stt" ? "OPENAI_STT_API_KEY" : "OPENAI_TTS_API_KEY"]?.trim())
     return { stored, effectiveSource: "environment" as const };
@@ -180,82 +194,168 @@ export function patchSpeechSettings(input: {
   const features = (result.features ??= {});
   const dictation = (features.dictation ??= {});
   const voice = (features.voiceMode ??= {});
-  const dt = (dictation.stt ??= {});
-  const vs = (voice.stt ??= {});
-  const vt = (voice.tts ??= {});
-  const td = (voice.turnDetection ??= {});
-  const set = <T, K extends keyof T>(
-    target: T,
-    key: K,
-    value: T[K],
-    before: T[K],
-    path: string,
-  ) => {
-    if (value === before) return;
+  const inactive = { ...result.providers?.ottoSpeech };
+  function changed<T>(path: string, value: T, before: T) {
+    if (value === before) return false;
     if (input.overrides.includes(path))
       throw new Error("This speech setting is controlled by the host environment.");
-    target[key] = value;
-  };
-  set(
-    dictation,
-    "enabled",
-    next.dictation.enabled,
-    previous.dictation.enabled,
-    "features.dictation.enabled",
-  );
-  set(voice, "enabled", next.voice.enabled, previous.voice.enabled, "features.voiceMode.enabled");
-  for (const key of ["provider", "model", "language"] as const) {
-    set(dt, key, next.dictation[key], previous.dictation[key], `features.dictation.stt.${key}`);
-    set(vs, key, next.voice.stt[key], previous.voice.stt[key], `features.voiceMode.stt.${key}`);
+    return true;
   }
-  set(
-    td,
-    "provider",
-    next.voice.turnDetection,
-    previous.voice.turnDetection,
-    "features.voiceMode.turnDetection.provider",
-  );
-  for (const key of ["provider", "model", "speed"] as const)
-    set(vt, key, next.voice.tts[key], previous.voice.tts[key], `features.voiceMode.tts.${key}`);
-  const newTts = next.voice.tts;
-  if (newTts.provider === "local") {
-    const sid = localTtsSpeaker(LocalTtsModelIdSchema.parse(newTts.model), newTts.voice);
-    const old = previous.voice.tts;
-    const before =
-      old.provider === "local"
-        ? localTtsSpeaker(LocalTtsModelIdSchema.parse(old.model), old.voice)
-        : undefined;
-    set(vt, "speakerId", sid, before, "features.voiceMode.tts.speakerId");
-  } else
-    set(
-      vt,
-      "voice",
-      newTts.voice,
-      previous.voice.tts.provider === "openai" ? previous.voice.tts.voice : undefined,
-      "features.voiceMode.tts.voice",
+  if (changed("features.dictation.enabled", next.dictation.enabled, previous.dictation.enabled))
+    dictation.enabled = next.dictation.enabled;
+  if (changed("features.voiceMode.enabled", next.voice.enabled, previous.voice.enabled))
+    voice.enabled = next.voice.enabled;
+  if (
+    changed(
+      "features.voiceMode.turnDetection.provider",
+      next.voice.turnDetection,
+      previous.voice.turnDetection,
+    )
+  )
+    voice.turnDetection = { ...voice.turnDetection, provider: next.voice.turnDetection };
+
+  // Leave unrelated per-site keys and URLs alone. Only an explicit edit of the
+  // shared Otto endpoint should change both configured recognition sites.
+  interface Connection {
+    baseUrl?: string;
+    apiKey?: string;
+  }
+  function connection(kind: "stt" | "tts", current?: Connection) {
+    const url = kind === "stt" ? "sttBaseUrl" : "ttsBaseUrl";
+    const intent = input.credentials[kind];
+    const value = credentialPatch(
+      current ? { apiKey: current.apiKey, baseUrl: current.baseUrl } : undefined,
+      intent,
     );
-  const provider = ((result.providers ??= {}).openai ??= {});
-  for (const endpoint of ["stt", "tts"] as const) {
-    const value = credentialPatch(provider[endpoint], input.credentials[endpoint]);
-    const urlKey = endpoint === "stt" ? "sttBaseUrl" : "ttsBaseUrl";
-    if (next.openai[urlKey] !== previous.openai[urlKey]) value.baseUrl = next.openai[urlKey];
-    provider[endpoint] = value;
+    if (next.openai[url] !== previous.openai[url]) value.baseUrl = next.openai[url];
+    return value;
   }
+  function updateDormantConnections() {
+    for (const kind of ["stt", "tts"] as const) {
+      const url = kind === "stt" ? "sttBaseUrl" : "ttsBaseUrl";
+      if (input.credentials[kind].kind === "keep" && next.openai[url] === previous.openai[url])
+        continue;
+      inactive[kind] = connection(kind, inactive[kind]);
+      if (kind === "stt") {
+        for (const key of ["dictationStt", "voiceStt"] as const) {
+          if (inactive[key]) inactive[key] = connection(kind, inactive[key]);
+        }
+      }
+    }
+  }
+  updateDormantConnections();
+  function restore(kind: "stt" | "tts") {
+    const saved = inactive[kind];
+    const apiKey = saved?.apiKey ?? inactive.apiKey;
+    const baseUrl = saved?.baseUrl ?? inactive.baseUrl;
+    return connection(kind, {
+      ...(apiKey ? { apiKey } : {}),
+      ...(baseUrl ? { baseUrl } : {}),
+    });
+  }
+  function recognitionFields(model?: string, language?: string) {
+    return { ...(model ? { model } : {}), ...(language ? { language } : {}) };
+  }
+  function recognition(
+    role: "dictation" | "voiceMode",
+    target: typeof dictation.stt,
+    selected: SpeechSettings["voice"]["stt"],
+    prior: SpeechSettings["voice"]["stt"],
+  ): typeof dictation.stt {
+    const path = "features." + role + ".stt.";
+    const switched = changed(path + "provider", selected.provider, prior.provider);
+    const modelChanged = changed(path + "model", selected.model, prior.model);
+    const languageChanged = changed(path + "language", selected.language, prior.language);
+    const confidence = role === "dictation" ? "dictationConfidence" : "voiceConfidence";
+    const site = role === "dictation" ? "dictationStt" : "voiceStt";
+    if (!target && !switched && !modelChanged && !languageChanged && selected.provider === "local")
+      return;
+    const model = modelChanged ? selected.model : target?.model;
+    const language = languageChanged ? selected.language : target?.language;
+    const fields = recognitionFields(model, language);
+    if (selected.provider === "local") {
+      if (target?.provider === "openai") {
+        if (target.confidenceThreshold !== undefined)
+          inactive[confidence] = target.confidenceThreshold;
+        // A dictation key must never follow another site's URL when local speech is toggled.
+        inactive[site] = connection("stt", target);
+      }
+      return { provider: "local", ...fields };
+    }
+    if (target?.provider === "openai")
+      return {
+        provider: "openai",
+        ...connection("stt", target),
+        ...fields,
+        confidenceThreshold: target.confidenceThreshold,
+      };
+    const saved = inactive[site] ?? restore("stt");
+    delete inactive[site];
+    return { provider: "openai", ...saved, ...fields, confidenceThreshold: inactive[confidence] };
+  }
+  dictation.stt = recognition("dictation", dictation.stt, next.dictation, previous.dictation);
+  voice.stt = recognition("voiceMode", voice.stt, next.voice.stt, previous.voice.stt);
+  function synthesis() {
+    const selected = next.voice.tts;
+    const prior = previous.voice.tts;
+    const current = voice.tts;
+    const path = "features.voiceMode.tts.";
+    const switched = changed(path + "provider", selected.provider, prior.provider);
+    const modelChanged = changed(path + "model", selected.model, prior.model);
+    const speedChanged = changed(path + "speed", selected.speed, prior.speed);
+    const voiceChanged = changed(
+      path + (selected.provider === "local" ? "speakerId" : "voice"),
+      selected.voice,
+      prior.voice,
+    );
+    const newSpeaker = switched || voiceChanged || modelChanged;
+    if (!current && !newSpeaker && !speedChanged && selected.provider === "local") return;
+    const model = modelChanged ? selected.model : current?.model;
+    const speed = speedChanged ? selected.speed : current?.speed;
+    const fields = { ...(model ? { model } : {}), ...(speed !== undefined ? { speed } : {}) };
+    if (selected.provider === "local") {
+      voice.tts = { provider: "local", ...fields, ...localSpeaker(current, newSpeaker) };
+    } else {
+      voice.tts = {
+        provider: "openai",
+        ...fields,
+        ...cloudSpeaker(current, switched || voiceChanged),
+      };
+    }
+  }
+  function localSpeaker(current: typeof voice.tts, changedSpeaker: boolean) {
+    if (current?.provider === "openai") {
+      if (current.voice) inactive.voice = current.voice;
+      inactive.tts = connection("tts", current);
+    }
+    const selected = next.voice.tts;
+    if (changedSpeaker) {
+      return {
+        speakerId: localTtsSpeaker(LocalTtsModelIdSchema.parse(selected.model), selected.voice),
+      };
+    }
+    return current?.provider === "local" && current.speakerId !== undefined
+      ? { speakerId: current.speakerId }
+      : {};
+  }
+  function cloudSpeaker(current: typeof voice.tts, changedSpeaker: boolean) {
+    if (current?.provider === "local" && current.speakerId !== undefined)
+      inactive.speakerId = current.speakerId;
+    const cloud = current?.provider === "openai" ? current : undefined;
+    const speaker = changedSpeaker ? next.voice.tts.voice : cloud?.voice;
+    return {
+      ...(cloud ? connection("tts", cloud) : restore("tts")),
+      ...(speaker ? { voice: speaker } : {}),
+    };
+  }
+  synthesis();
+  if (Object.keys(inactive).length) (result.providers ??= {}).ottoSpeech = inactive;
+  else if (result.providers) delete result.providers.ottoSpeech;
   PersistedConfigSchema.parse(result);
   return result;
 }
 
 function validateSpeechSettings(next: SpeechSettings) {
-  if (
-    next.dictation.enabled &&
-    next.voice.enabled &&
-    next.dictation.provider === "openai" &&
-    next.voice.stt.provider === "openai" &&
-    next.dictation.model !== next.voice.stt.model
-  )
-    throw new Error(
-      "Dictation and live voice share this OpenAI recognition endpoint. Select the same API model for both.",
-    );
   endpointUrl(next.openai.sttBaseUrl);
   endpointUrl(next.openai.ttsBaseUrl);
   for (const selection of [next.dictation, next.voice.stt]) {

@@ -43,6 +43,9 @@ export class GoogleConnectorTools {
     if (!service) throw new ConnectorError("validation", "This is not a native Google connector.");
     return googleConnectorTools(service).map(
       (tool): GoogleTool => ({
+        group: "plugin",
+        scope: "both",
+        permission: reads.has(tool.name) ? "workspace.read" : "workspace.write",
         originalName: tool.name,
         readOnly: reads.has(tool.name),
         annotations: { readOnlyHint: reads.has(tool.name) },

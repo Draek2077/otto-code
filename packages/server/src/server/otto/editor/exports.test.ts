@@ -1,12 +1,13 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { EditorExports } from "./exports.js";
 it("creates idempotent exports beside the owning source without overwriting an existing file or the source", async () => {
   const base = path.resolve("../../.tmp/editor-export-fixtures");
   await mkdir(base, { recursive: true });
-  const root = await mkdtemp(path.join(base, "root-")),
+  const root = await createTempDir(path.join(base, "root-"), { cleanup: "manual" }),
     file = path.join(root, "guide.md");
   const exports = new EditorExports();
   try {
@@ -46,6 +47,6 @@ it("creates idempotent exports beside the owning source without overwriting an e
       exports.write("client", { ...request, operationId: randomUUID() }, () => false),
     ).rejects.toThrow("canceled");
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });

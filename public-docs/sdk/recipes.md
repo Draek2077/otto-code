@@ -2,8 +2,8 @@
 title: SDK recipes
 description: Complete patterns for issue integrations, parallel review, resident agents, and safe temporary-agent cleanup.
 nav: Recipes
-order: 57
-category: TypeScript SDK
+order: 56
+category: Guides
 ---
 
 <!-- OTTO(website): retain Otto public site and manual content. -->

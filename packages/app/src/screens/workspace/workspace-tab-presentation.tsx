@@ -1,26 +1,22 @@
+import type { Theme } from "@/styles/theme";
+import { StatusIcon } from "@/components/status-icon";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
-import { Check, CircleAlert } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import invariant from "tiny-invariant";
-import { ensurePanelsRegistered } from "@/panels/register-panels";
 import { getPanelRegistration, type PanelIconProps } from "@/panels/panel-registry";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import type { SurfaceBackdrop } from "@/styles/surface-backdrop";
-import { getStatusDotColor } from "@/utils/status-dot-color";
-import { StatusRing } from "@/components/status-ring";
-import { getStatusRingOffset } from "@/components/status-ring/geometry";
-import {
-  STATUS_INDICATOR_ALERT_SIZE,
-  STATUS_INDICATOR_DOT_SIZE,
-} from "@/utils/status-indicator-geometry";
-import type { Theme } from "@/styles/theme";
+import { buildDraftStoreKey } from "@/stores/draft-keys";
+import { hasUnsavedDraft, useDraftStore } from "@/stores/draft-store";
 import { usePanelInstanceAttributes } from "@/panels/panel-instance-attributes";
 import { ChatTabIcon } from "@/otto/chat/identity/tab-icon"; // OTTO(chat-identity): released status artwork, without changing descriptors.
 import { useChatProfileColors } from "@/otto/chat/identity/use-profile-colors";
 import type { SpinnerColors } from "@/otto/chat/identity/palette";
+import type { WorkspaceRef } from "@/workspace/ref";
 
 export interface WorkspaceTabPresentation {
   chatSpinnerColors?: SpinnerColors; // OTTO(chat-profile): captured identity, separate from workspace blue.
@@ -36,13 +32,9 @@ export interface WorkspaceTabPresentation {
   statusBucket: SidebarStateBucket | null;
 }
 
-const DEFAULT_STATUS_DOT_OFFSET = -2;
-const STATUS_ALERT_OFFSET = -3;
-
 interface WorkspaceTabPresentationResolverProps {
   tab: WorkspaceTabDescriptor;
-  serverId: string;
-  workspaceId: string;
+  workspace: WorkspaceRef;
   children: (presentation: WorkspaceTabPresentation) => ReactNode;
 }
 
@@ -52,11 +44,9 @@ type WorkspaceTabPresentationResolverInnerProps = WorkspaceTabPresentationResolv
 
 export function WorkspaceTabPresentationResolver({
   tab,
-  serverId,
-  workspaceId,
+  workspace,
   children,
 }: WorkspaceTabPresentationResolverProps): ReactElement {
-  ensurePanelsRegistered();
   const registration = getPanelRegistration(tab.kind);
   invariant(registration, `No panel registration for kind: ${tab.kind}`);
 
@@ -65,8 +55,7 @@ export function WorkspaceTabPresentationResolver({
       key={`${tab.key}:${tab.kind}`}
       registration={registration}
       tab={tab}
-      serverId={serverId}
-      workspaceId={workspaceId}
+      workspace={workspace}
     >
       {children}
     </WorkspaceTabPresentationResolverInner>
@@ -76,16 +65,27 @@ export function WorkspaceTabPresentationResolver({
 function WorkspaceTabPresentationResolverInner({
   registration,
   tab,
-  serverId,
-  workspaceId,
+  workspace,
   children,
 }: WorkspaceTabPresentationResolverInnerProps): ReactElement {
+  const { serverId, workspaceId } = workspace;
   const descriptor = registration.useDescriptor(tab.target as never, {
     serverId,
     workspaceId,
     tabId: tab.tabId,
   });
-  const attributes = usePanelInstanceAttributes({ serverId, workspaceId, tabId: tab.tabId });
+  const attributes = usePanelInstanceAttributes({ workspace, tabId: tab.tabId });
+
+  const draftKey =
+    tab.target.kind === "draft"
+      ? buildDraftStoreKey({ serverId, agentId: "", draftId: tab.target.draftId })
+      : null;
+  const draftModified = useDraftStore(
+    (state) => draftKey !== null && hasUnsavedDraft(state, draftKey),
+  );
+  const modified = attributes.modified || draftModified;
+  const label = attributes.title ?? descriptor.label;
+  const tooltip = attributes.title ?? descriptor.tooltip;
   const chatSpinnerColors = useChatProfileColors(
     serverId,
     tab.target.kind === "agent" ? tab.target.agentId : null,
@@ -96,10 +96,10 @@ function WorkspaceTabPresentationResolverInner({
       chatSpinnerColors,
       key: tab.key,
       kind: tab.kind,
-      label: descriptor.label,
+      label,
       subtitle: descriptor.subtitle,
-      tooltip: descriptor.tooltip,
-      modified: attributes.modified,
+      tooltip,
+      modified,
       showCloseButton: registration.showCloseButton,
       titleState: descriptor.titleState,
       icon: descriptor.icon,
@@ -108,14 +108,14 @@ function WorkspaceTabPresentationResolverInner({
     [
       chatSpinnerColors,
       descriptor.icon,
-      descriptor.label,
-      descriptor.tooltip,
+      label,
+      tooltip,
       descriptor.statusBucket,
       descriptor.subtitle,
       descriptor.titleState,
       tab.key,
       tab.kind,
-      attributes.modified,
+      modified,
       registration.showCloseButton,
     ],
   );
@@ -139,13 +139,7 @@ interface WorkspaceTabIconProps {
 }
 
 const ThemedCheckIcon = withUnistyles(Check);
-const ThemedCircleAlert = withUnistyles(CircleAlert);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
-const needsInputAlertMapping = (theme: Theme) => ({
-  color: theme.colors.surface0,
-  fill: getStatusDotColor({ theme, bucket: "needs_input" }) ?? undefined,
-});
-
 export function WorkspaceTabIcon({
   presentation,
   active = false,
@@ -154,33 +148,12 @@ export function WorkspaceTabIcon({
   statusDotBorderColor,
   backdrop,
 }: WorkspaceTabIconProps): ReactElement {
-  const iconColor = active ? styles.iconActive.color : styles.iconInactive.color;
-  const bucket = presentation.statusBucket;
-  const isRunning = bucket === "running";
-  let statusDotColor: string | undefined;
-  if (bucket === "failed") statusDotColor = styles.statusDotFailed.color;
-  else if (bucket === "attention") statusDotColor = styles.statusDotAttention.color;
-  const showNeedsInputAlert = bucket === "needs_input";
   const Icon = presentation.icon;
-  const agentIconWrapperStyle = useMemo(
-    () => [styles.agentIconWrapper, { width: size, height: size }],
-    [size],
-  );
-  const statusDotStyle = useMemo(
-    () => [
-      styles.statusDot,
-      {
-        backgroundColor: statusDotColor,
-        borderColor: statusDotBorderColor ?? styles.statusDotBorderDefault.borderColor,
-      },
-    ],
-    [statusDotColor, statusDotBorderColor],
-  );
-
+  const iconColor = active ? styles.iconActive.color : styles.iconInactive.color;
   if (presentation.kind === "agent")
     return (
       <ChatTabIcon
-        bucket={bucket}
+        bucket={presentation.statusBucket}
         Icon={Icon}
         size={size}
         color={iconColor}
@@ -190,24 +163,14 @@ export function WorkspaceTabIcon({
     );
 
   return (
-    <View style={agentIconWrapperStyle}>
+    <StatusIcon
+      statusBucket={presentation.statusBucket}
+      size={size}
+      statusDotBorderColor={statusDotBorderColor}
+      backdrop={backdrop}
+    >
       <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />
-      {isRunning ? (
-        <View
-          style={styles.statusRing}
-          accessibilityRole="progressbar"
-          accessibilityLabel="Agent running"
-        >
-          <StatusRing backdrop={backdrop} />
-        </View>
-      ) : null}
-      {statusDotColor ? <View style={statusDotStyle} /> : null}
-      {showNeedsInputAlert ? (
-        <View style={styles.statusAlertOverlay}>
-          <ThemedCircleAlert size={STATUS_INDICATOR_ALERT_SIZE} uniProps={needsInputAlertMapping} />
-        </View>
-      ) : null}
-    </View>
+    </StatusIcon>
   );
 }
 
@@ -254,7 +217,7 @@ export function WorkspaceTabOptionRow({
                 <WorkspaceTabIcon
                   presentation={presentation}
                   active={selected || active}
-                  backdrop={optionActive ? "surface1" : "surface0"}
+                  backdrop={optionActive ? "surfaceSelected" : "surface0"}
                 />
               </View>
               <View style={styles.optionContent}>
@@ -284,43 +247,6 @@ export function WorkspaceTabOptionRow({
 }
 
 const styles = StyleSheet.create((theme) => ({
-  agentIconWrapper: {
-    position: "relative",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  statusDot: {
-    position: "absolute",
-    right: DEFAULT_STATUS_DOT_OFFSET,
-    bottom: DEFAULT_STATUS_DOT_OFFSET,
-    width: STATUS_INDICATOR_DOT_SIZE,
-    height: STATUS_INDICATOR_DOT_SIZE,
-    borderRadius: theme.borderRadius.full,
-    borderWidth: 1,
-  },
-  statusRing: {
-    position: "absolute",
-    right: getStatusRingOffset(DEFAULT_STATUS_DOT_OFFSET, STATUS_INDICATOR_DOT_SIZE),
-    bottom: getStatusRingOffset(DEFAULT_STATUS_DOT_OFFSET, STATUS_INDICATOR_DOT_SIZE),
-  },
-  statusDotBorderDefault: {
-    borderColor: theme.colors.surface0,
-  },
-  statusAlertOverlay: {
-    position: "absolute",
-    right: STATUS_ALERT_OFFSET,
-    bottom: STATUS_ALERT_OFFSET,
-  },
-  statusDotFailed: {
-    color: getStatusDotColor({ theme, bucket: "failed" }) ?? undefined,
-  },
-  statusDotRunning: {
-    color: getStatusDotColor({ theme, bucket: "running" }) ?? undefined,
-  },
-  statusDotAttention: {
-    color: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined,
-  },
   iconActive: {
     color: theme.colors.foreground,
   },
@@ -348,7 +274,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[2],
   },
   optionRowActive: {
-    backgroundColor: theme.colors.surface1,
+    backgroundColor: theme.colors.surfaceSelected,
   },
   optionLeadingSlot: {
     width: 16,

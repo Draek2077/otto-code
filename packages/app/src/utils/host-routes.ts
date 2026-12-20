@@ -1,5 +1,6 @@
 import { Buffer } from "buffer";
 import { buildAgentDeepLinkRoute } from "@getpaseo/protocol/agent-deep-link";
+import { INTERNAL_SETTINGS_SECTION_SLUGS } from "@getpaseo/protocol/internal-link";
 
 type NullableString = string | null | undefined;
 const BASE64_WORKSPACE_ID_PREFIX = "b64_";
@@ -41,12 +42,16 @@ function encodeSegment(value: string): string {
   return encodeURIComponent(value);
 }
 
-function decodeSegment(value: string): string {
+export function decodeHostRouteSegment(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
     return value;
   }
+}
+
+function decodeSegment(value: string): string {
+  return decodeHostRouteSegment(value);
 }
 
 function toBase64UrlNoPad(input: string): string {
@@ -404,14 +409,7 @@ export function buildHostRootRoute(serverId: string) {
   return `/h/${encodeSegment(normalized)}` as const;
 }
 
-export function buildHostOpenProjectRoute(serverId: string) {
-  const base = buildHostRootRoute(serverId);
-  if (base === "/") {
-    return "/" as const;
-  }
-  return `${base}/open-project` as const;
-}
-
+// OTTO(history): keep existing session links addressable.
 export function buildHostSessionsRoute(serverId: string) {
   const base = buildHostRootRoute(serverId);
   if (base === "/") {
@@ -428,16 +426,14 @@ export function buildSchedulesRoute() {
   return "/schedules" as const;
 }
 
-export function buildOpenProjectRoute() {
-  return "/open-project" as const;
-}
-
 interface NewWorkspaceRouteOptions {
   serverId?: string;
   sourceDirectory?: string;
   displayName?: string;
   projectId?: string;
   draftId?: string;
+  /** Starts the workspace with no project. */
+  noProject?: boolean;
 }
 
 function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
@@ -458,6 +454,9 @@ function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
   if (options.draftId) {
     params.set("draftId", options.draftId);
   }
+  if (options.noProject) {
+    params.set("noProject", "1");
+  }
   return params.toString();
 }
 
@@ -471,7 +470,7 @@ export function buildNewWorkspaceRoute(options: NewWorkspaceRouteOptions = {}) {
 
 export type KnownHostRouteResolution =
   | { kind: "render" }
-  | { kind: "redirect"; href: ReturnType<typeof buildOpenProjectRoute> | "/welcome" };
+  | { kind: "redirect"; href: ReturnType<typeof buildNewWorkspaceRoute> | "/welcome" };
 
 export function resolveKnownHostRoute(input: {
   routeServerId: string | null | undefined;
@@ -482,56 +481,73 @@ export function resolveKnownHostRoute(input: {
     return { kind: "render" };
   }
 
-  if (input.hosts.length > 0) {
-    return { kind: "redirect", href: buildOpenProjectRoute() };
+  const fallbackServerId = input.hosts[0]?.serverId;
+  if (fallbackServerId) {
+    return { kind: "redirect", href: buildNewWorkspaceRoute({ serverId: fallbackServerId }) };
   }
 
   return { kind: "redirect", href: "/welcome" };
 }
 
+// OTTO(settings): preserve links to dedicated Otto settings sections.
 export const SETTINGS_SECTION_SLUGS = [
-  "general",
-  "appearance",
-  "sidebar",
-  "chat",
-  "visualizer", // OTTO(visualizer): device preferences are independent of the host.
+  ...INTERNAL_SETTINGS_SECTION_SLUGS,
+  "visualizer",
   "terminal",
   "browser",
   "editor",
-  "shortcuts",
   "integrations",
-  "notifications",
   "permissions",
   "diagnostics",
-  "about",
 ] as const;
 
 export type SettingsSectionSlug = (typeof SETTINGS_SECTION_SLUGS)[number];
+
+const LEGACY_SETTINGS_SECTION_SLUGS: Record<string, SettingsSectionSlug> = {
+  terminal: "chat",
+  browser: "chat",
+  editor: "chat",
+  files: "chat",
+  integrations: "general",
+  permissions: "notifications",
+  diagnostics: "about",
+};
 
 export function isSettingsSectionSlug(value: string): value is SettingsSectionSlug {
   return (SETTINGS_SECTION_SLUGS as readonly string[]).includes(value);
 }
 
+export function normalizeSettingsSectionSlug(value: string): SettingsSectionSlug | null {
+  if (isSettingsSectionSlug(value)) {
+    return value;
+  }
+  return LEGACY_SETTINGS_SECTION_SLUGS[value] ?? null;
+}
+
 export const HOST_SECTION_SLUGS = [
-  "projects",
-  "connections",
-  "pair-device",
-  "agents",
-  "metadata",
-  "workspaces",
   "providers",
+  "agent-profiles",
+  "tools",
+  "projects",
+  "workspaces",
+  "voice",
   "usage",
   "terminals",
   "code", // OTTO(editor): canonical host-scoped language-server settings.
   "plugins",
-  "host",
+  "devices",
+  "mcp-server",
+  "daemon",
 ] as const;
 
 export type HostSectionSlug = (typeof HOST_SECTION_SLUGS)[number];
 
 const LEGACY_HOST_SECTION_SLUGS: Record<string, HostSectionSlug> = {
-  orchestration: "agents",
-  daemon: "host",
+  "pair-device": "devices",
+  agents: "tools",
+  orchestration: "tools",
+  metadata: "workspaces",
+  host: "daemon",
 };
 
 export function isHostSectionSlug(value: string): value is HostSectionSlug {
@@ -553,8 +569,12 @@ export function buildSettingsSectionRoute(section: SettingsSectionSlug) {
   return `/settings/${section}` as const;
 }
 
-export function buildSettingsAddHostRoute(intentId: string | number = "1") {
-  return `/settings/general?addHost=${encodeURIComponent(String(intentId))}` as const;
+export function buildClientHostSettingsRoute(serverId: string) {
+  const normalized = trimNonEmpty(serverId);
+  if (!normalized) {
+    throw new Error("buildClientHostSettingsRoute requires a non-empty serverId");
+  }
+  return `/settings/device-hosts/${encodeSegment(normalized)}` as const;
 }
 
 export function buildSettingsHostRoute(serverId: string) {
@@ -586,6 +606,13 @@ export function buildProjectSettingsRoute(serverId: string, projectId: string) {
     throw new Error("buildProjectSettingsRoute requires a serverId and projectId");
   }
   return `/settings/hosts/${encodeSegment(serverId)}/projects/${encodeSegment(projectId)}` as const;
+}
+
+export function buildProviderSettingsRoute(serverId: string, providerId: string) {
+  if (!serverId.trim() || !providerId.trim()) {
+    throw new Error("buildProviderSettingsRoute requires a serverId and providerId");
+  }
+  return `/settings/hosts/${encodeSegment(serverId)}/providers/${encodeSegment(providerId)}` as const;
 }
 
 export function normalizeProjectSettingsRouteId(value: string | string[] | undefined): string {

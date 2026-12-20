@@ -11,7 +11,7 @@ export async function releaseArchivedEditorWorkspace(
 ) {
   const archived = await registry.get(workspaceId);
   if (!archived) return;
-  const workspaces = await registry.list();
+  const workspaces = await registry.listAll();
   const stillUsed = workspaces.some(
     (record) =>
       record.workspaceId !== workspaceId &&

@@ -1,5 +1,5 @@
 import { runGitCommand } from "../../../utils/run-git-command.js";
-import { resolveRepositoryDefaultBranch } from "../../../utils/checkout-git.js";
+import { resolveRepositoryDefaultBranch } from "../../../utils/worktree-base-ref.js";
 import { writeComparisonBase } from "./comparison-base-store.js";
 import type { WorkspaceGitService } from "../../workspace-git-service.js";
 
@@ -15,7 +15,7 @@ export async function setComparisonBaseAndRefresh(
     force: true,
     reason: "comparison-base-change",
     includeForge: false,
-    queueIfBusy: true,
+    afterInFlight: true,
   });
   return selected;
 }
@@ -64,6 +64,6 @@ export async function setComparisonBase(
   if (ref === `refs/heads/${input.branchName}`)
     throw new ComparisonBaseError("Choose a parent branch other than the working branch.");
   await assertBranch();
-  writeComparisonBase(root, input.branchName, ref);
+  await writeComparisonBase(root, input.branchName, ref);
   return { branchName: input.branchName, baseRef: ref };
 }

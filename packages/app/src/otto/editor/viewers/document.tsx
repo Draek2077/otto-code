@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import { FileMarkdownPreview } from "@/file-pane/markdown-preview";
+import { FileMarkdownPreview } from "@/file-panels/markdown-preview";
 import { MermaidFence } from "@/components/markdown/fence/mermaid";
 import { asciiDocToMarkdown } from "./asciidoc/asciidoc-to-markdown";
 

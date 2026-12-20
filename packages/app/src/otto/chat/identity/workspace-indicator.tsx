@@ -49,6 +49,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   failed: { backgroundColor: getStatusDotColor({ theme, bucket: "failed" }) ?? undefined },
   attention: { backgroundColor: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined },
+  waiting: { backgroundColor: workspaceActivityBlue(theme.colorScheme === "dark") },
   running: { backgroundColor: workspaceActivityBlue(theme.colorScheme === "dark") },
   done: { backgroundColor: theme.colors.foregroundExtraMuted, opacity: 0.5 },
 }));

@@ -41,7 +41,10 @@ export interface ViewRenderOutput {
   receipt: z.infer<typeof receiptSchema>;
   specificationSha256: string;
 }
-export function archifyRuntimeDirectory(): string {
+// The packaged runtime cannot change while this daemon is running. Check the bundle
+// once, before serving synchronous capability probes on every connection.
+const rendererDirectory = findRendererDirectory();
+function findRendererDirectory(): string | null {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = viewRuntimeCandidates(here);
   const found = candidates.find((directory) => existsSync(path.join(directory, "bin/archify.mjs")));
@@ -55,12 +58,16 @@ export function archifyRuntimeDirectory(): string {
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
   ];
-  if (!found || required.some((file) => !existsSync(path.join(found, file))))
+  if (!found || required.some((file) => !existsSync(path.join(found, file)))) return null;
+  return found;
+}
+export function archifyRuntimeDirectory(): string {
+  if (!rendererDirectory)
     throw new ArchitecturalViewError(
       "unavailable",
       "The host's View renderer is missing. Reinstall or update this host.",
     );
-  return found;
+  return rendererDirectory;
 }
 /** Renderer children use physical files, including Electron's unpacked payload. */
 export function viewRuntimeCandidates(here: string): string[] {

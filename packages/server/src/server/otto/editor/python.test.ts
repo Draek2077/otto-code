@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, it } from "vitest";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pino from "pino";
 import {
@@ -12,7 +13,7 @@ import { EditorHost } from "./service.js";
 it("uses the bundled Python server for real semantic navigation and type diagnostics", async () => {
   const base = path.resolve("../../.tmp/editor-python-fixtures");
   await mkdir(base, { recursive: true });
-  const root = await mkdtemp(path.join(base, "workspace-"));
+  const root = await createTempDir(path.join(base, "workspace-"), { cleanup: "manual" });
   const file = path.join(root, "main.py");
   const text = "def double(value: int) -> int:\n    return value * 2\n\nresult: str = double(2)\n";
   await writeFile(file, text);
@@ -67,6 +68,6 @@ it("uses the bundled Python server for real semantic navigation and type diagnos
     );
   } finally {
     await host.close();
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 }, 60000);

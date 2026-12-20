@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { HostEngine } from "@getpaseo/brain/host";
@@ -16,12 +17,13 @@ import {
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) removeTempDirSync(root);
 });
 
 test("the application accepts a real unloaded standalone host without probing hardware or constructing a supervisor", async () => {
-  const root = mkdtempSync(
+  const root = createTempDirSync(
     fileURLToPath(new URL("../../../../../../.tmp/brain-contract-", import.meta.url)),
+    { cleanup: "manual" },
   );
   roots.push(root);
   const env = { OTTO_HOME: root };

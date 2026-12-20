@@ -118,8 +118,8 @@ test("disabled, cyclic and unknown aliases never launch a utility session", asyn
     nativeGenerationFamily(
       {
         providerDefinitions: {
-          a: { enabled: true, derivedFromProviderId: "b", applyToolPolicy },
-          b: { enabled: true, derivedFromProviderId: "a", applyToolPolicy },
+          a: { enabled: true, derivedFromProviderId: "b" },
+          b: { enabled: true, derivedFromProviderId: "a" },
         },
       },
       "a",

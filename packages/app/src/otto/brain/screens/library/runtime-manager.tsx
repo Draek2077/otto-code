@@ -443,8 +443,8 @@ function RuntimeManagerView({ view }: { view: RuntimeManagerViewState }) {
         <View style={settingsStyles.card}>
           <View style={styles.rowResponsive}>
             <View style={styles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>{detail}</Text>
-              <Text style={settingsStyles.rowHint}>
+              <Text style={styles.itemTitle}>{detail}</Text>
+              <Text style={styles.itemDescription}>
                 {installed
                   ? "Installed and ready to use"
                   : "Install the latest build to run models locally"}
@@ -460,8 +460,8 @@ function RuntimeManagerView({ view }: { view: RuntimeManagerViewState }) {
           {canInstall ? (
             <View style={[styles.rowResponsive, settingsStyles.rowBorder]}>
               <View style={styles.rowContent}>
-                <Text style={settingsStyles.rowTitle}>Latest build</Text>
-                <Text style={settingsStyles.rowHint}>
+                <Text style={styles.itemTitle}>Latest build</Text>
+                <Text style={styles.itemDescription}>
                   Resolve and install the newest upstream llama.cpp release for this host
                 </Text>
               </View>

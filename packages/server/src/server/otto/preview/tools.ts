@@ -32,6 +32,10 @@ export function createPreviewTools(ports: {
     schema: S,
     run: (binding: PreviewBinding, input: z.infer<S>) => Promise<unknown>,
   ): PaseoToolDefinition => ({
+    group: "browser",
+    scope: "both",
+    permission:
+      name === "preview_list" || name === "preview_logs" ? "workspace.read" : "workspace.write",
     name,
     description,
     inputSchema: schema,

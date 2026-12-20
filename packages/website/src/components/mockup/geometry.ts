@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 /**
  * The mockup is authored at one fixed size — "design pixels" — and scaled to
  * whatever width its container gives it. Every measurement in the mockup is a

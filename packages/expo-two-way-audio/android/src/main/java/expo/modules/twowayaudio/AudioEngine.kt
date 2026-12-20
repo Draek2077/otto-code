@@ -212,6 +212,7 @@ class AudioEngine (context: Context) {
 
     @SuppressLint("NewApi")
     private fun releaseCommunicationRoute() {
+        if (!communicationRouteActive) return
         communicationRouteActive = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             audioManager.clearCommunicationDevice()
@@ -350,7 +351,7 @@ class AudioEngine (context: Context) {
     @RequiresApi(Build.VERSION_CODES.Q)
     @SuppressLint("MissingPermission")
     private fun startRecording(requestFocus: Boolean = true): Boolean {
-        activateCommunicationRoute()
+        if (captureMode == CaptureMode.CONVERSATION) activateCommunicationRoute()
         if (requestFocus && !requestAudioFocus()) {
             handleAudioFocusBlocked()
             if (captureMode == CaptureMode.CONVERSATION) return false
@@ -358,7 +359,8 @@ class AudioEngine (context: Context) {
 
         val bufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
         audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            if (captureMode == CaptureMode.DICTATION) MediaRecorder.AudioSource.VOICE_RECOGNITION
+            else MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             SAMPLE_RATE,
             CHANNEL_CONFIG,
             AUDIO_FORMAT,
@@ -369,7 +371,7 @@ class AudioEngine (context: Context) {
             throw RuntimeException("Audio Record can't initialize!")
         }
 
-        if (AcousticEchoCanceler.isAvailable()){
+        if (captureMode == CaptureMode.CONVERSATION && AcousticEchoCanceler.isAvailable()){
             echoCanceler = AcousticEchoCanceler.create(audioRecord.audioSessionId)
             if (echoCanceler != null) {
                 echoCanceler?.enabled = true
@@ -377,7 +379,7 @@ class AudioEngine (context: Context) {
             }
         }
 
-        if (NoiseSuppressor.isAvailable()){
+        if (captureMode == CaptureMode.CONVERSATION && NoiseSuppressor.isAvailable()){
             noiseSuppressor = NoiseSuppressor.create(audioRecord.audioSessionId)
             if (noiseSuppressor != null) {
                 noiseSuppressor?.enabled = true

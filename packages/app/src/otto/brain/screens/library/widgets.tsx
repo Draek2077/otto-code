@@ -49,7 +49,7 @@ export function SearchResultRow({
   return (
     <View style={rowStyle}>
       <View style={styles.modelHeader}>
-        <Text style={[settingsStyles.rowTitle, styles.modelTitle]} numberOfLines={1}>
+        <Text style={[styles.itemTitle, styles.modelTitle]} numberOfLines={1}>
           {result.repo}
         </Text>
         <View style={styles.rowActions}>
@@ -64,12 +64,12 @@ export function SearchResultRow({
         </View>
       </View>
       <View style={styles.modelDetails}>
-        <Text style={settingsStyles.rowHint} numberOfLines={1}>
+        <Text style={styles.itemDescription} numberOfLines={1}>
           {formatDownloads(result.downloads)} downloads · {result.likes} likes
           {result.gated ? " · gated" : ""}
         </Text>
         {result.summary ? (
-          <Text style={settingsStyles.rowHint} numberOfLines={2}>
+          <Text style={styles.itemDescription} numberOfLines={2}>
             {result.summary}
           </Text>
         ) : null}
@@ -111,7 +111,7 @@ function PinnedModelRow({
   return (
     <View style={rowStyle}>
       <View style={styles.modelHeader}>
-        <Text style={[settingsStyles.rowTitle, styles.modelTitle]} numberOfLines={1}>
+        <Text style={[styles.itemTitle, styles.modelTitle]} numberOfLines={1}>
           {model.name}
         </Text>
         <View style={styles.rowActions}>
@@ -135,11 +135,11 @@ function PinnedModelRow({
         </View>
       </View>
       <View style={styles.modelDetails}>
-        <Text style={settingsStyles.rowHint} numberOfLines={1}>
+        <Text style={styles.itemDescription} numberOfLines={1}>
           {meta || "Hugging Face source unavailable"}
         </Text>
         {model.hasProjector ? (
-          <Text style={settingsStyles.rowHint}>Bundle: Vision projector</Text>
+          <Text style={styles.itemDescription}>Bundle: Vision projector</Text>
         ) : null}
       </View>
     </View>

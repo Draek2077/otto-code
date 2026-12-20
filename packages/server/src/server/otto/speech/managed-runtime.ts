@@ -100,6 +100,17 @@ export class ManagedSpeechRuntime implements SpeechService {
     };
   }
 
+  // Apply upstream host changes through the same lease boundary as Otto settings.
+  reconfigure: SpeechService["reconfigure"] = ({ openaiConfig, speechConfig }) => {
+    if (this.stopped) throw new Error("Speech service is stopped.");
+    void this.update({ openai: openaiConfig, speech: speechConfig });
+  };
+
+  listLocalModels: SpeechService["listLocalModels"] = () => this.current.listLocalModels();
+  downloadLocalModel: SpeechService["downloadLocalModel"] = (id) =>
+    this.current.downloadLocalModel(id);
+  deleteLocalModel: SpeechService["deleteLocalModel"] = (id) => this.current.deleteLocalModel(id);
+
   update(configuration: SpeechRuntimeConfiguration): Promise<void> {
     if (this.stopped) return Promise.reject(new Error("Speech service is stopped."));
     this.pending = configuration;
@@ -206,9 +217,9 @@ export class ManagedSpeechRuntime implements SpeechService {
     };
   };
 
-  resolveTts = (): TextToSpeechProvider | null => {
+  resolveTts = (engine?: "local" | "openai"): TextToSpeechProvider | null => {
     const owner = this.current;
-    const provider = this.current.resolveTts();
+    const provider = this.current.resolveTts(engine);
     if (!provider || this.stopped || this.applying || this.failure) return null;
     return {
       synthesizeSpeech: async (text) => {

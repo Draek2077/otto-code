@@ -17,7 +17,7 @@ export function getStatusDotColor(input: {
   if (bucket === "failed") {
     return theme.colors.statusDanger;
   }
-  if (bucket === "running") {
+  if (bucket === "running" || bucket === "waiting") {
     return workspaceActivityBlue(theme.colorScheme === "dark");
   }
   if (bucket === "attention") {

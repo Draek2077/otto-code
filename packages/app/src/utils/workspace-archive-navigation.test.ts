@@ -11,6 +11,8 @@ function workspace(
   input: Partial<WorkspaceDescriptor> & Pick<WorkspaceDescriptor, "id">,
 ): WorkspaceDescriptor {
   return {
+    createdAt: null,
+    lastUserMessageAt: null,
     id: input.id,
     projectId: input.projectId ?? "project-1",
     projectDisplayName: input.projectDisplayName ?? "Project",
@@ -79,6 +81,28 @@ describe("buildWorkspaceArchiveRedirectRoute", () => {
         workspaces,
       }),
     ).toBe("/new?serverId=server-1&dir=%2Fnotes&name=Project&projectId=notes");
+  });
+
+  it("redirects a workspace with no project to New workspace on its host, with no project", () => {
+    const scratchDirectory = "/home/me/.paseo/workspaces/scratch";
+    const workspaces = [
+      {
+        ...workspace({ id: "scratch", workspaceKind: "directory" }),
+        projectId: null,
+        projectDisplayName: null,
+        projectRootPath: null,
+        projectKind: null,
+        workspaceDirectory: scratchDirectory,
+      },
+    ];
+
+    expect(
+      buildWorkspaceArchiveRedirectRoute({
+        serverId: "server-1",
+        archivedWorkspaceId: "scratch",
+        workspaces,
+      }),
+    ).toBe("/new?serverId=server-1");
   });
 });
 

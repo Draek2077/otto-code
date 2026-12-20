@@ -3,14 +3,14 @@ title: Plugin quickstart
 description: Build, install, share, and update a trusted Otto plugin.
 nav: Quickstart (current)
 order: 44
-category: Plugins
+category: Getting started
 ---
 
-<!-- OTTO(plugins): current Paseo 0.12 SDK contract with Otto CLI identity. -->
+<!-- OTTO(plugins): current Paseo 0.22.1 SDK contract with Otto CLI identity. -->
 
 # Plugin quickstart
 
-Otto 0.10 uses Paseo's 0.12 plugin API. The [v0.8 guide](/docs/plugins/v0.8)
+Otto 0.10 uses Paseo's 0.22.1 plugin API. The [v0.8 guide](/docs/plugins/v0.8)
 and [v0.7 guide](/docs/plugins/v0.7) remain available for historical plugins.
 
 The scaffold installs Otto's SDK through an npm alias named `@getpaseo/plugin`.
@@ -20,8 +20,11 @@ Keep that import name and the `paseo-plugin.json` manifest filename. The manifes
 A plugin is a TypeScript project installed into one Otto daemon. It can add
 [screens and sidebar items](/docs/plugins/reference#screens-and-sidebar-items),
 [workspace panels](/docs/plugins/reference#workspace-panels),
+[file panels](/docs/plugins/reference#file-panels),
 [Command Center items](/docs/plugins/reference#command-center-items),
 [slash commands](/docs/plugins/reference#slash-commands),
+[composer items](/docs/plugins/reference#composer-items),
+[New workspace items](/docs/plugins/reference#new-workspace-items),
 [composer pills](/docs/plugins/reference#composer-pills),
 [timeline items](/docs/plugins/reference#timeline-items),
 [themes](/docs/plugins/reference#contribute-a-theme),
@@ -62,7 +65,7 @@ greeting through an RPC.
 ```text
 workspace-plugin/
   paseo-plugin.json      # plugin ID and supported Paseo versions
-  index.client.tsx       # runs in the Paseo app
+  index.client.tsx       # runs in the Otto app
   index.server.ts        # runs in a daemon subprocess
   client/greeting.tsx    # the screen component
   client/web.ts          # the only file allowed to touch browser APIs
@@ -129,7 +132,7 @@ means you trust that codebase, its dependencies, and its future updates.
 
 Turn on **Enable plugins** under **Settings → Plugins** on the daemon you are installing into. It is
 the global switch for every plugin on that daemon. It is also the root `pluginsEnabled` field in the
-daemon's `config.json`; after editing the file, apply it with `paseo reload --json`. An automated
+daemon's `config.json`; after editing the file, apply it with `otto reload --json`. An automated
 tool must read the current value and get your explicit permission before turning it on.
 
 Then typecheck and install:
@@ -225,13 +228,14 @@ client.addCommandCenterItem({
   title: "Open workspace overview",
   icon: "PanelsTopLeft",
   context: "workspace",
-  onSelect({ openPanel }) {
-    openPanel("overview");
+  onSelect({ workspaceLayout }) {
+    workspaceLayout.open({ panelId: "overview" });
   },
 });
 ```
 
-`icon` is a [Lucide](https://lucide.dev/icons/) icon name.
+`icon` is a [Lucide](https://lucide.dev/icons/) icon name, inline SVG, or a component. See
+[Icons](/docs/plugins/reference#icons).
 
 ## Edit and reload
 

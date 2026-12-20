@@ -1,5 +1,6 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,7 +32,9 @@ function commit(message: string): void {
 }
 
 beforeEach(() => {
-  tempDir = realpathSync.native(mkdtempSync(join(tmpdir(), "git-file-history-test-")));
+  tempDir = realpathSync.native(
+    createTempDirSync(join(tmpdir(), "git-file-history-test-"), { cleanup: "manual" }),
+  );
   repoDir = join(tempDir, "repo");
   mkdirSync(repoDir, { recursive: true });
   git("init", "-b", "main");
@@ -40,7 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(tempDir, { recursive: true, force: true });
+  removeTempDirSync(tempDir);
 });
 
 function write(path: string, content: string): void {

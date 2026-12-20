@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
+import { mkdir, writeFile, realpath } from "node:fs/promises";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   readContextReport,
@@ -14,7 +15,9 @@ const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.u
 const fixtures: string[] = [];
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const created = await mkdtemp(path.join(temporary, "native-reader-"));
+  const created = await createTempDir(path.join(temporary, "native-reader-"), {
+    cleanup: "manual",
+  });
   fixtures.push(created);
   const directory = await realpath(created);
   const root = path.join(directory, "project"),
@@ -72,7 +75,7 @@ async function fixture() {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 test("native reader projects actual TOML discovery settings without exposing secret-bearing config", async () => {

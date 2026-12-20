@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +20,7 @@ const row: ServerRow = {
 
 describe("Otto host-wide language-server pool", () => {
   it("reuses a workspace process, enforces the cap, replays drafts after eviction, and stops disabled servers", async () => {
-    const home = await mkdtemp(path.join(tmpdir(), "otto-lsp-pool-"));
+    const home = await createTempDir(path.join(tmpdir(), "otto-lsp-pool-"), { cleanup: "manual" });
     const rootA = path.join(home, "a");
     const rootB = path.join(home, "b");
     await mkdir(rootA);
@@ -63,7 +64,7 @@ describe("Otto host-wide language-server pool", () => {
       });
     } finally {
       await pool.close();
-      await rm(home, { recursive: true, force: true });
+      await removeTempDir(home);
     }
   });
 

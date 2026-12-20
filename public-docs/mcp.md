@@ -1,39 +1,47 @@
 ---
-title: Otto MCP
-description: Otto MCP tools injected into agents.
-nav: Otto MCP
-order: 30
+title: MCP reference
+description: Reference for the Otto tools agents use to manage agents, workspaces, scripts, terminals, and schedules.
+nav: MCP reference
+order: 34
 category: Orchestration
 ---
 
-<!-- OTTO(website): retain Otto public site and manual content. -->
+<!-- OTTO(website): document the Otto client and its upstream services. -->
 
-# Otto MCP
+# MCP reference
 
-Otto can inject these MCP tools into every new agent it launches. Turn on **Inject Otto tools** in host settings, or set `daemon.mcp.injectIntoAgents` to `true`.
+[Enable Otto tools](/docs/orchestration#get-started) to give agents this catalog. Ask for an outcome in natural language, or use the tool interfaces below.
 
 ## Configuration
 
-| Setting                       | Default | Purpose                                           |
-| ----------------------------- | ------- | ------------------------------------------------- |
-| `daemon.mcp.enabled`          | `true`  | Run the MCP server.                               |
-| `daemon.mcp.injectIntoAgents` | `false` | Give agents launched by Otto access to its tools. |
+| Setting                              | Default | Purpose                                                       |
+| ------------------------------------ | ------- | ------------------------------------------------------------- |
+| `daemon.tools.enabled`               | `true`  | Give agents launched by Otto access to its tools.             |
+| `daemon.tools.groups.orchestration`  | `true`  | Hosts, workspaces, agents, providers, scripts, and terminals. |
+| `daemon.tools.groups.schedules`      | `true`  | Schedules and heartbeats.                                     |
+| `daemon.tools.groups.changeRequests` | `true`  | Watching pull requests and merge requests.                    |
+| `daemon.tools.groups.browser`        | `false` | [Browser automation](/docs/browser).                          |
 
-Depending on the provider, Otto delivers tools through its native tool interface or MCP. The capabilities are the same. Start a new agent or reload an existing one after changing injection settings.
+In the app, open **Settings → Host → Tools & prompts**. Turn on **Enable tools**, then expand it to turn each group on or off. Tools added by plugins follow **Enable tools**.
+
+Depending on the provider, Otto delivers tools through its native tool interface or MCP. The capabilities are the same. Start a new agent or reload an existing one after changing tool settings.
+
+For Claude, Otto delivers its built-in tools in-process through the Claude Agent SDK, so they work on older Claude Code binaries without extra configuration. External HTTP or stdio MCP servers injected by Otto (such as custom or plugin MCP servers) require Claude Code `2.1.326` or later; on older binaries, Otto skips those external servers with a warning in the session while keeping built-in Otto tools and Claude Code's own `.mcp.json` working.
+
+If `daemon.tools` is absent, Otto reads the older `daemon.mcp.injectIntoAgents` and `daemon.browserTools.enabled` settings.
 
 ## Limit Otto tools by provider
 
-Use provider policies when different agent profiles should receive different Otto tools. Enable
-tool injection globally, then add `ottoTools` to the exact provider IDs you launch:
+Use provider policies when different agent profiles should receive different Otto tools. Keep
+`daemon.tools.enabled` on, then add `paseoTools` to the exact provider IDs you launch:
 
 ```json
 {
-  "$schema": "https://otto-code.me/schemas/otto.config.v1.json",
+  "$schema": "https://paseo.sh/schemas/paseo.config.v1.json",
   "version": 1,
   "daemon": {
-    "mcp": {
-      "enabled": true,
-      "injectIntoAgents": true
+    "tools": {
+      "enabled": true
     }
   },
   "agents": {
@@ -45,14 +53,14 @@ tool injection globally, then add `ottoTools` to the exact provider IDs you laun
       "codex-worker": {
         "extends": "codex",
         "label": "Codex Worker",
-        "ottoTools": {
-          "disabledTools": ["create_chat", "send_chat_prompt", "delete_chat"]
+        "paseoTools": {
+          "disabledTools": ["create_agent", "send_agent_prompt", "kill_agent"]
         }
       },
       "codex-isolated": {
         "extends": "codex",
         "label": "Codex Isolated",
-        "ottoTools": {
+        "paseoTools": {
           "enabled": false
         }
       }
@@ -64,43 +72,125 @@ tool injection globally, then add `ottoTools` to the exact provider IDs you laun
 Run `otto reload` after editing `~/.otto/config.json`, then start a new agent or reload an
 existing one. A running session keeps the catalog it received at launch.
 
-Omitting `ottoTools` enables the complete catalog. Set `enabled` to `false` to remove the catalog,
+Omitting `paseoTools` enables the complete catalog. Set `enabled` to `false` to remove the catalog,
 or list exact tool IDs in `disabledTools` to remove selected tools. Custom profiles do not inherit
 this policy from `extends`; configure each custom provider ID separately.
 
-Browser tools still require browser tools to be enabled and a connected browser host. The
+Browser tools still require the `browser` tool group and a connected browser host. The
 voice-only `speak` tool is separate from this policy.
 
 This setting limits the catalog presented to an agent. It is not a security boundary for an agent
 that can access the host through a shell.
 
+## Connect other MCP clients
+
+The MCP Server gives clients outside Otto, such as Claude Code, Codex, Cursor, Hermes Agent, or a script, the same top-level tools over HTTP. It is off by default.
+
+1. In the app, open **Settings → Host → MCP Server** and turn on **Enable MCP Server**.
+2. Choose **Connect a client**, then pick the client. The guide shows the MCP URL, the command or config entry, and a link to the client's own MCP docs. With **Bearer tokens** on, it creates a token and fills it in.
+
+The server mounts on the daemon's HTTP address at `/mcp` (`http://127.0.0.1:6868/mcp` by default). On the daemon port, `/mcp/agents` aliases `/mcp` with the same authentication and tools for existing client configurations.
+
+**URLs** lists every address that reaches the server, each with **Copy**:
+
+- The addresses on this computer and your network.
+- **Tunnel**, a public HTTPS address. Choose **Add tunnel** and pick a provider. The row shows **Connecting...** until the URL is ready. If the tunnel cannot open, the row shows the provider's error and **Retry**. A tunnel exposes only the MCP Server, and needs **Bearer tokens** or **OAuth** on.
+- **Custom URL**, for your own reverse proxy that forwards to the daemon. If the proxy forwards its own `Host` header, add that hostname to `daemon.hostnames` in `config.json`.
+
+A client sees only the tools its access allows:
+
+| Access      | Adds                                                      |
+| ----------- | --------------------------------------------------------- |
+| Read-only   | Hosts, workspaces, and agents.                            |
+| Orchestrate | Starting agents and sending them prompts.                 |
+| Full        | Creating and archiving workspaces and managing schedules. |
+
+**Enable tools** under Tools & prompts does not change this list. Tools meant only for Otto's own agents, such as heartbeats, voice, and browser tools, never appear.
+
+### Tokens
+
+**Bearer tokens** is on by default. Each client sends a token created in Otto, `Authorization: Bearer <token>`, and gets that token's access. Otto shows a token once and keeps only its hash. **Revoke** ends a token's access on the next request.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http otto http://127.0.0.1:6868/mcp --header 'Authorization: Bearer <token>'
+```
+
+Codex reads the token from an environment variable, so it never lands in `config.toml`:
+
+```bash
+export OTTO_MCP_TOKEN='<token>'
+codex mcp add otto --url http://127.0.0.1:6868/mcp --bearer-token-env-var OTTO_MCP_TOKEN
+```
+
+Set `OTTO_MCP_TOKEN` in your shell profile too. When it is missing, Codex reports only `MCP server unavailable … initialization failed`.
+
+### OAuth
+
+Turn on **OAuth** for clients that sign in instead of sending a token you paste, such as Claude, ChatGPT, Poke, and Grok. It works alongside **Bearer tokens**, or on its own.
+
+1. Add the MCP URL in the app. The app opens an Otto sign-in page in your browser, which shows a code.
+2. Otto asks you to approve the sign-in on every device connected to the host. Check that it shows the same code, choose the access, then choose **Approve**.
+3. The browser returns to the app, which can now use Otto tools.
+
+Settings lists each app that signed in, marked **Signed in** with the address its browser returned to. **Revoke** ends its access. If you close the prompt, the sign-in stays under **Waiting for approval** for 3 minutes, and **Review** opens it again.
+
+To approve from the sign-in page instead, open the menu on the **OAuth** row and choose **Create approval code**. On the sign-in page, choose **Enter an approval code** and type it in. A code approves one sign-in and expires after 10 minutes.
+
+Apps that run in the cloud reach Otto from the internet, so they need an HTTPS address. Their setup guides use the **Custom URL**, or the tunnel URL when no custom URL is set. A tunnel that restarts gets a new address, so apps saved with the old one must connect again.
+
+When **Bearer tokens** and **OAuth** are both off, every client that can reach an MCP URL gets **Default access**, with or without a token. Tokens neither add to nor narrow it. **Default access** starts at None, which exposes no tools. Tunnels cannot run while both are off.
+
+## Mental model
+
+Workspaces decide where work happens; agent parentage decides who owns the work.
+
+- An agent that calls `create_agent` without a `workspaceId` gets a subagent in its own workspace.
+- Passing a `workspaceId` places that subagent in another workspace without detaching it from its parent.
+- A top-level MCP caller without a workspace gets a new local workspace.
+- Create a workspace first when you need worktree isolation, a specific branch, or a pull request checkout.
+
+MCP does not expose an agent-detach tool. Detaching is a manual user action in the app or CLI.
+
 ## Tools
 
-### Chats
+Otto 0.10 uses the current tool names. Update saved instructions that call `create_chat`, `list_chats` or `send_chat_prompt` to call `create_agent`, `list_agents` or `send_agent_prompt`. For a new worktree, use `create_workspace` with worktree isolation and then launch an agent in that workspace. The host carries forward tool exclusions from older provider policies.
 
-| Tool                | Function                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_chat`       | Start a chat tied to a working directory, optionally with initial settings, a [Personality](/docs/personalities), or a new git worktree.                       |
-| `send_chat_prompt`  | Send a task to an existing chat. An omitted `delivery` follows that host's Default send setting; `interrupt`, `steer`, and `queue` override it for one prompt. |
-| `get_chat_status`   | Return the latest snapshot for a chat.                                                                                                                         |
-| `list_chats`        | List recent chats as compact metadata.                                                                                                                         |
-| `cancel_chat`       | Stop the chat's current turn but keep the chat available for future work.                                                                                      |
-| `archive_chat`      | Stop and archive a chat. It leaves the active list but stays recoverable in the archive.                                                                       |
-| `delete_chat`       | Permanently terminate and delete a chat session.                                                                                                               |
-| `update_chat`       | Update a chat's name, labels, or runtime settings such as mode/model/effort/features.                                                                          |
-| `get_chat_activity` | Return recent chat timeline entries as a curated summary.                                                                                                      |
-| `set_chat_mode`     | Switch a chat's session mode.                                                                                                                                  |
+### Agents
+
+| Tool                       | Function                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create_agent`             | Create an agent, optionally placing it in an existing workspace with `workspaceId`. Use `initialPrompt` to start work; returns without waiting for completion. Pass `detached: true` for an independent agent with no parent link; pass `subscribe` to control durable lifecycle notifications (defaults to `true` for attached subagents, `false` when detached). `background: true` hides it from tabs, default lists, your subagent track and notifications. Omission inherits your own value. |
+| `send_agent_prompt`        | Send a prompt using `agentId` and `prompt`; returns without waiting for completion and leaves subscriptions untouched (reports `subscribed: true \| false`). With `activeTurnBehavior: "queue"`, ordinary prompts wait for a running turn to end. Some provider commands, such as Codex `/compact`, can run alongside an active turn.                                                                                                                                                             |
+| `subscribe_agent`          | Create a durable subscription to receive updates when another agent settles (idle with no active work or PR watches), errors, needs input, or closes while active.                                                                                                                                                                                                                                                                                                                                |
+| `unsubscribe_agent`        | Remove a durable subscription to another agent (idempotent).                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `list_agent_subscriptions` | List the calling agent's active durable agent subscriptions.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `get_agent_status`         | Return the latest snapshot for an agent.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `list_agents`              | List agents across the host as compact rows (up to `limit`, default `20`, max `100`, with `totalCount` and `hasMore`). Filter by `query`, `workspaceId`, `cwd`, `statuses`, `labels`, `includeArchived`, or `includeBackground: true`. Omitting `cwd` searches the whole host, and `sinceHours` is removed.                                                                                                                                                                                       |
+| `cancel_agent`             | Abort an agent's current run but keep the agent alive.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `archive_agent`            | Soft-delete an agent and remove it from the active list.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `kill_agent`               | Terminate an agent session permanently.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `update_agent`             | Update an agent name, labels, or runtime settings such as mode/model/thinking/features.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `get_agent_activity`       | Return recent agent timeline entries as a curated summary.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `set_agent_mode`           | Switch an agent's session mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+Attached subagents created by Otto agents start with a durable subscription (`subscribe: true`) for settled finish, error, permission, and active-close notifications; set `subscribe: false` or call `unsubscribe_agent` to stop receiving them, and call `subscribe_agent` to watch other agents. External MCP clients use `get_agent_status` and `get_agent_activity` to check results.
 
 ### Workspaces
 
-| Tool                | Function                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| `create_workspace`  | Create a local or worktree-isolated workspace. Worktrees can branch off, check out a branch, or a PR. |
-| `list_workspaces`   | List active workspaces and their directories and isolation.                                           |
-| `rename_workspace`  | Change the user-visible name of the current or specified workspace.                                   |
-| `archive_workspace` | Archive a workspace and the sessions it owns.                                                         |
+| Tool                | Function                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create_workspace`  | Create a local or worktree-isolated workspace, optionally with initial `metadata`. Worktrees can branch off, check out a branch, or a PR. `background: true` hides it from default lists and the sidebar while preserving history and access by ID. Omission inherits the calling agent’s workspace setting, or defaults to false without a caller. |
+| `list_workspaces`   | List active workspaces as compact rows without inline `metadata` (up to `limit`, default `20`, max `100`, with `totalCount` and `hasMore`). Filter by `query`, `projectId`, `cwd`, or `includeBackground: true`.                                                                                                                                    |
+| `inspect_workspace` | Return full details for one workspace, including `metadata`, branches, labels, status, and timestamps. Omit `workspaceId` on the local host to inspect the current workspace.                                                                                                                                                                       |
+| `update_workspace`  | Update the current or specified workspace's `title` (`null` clears it) and/or structured `metadata` (top-level keys replace; `null` removes a key).                                                                                                                                                                                                 |
+| `rename_workspace`  | Change the user-visible name of the current or specified workspace.                                                                                                                                                                                                                                                                                 |
+| `archive_workspace` | Archive a workspace and the sessions it owns.                                                                                                                                                                                                                                                                                                       |
 
 For worktree isolation, `create_workspace` accepts the same useful choices as the app: branch off from a base, check out an existing branch, or check out a pull request. The worktree remains an implementation detail of the workspace lifecycle.
+
+Workspace `metadata` stores arbitrary JSON values under string keys and persists across daemon restarts. Common keys include `issues` (an array of issue URLs or references) and `body`, `summary`, or `notes`, alongside any custom keys your workflow needs. Pass `null` for a key in `update_workspace` to remove it.
 
 ### Workspace scripts
 
@@ -124,16 +214,39 @@ See [Git worktrees](/docs/worktrees#scripts-and-services) for `otto.json` config
 | `capture_terminal`   | Capture plain-text output from a terminal session.                           |
 | `send_terminal_keys` | Send text or special key tokens to a terminal session.                       |
 
-### Schedules
+### Schedules and heartbeats
 
-| Tool               | Function                                                          |
-| ------------------ | ----------------------------------------------------------------- |
-| `create_schedule`  | Create a recurring schedule that runs on an agent or a new agent. |
-| `list_schedules`   | List schedules managed by the daemon.                             |
-| `inspect_schedule` | Inspect a schedule and its run history.                           |
-| `pause_schedule`   | Pause an active schedule.                                         |
-| `resume_schedule`  | Resume a paused schedule.                                         |
-| `delete_schedule`  | Delete a schedule permanently.                                    |
+Both use the same cron engine, but they have deliberately different interfaces.
+
+| Tool                | Function                                                                     |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `create_schedule`   | Create a cron schedule that starts a new agent for each run.                 |
+| `list_schedules`    | List new-agent schedules managed by the daemon.                              |
+| `inspect_schedule`  | Inspect a schedule and its run history.                                      |
+| `pause_schedule`    | Pause an active schedule.                                                    |
+| `resume_schedule`   | Resume a paused schedule.                                                    |
+| `update_schedule`   | Change a schedule's cron, prompt, agent settings, limits, or other settings. |
+| `schedule_logs`     | Return recent runs and output for a schedule.                                |
+| `run_schedule_once` | Start one new-agent schedule run without changing its cron.                  |
+| `delete_schedule`   | Delete a new-agent schedule permanently.                                     |
+| `create_heartbeat`  | Send a recurring cron-backed prompt into the current agent.                  |
+| `delete_heartbeat`  | Delete one of the current agent's heartbeats.                                |
+
+MCP heartbeats are ephemeral: create or delete them. To change one, delete it and create a replacement. Pause, resume, update, inspect, logs, and run-once apply to new-agent schedules only.
+
+New-agent run workspaces are archived when each run ends by default. Pass `archiveOnFinish: false` to `create_schedule` or `update_schedule` to [keep subsequent run workspaces](/docs/schedules#keep-run-workspaces) active; it is the **Archive on finish** option in the app.
+
+### Agent profiles
+
+Otto calls its saved profiles [Personalities](/docs/personalities). The active Team determines which roles are available. Use `list_profiles` to read availability and role notes.
+
+| Tool            | Function                                                                                                                                                                                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_profiles` | Return the host's saved agent profiles, including notes and launch settings. When usage reporting is enabled, matching profiles reference quota and balance reports in the top-level `usage` map through `usageReportIds`. Returns an empty list when none are configured. |
+
+Before delegating, read each profile's `notes` and choose the profile the user named or the one that fits the task. See [Agent profiles](/docs/agent-profiles) for setup and example notes.
+
+Pass the selected `profileId` and provider and model to `create_agent`. If a profile has no model, call `list_models` first. Use the specific assignment as the opening prompt.
 
 ### Providers
 
@@ -143,32 +256,16 @@ See [Git worktrees](/docs/worktrees#scripts-and-services) for `otto.json` config
 | `list_models`      | List models for an agent provider.                                |
 | `inspect_provider` | Inspect compact provider capabilities and draft feature settings. |
 
-### Personalities
-
-| Tool                  | Function                                                                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| `list_agent_profiles` | List [agent profiles](/docs/personalities) with roles and availability. Available to any agent. |
-
-Read the returned roles, guidance, notes, and `canLaunch` availability before choosing a Personality. Select the one the user names, or one that fits the work. A Personality supplies its saved provider, model, mode, effort, prompt, and identity; explicit launch settings override individual fields.
-
-`create_chat` requires an explicit `relationship` and `workspace`. Choose a subagent or detached root and its workspace deliberately. Without a Personality, discover an available provider and model before launching.
-
-Personalities are also spawned through `create_chat` (its `agentProfile` argument) and bound to schedules through `create_schedule` / `update_schedule`.
-
-### Worktrees
-
-| Tool               | Function                                                                      |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `list_worktrees`   | List Otto-managed git worktrees for a repository.                             |
-| `create_worktree`  | Create an Otto-managed git worktree from a branch, base branch, or GitHub PR. |
-| `archive_worktree` | Delete an Otto-managed git worktree.                                          |
-
 ### Permissions
 
 | Tool                       | Function                                          |
 | -------------------------- | ------------------------------------------------- |
 | `list_pending_permissions` | Return pending permission requests across agents. |
 | `respond_to_permission`    | Approve or deny a pending permission request.     |
+
+### Browser
+
+Browser automation is opt-in and adds tools for opening tabs, reading pages, clicking, typing, and taking screenshots. See the [Browser tools reference](/docs/browser-tools).
 
 ### Voice
 

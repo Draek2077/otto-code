@@ -77,10 +77,10 @@ async function probePty(manager: TerminalManager): Promise<TerminalCheck[]> {
     let resized = false;
     const deadline = Date.now() + 3000;
     while (Date.now() < deadline) {
-      const snapshot = await manager.getTerminalState(id);
-      if (snapshot) {
-        const state = snapshot.state;
-        const text = state.grid.map((row) => row.map((cell) => cell.char).join("")).join("\n");
+      if (manager.getTerminal(id)) {
+        const state = session.getSize();
+        const capture = await manager.captureTerminal(id, { stripAnsi: true });
+        const text = capture.lines.join("\n");
         resized ||= state.rows === 32 && state.cols === 100;
         if (text.includes("OTTO_ALT")) alternate = text;
         if (text.includes("OTTO_DONE")) {

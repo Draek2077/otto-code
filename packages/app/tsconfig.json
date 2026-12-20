@@ -12,6 +12,8 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts",
     "nativewind-env.d.ts",
-    "react-native-web.d.ts"
-  ]
+    "react-native-web.d.ts",
+    "../server/src/executable-resolution/which.d.ts"
+  ],
+  "exclude": ["gpui"]
 }

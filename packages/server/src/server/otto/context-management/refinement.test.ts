@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, realpath, writeFile, readFile, rm, utimes } from "node:fs/promises";
+import { mkdir, realpath, writeFile, readFile, utimes } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import {
   discoverWorkspaceRefineFiles,
@@ -18,7 +19,9 @@ const temporary = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.u
 const fixtures: string[] = [];
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const created = await mkdtemp(path.join(temporary, "context-refinement-"));
+  const created = await createTempDir(path.join(temporary, "context-refinement-"), {
+    cleanup: "manual",
+  });
   fixtures.push(created);
   const directory = await realpath(created),
     root = path.join(directory, "project"),
@@ -130,7 +133,7 @@ async function fixture() {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 test("loading a reviewed set is read-only and preserves separate rewritable/reference identities", async () => {

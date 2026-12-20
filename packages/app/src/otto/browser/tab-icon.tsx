@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image } from "react-native";
-import { Globe } from "lucide-react-native";
+import Globe from "lucide-react-native/icons/globe";
 import { getDesktopHost } from "@/desktop/host";
 import type { PanelIconProps } from "@/panels/panel-registry";
 import { createBrowserFaviconCache, type BrowserFaviconLookup } from "./favicon-cache";

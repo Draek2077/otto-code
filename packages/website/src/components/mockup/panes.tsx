@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 import { DiffRows, REVIEW_DIFF_ROWS, ScopeRow } from "./diff";
 
 // --- review -----------------------------------------------------------------

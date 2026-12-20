@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, test } from "vitest";
 import { createServer } from "node:net";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PreviewManager } from "./manager.js";
 import { createPreviewProcessPorts, probePreviewPort } from "./process-ports.js";
@@ -40,7 +41,9 @@ test("production Preview adapter stops its owned process tree and retains final 
     throw new Error("Run native Preview acceptance in CI; local process launches are held.");
   const scratch = path.resolve("../../.tmp");
   await mkdir(scratch, { recursive: true });
-  const cwd = await mkdtemp(path.join(scratch, "otto-preview-runtime-"));
+  const cwd = await createTempDir(path.join(scratch, "otto-preview-runtime-"), {
+    cleanup: "manual",
+  });
   const manager = new PreviewManager(createPreviewProcessPorts(new Set()));
   const [port, descendantPort] = await freePorts();
   const script = path.join(cwd, "preview-fixture.cjs");
@@ -76,8 +79,10 @@ createServer().listen(${port},'127.0.0.1',()=>console.log('parent-ready'));`,
       .toBe("ready");
     await expect.poll(() => probePreviewPort(descendantPort), { timeout: 10000 }).toBe(true);
     await expect
-      .poll(async () =>
-        (await manager.logs(cwd, started.server.id)).map((line) => line.text).join("\n"),
+      .poll(
+        async () =>
+          (await manager.logs(cwd, started.server.id)).map((line) => line.text).join("\n"),
+        { timeout: 10_000 },
       )
       .toContain("child-ready");
     expect((await manager.stop(cwd, started.server.id)).status).toBe("stopped");
@@ -89,6 +94,6 @@ createServer().listen(${port},'127.0.0.1',()=>console.log('parent-ready'));`,
   } finally {
     // close is idempotent and owns only this manager's fixture descendants.
     await manager.close();
-    await rm(cwd, { recursive: true, force: true });
+    await removeTempDir(cwd);
   }
 });

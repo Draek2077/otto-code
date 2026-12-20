@@ -1,20 +1,25 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createTempDirSync, removeTempDirSync } from "../../test-utils/temp-dir.js";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadPersistedConfig } from "../persisted-config.js";
-import { OTTO_HOME_SNAPSHOT_DIRNAME, ensureOttoHomeSnapshot } from "./home-snapshot.js";
+import {
+  OTTO_HOME_SNAPSHOT_DIRNAME,
+  ensureOttoHomeSnapshot,
+  publishHomeSnapshot,
+} from "./home-snapshot.js";
 
 const roots: string[] = [];
 
 function tempRoot(): string {
-  const root = mkdtempSync(path.join(tmpdir(), "otto-home-snapshot-"));
+  const root = createTempDirSync(path.join(tmpdir(), "otto-home-snapshot-"), { cleanup: "manual" });
   roots.push(root);
   return root;
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) removeTempDirSync(root);
 });
 
 const otto09Projects = [
@@ -73,4 +78,34 @@ it("never certifies an interrupted 0.9 backup or overwrites earlier recovery byt
   expect(readFileSync(path.join(backup, "config.json"), "utf8")).toBe("partial");
   expect(existsSync(path.join(backup, ".complete"))).toBe(false);
   expect(existsSync(path.join(root, ".otto-0.10-initialized"))).toBe(false);
+});
+
+it("retries a transient Windows sharing violation without recopying or replacing a snapshot", () => {
+  const home = tempRoot();
+  const pending = path.join(home, "pending");
+  const destination = path.join(home, OTTO_HOME_SNAPSHOT_DIRNAME);
+  mkdirSync(pending);
+  writeFileSync(path.join(pending, "config.json"), "preserved");
+  let attempts = 0;
+  publishHomeSnapshot(pending, destination, "win32", (from, to) => {
+    if (++attempts === 1) throw Object.assign(new Error("sharing violation"), { code: "EPERM" });
+    renameSync(from, to);
+  });
+  expect(attempts).toBe(2);
+  expect(readFileSync(path.join(destination, "config.json"), "utf8")).toBe("preserved");
+});
+
+it("does not retry onto another incomplete backup", () => {
+  const home = tempRoot();
+  const destination = path.join(home, OTTO_HOME_SNAPSHOT_DIRNAME);
+  const denied = Object.assign(new Error("already exists"), { code: "EPERM" });
+  let attempts = 0;
+  expect(() =>
+    publishHomeSnapshot(path.join(home, "pending"), destination, "win32", () => {
+      attempts++;
+      mkdirSync(destination);
+      throw denied;
+    }),
+  ).toThrow(denied);
+  expect(attempts).toBe(1);
 });

@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import {
@@ -22,12 +23,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected Artifact Schedule fixture cleanup");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture(content = html) {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "schedule-artifact-"));
+  const root = await createTempDir(path.join(parent, "schedule-artifact-"), { cleanup: "manual" });
   const home = path.join(root, "home"),
     repo = path.join(root, "project");
   await mkdir(home);

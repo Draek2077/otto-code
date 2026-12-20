@@ -3,6 +3,7 @@ import {
   BROWSER_AUTOMATION_COMMAND_NAMES,
   type BrowserAutomationCommand,
   type BrowserAutomationExecuteRequest,
+  type BrowserAutomationExecuteResponse,
   type BrowserAutomationResult,
   type BrowserAutomationDialogEvent,
 } from "@getpaseo/protocol/browser-automation/rpc-schemas";
@@ -79,7 +80,7 @@ export class HostBrowserService<P extends HostCapturePage> {
   }
   private async request(
     request: BrowserAutomationExecuteRequest,
-  ): Promise<BrowserToolsResponsePayload> {
+  ): Promise<BrowserAutomationExecuteResponse["payload"]> {
     const dialogs: BrowserAutomationDialogEvent[] = [];
     try {
       if (!request.workspaceId) throw new Error("Host Browser requires the caller's workspace.");
@@ -95,15 +96,19 @@ export class HostBrowserService<P extends HostCapturePage> {
         ...(dialogs.length ? { dialogs } : {}),
       };
     } catch (error) {
-      const failure = browserToolsFailure({
+      return {
         requestId: request.requestId,
-        code: error instanceof BrowserToolsRequestError ? error.code : "browser_unknown_error",
-        message:
-          error instanceof BrowserToolsRequestError
-            ? error.message
-            : "Host Browser could not complete this action. Check its runtime and workspace, then make a new explicit attempt.",
-      });
-      return dialogs.length ? { ...failure, dialogs } : failure;
+        ok: false,
+        ...(dialogs.length ? { dialogs } : {}),
+        error: {
+          retryable: error instanceof BrowserToolsRequestError && error.retryable,
+          code: error instanceof BrowserToolsRequestError ? error.code : "browser_unknown_error",
+          message:
+            error instanceof BrowserToolsRequestError
+              ? error.message
+              : "Host Browser could not complete this action. Check its runtime and workspace, then make a new explicit attempt.",
+        },
+      };
     }
   }
   private async command(

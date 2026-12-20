@@ -22,20 +22,15 @@ Arguments marked `?` are optional.
 
 ## Tabs
 
-| Tool                | Arguments                  | Purpose                                                                          |
-| ------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| `browser_list_tabs` | none                       | List open tabs in the agent's workspace, with each tab's viewport and pane size. |
-| `browser_new_tab`   | `url?`                     | Open a tab in the background and return its `browserId`.                         |
-| `browser_close_tab` | `browserId`                | Close a tab and clean up its webview.                                            |
-| `browser_resize`    | `browserId, width, height` | Resize the tab's viewport: check a layout at phone or tablet dimensions.         |
+| Tool                 | Arguments                  | Purpose                                                                    |
+| -------------------- | -------------------------- | -------------------------------------------------------------------------- |
+| `browser_list_hosts` | ,                          | List connected browser hosts by name and ID, including hosts with no tabs. |
+| `browser_list_tabs`  | ,                          | List workspace tabs and their browser hosts.                               |
+| `browser_new_tab`    | `url?, browserHostId?`     | Open a background tab and return its `browserId` and browser host.         |
+| `browser_close_tab`  | `browserId`                | Close a tab and clean up its webview.                                      |
+| `browser_resize`     | `browserId, width, height` | Resize the tab's viewport, check a layout at phone or tablet dimensions.   |
 
-A tab's viewport is the size the page lays out and screenshots at. Setting a fixed
-viewport is the same control as the device picker in the browser pane toolbar, so
-you see the change too: the page becomes a fixed frame inside the pane. A frame
-larger than the pane is cropped to it rather than scaled down to fit, so an agent
-working at 1920x1080 in a narrower pane is verifying a layout you can only see
-part of. `browser_list_tabs` reports both sizes, and agents are told to match the
-pane unless they say why they need something wider.
+With one host that can open tabs, omit `browserHostId`. With several, pass an ID from `browser_list_hosts`. In Otto Desktop, search for **Copy browser host name** in the Command Center. The result shows the same name the agent sees. Select it to copy the name. If the selected host is unavailable, list hosts again.
 
 ## Reading the page
 
@@ -43,7 +38,7 @@ pane unless they say why they need something wider.
 | -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `browser_snapshot`   | `browserId`                            | Return the page as an accessibility tree with element refs.                           |
 | `browser_screenshot` | `browserId, fullPage?`                 | Capture a PNG of the viewport, or the full page with `fullPage`.                      |
-| `browser_logs`       | `browserId, maxEntries?`               | Read recent console messages and network timing entries.                              |
+| `browser_logs`       | `browserId, maxEntries?`               | Read recent console messages and network entries: URL, timing, size and HTTP status.  |
 | `browser_wait`       | `browserId, text? \| url?, timeoutMs?` | Wait until the page contains text or reaches a URL fragment (exactly one of the two). |
 
 ## Interacting
@@ -79,10 +74,11 @@ pane unless they say why they need something wider.
 
 Tools return structured errors rather than failing silently. The ones agents see most:
 
-| Code                | Meaning                                                                        |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `browser_disabled`  | Browser tools are turned off on this host.                                     |
-| `browser_no_host`   | No browser host (desktop app) is connected. Retryable.                         |
-| `browser_stale_ref` | The ref no longer matches the page. Take a new snapshot.                       |
-| `browser_timeout`   | The element never became actionable, or the wait condition never held.         |
-| `browser_denied`    | The action isn't allowed, e.g. a non-`http(s)` URL, or no history to navigate. |
+| Code                     | Meaning                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `browser_disabled`       | Browser tools are turned off on this host.                                     |
+| `browser_no_host`        | There is no connected browser host, or the selected host disconnected.         |
+| `browser_host_ambiguous` | Several hosts can open tabs. Choose one from the error and retry with its ID.  |
+| `browser_stale_ref`      | The ref no longer matches the page, take a new snapshot.                       |
+| `browser_timeout`        | The element never became actionable, or the wait condition never held.         |
+| `browser_denied`         | The action isn't allowed, e.g. a non-`http(s)` URL, or no history to navigate. |

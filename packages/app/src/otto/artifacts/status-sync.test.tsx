@@ -3,6 +3,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createTestPluginTab, subscribeToTestPlugin } from "@/otto/plugin-test-fixture";
 import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import {
   aggregateArtifacts,
@@ -22,7 +23,9 @@ vi.mock("@getpaseo/plugin/client", async (original) => ({
   ...(await original<typeof import("@getpaseo/plugin/client")>()),
   usePaseo,
 }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("../knowledge/review-model-picker", () => ({ ReviewModelPicker: () => null }));
 vi.mock("@/hooks/use-providers-snapshot", () => ({ useProvidersSnapshot: () => ({}) }));
 vi.mock("@/components/ui/combobox", () => ({}));
@@ -133,6 +136,7 @@ const otherHost = { id: "other", label: "Other host" };
 const layout = { compact: false, platform: "web" } as const;
 const params = {};
 function fixture(aggregate = false, listItems?: () => Promise<ArtifactSummary[]>) {
+  const panel = createTestPluginTab();
   const cache = new QueryClient();
   const read = vi.fn(async (reference: ArtifactRef) =>
     report("generating", reference.scope.target.id),
@@ -176,15 +180,23 @@ function fixture(aggregate = false, listItems?: () => Promise<ArtifactSummary[]>
   });
   const surface = (workspaceId: string, owner = host) => (
     <QueryClientProvider client={cache}>
-      <PluginRpcProvider invoke={invoke}>
+      <PluginRpcProvider invoke={invoke} subscribe={subscribeToTestPlugin}>
         {aggregate ? (
-          <ArtifactsScreen host={owner} layout={layout} theme={lightTheme} active params={params} />
+          <ArtifactsScreen
+            openScreen={vi.fn()}
+            host={owner}
+            layout={layout}
+            theme={lightTheme}
+            active
+            params={params}
+          />
         ) : (
           <ArtifactsWorkspace
             host={owner}
             layout={layout}
             theme={lightTheme}
             context="workspace"
+            {...panel}
             workspaceId={workspaceId}
           />
         )}

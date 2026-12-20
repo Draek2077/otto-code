@@ -46,7 +46,7 @@ async function fixture() {
     hostLabel: "Fixture",
     metadata: f.metadata,
     storage: { get: async () => record },
-    workspaces: { get: async () => workspace, list: async () => [workspace] },
+    workspaces: { get: async () => workspace, listAll: async () => [workspace] },
     providers: { hasProvider, getProvider },
   });
   const target = { type: "agent" as const, agentId: record.id };

@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
-import {
-  Search,
-  Focus,
-  Route,
-  Map,
-  ZoomOut,
-  ZoomIn,
-  Maximize,
-  Pause,
-  Play,
-  Download,
-  BookOpen,
-  X,
-  type LucideIcon,
-} from "lucide-react-native";
+import Search from "lucide-react-native/icons/search";
+import Focus from "lucide-react-native/icons/focus";
+import Route from "lucide-react-native/icons/route";
+import Map from "lucide-react-native/icons/map";
+import ZoomOut from "lucide-react-native/icons/zoom-out";
+import ZoomIn from "lucide-react-native/icons/zoom-in";
+import Maximize from "lucide-react-native/icons/maximize";
+import Pause from "lucide-react-native/icons/pause";
+import Play from "lucide-react-native/icons/play";
+import Download from "lucide-react-native/icons/download";
+import BookOpen from "lucide-react-native/icons/book-open";
+import X from "lucide-react-native/icons/x";
+import type { LucideIcon } from "lucide-react-native";
 import { withUnistyles } from "react-native-unistyles";
 import {
   PaneContentToolbar,

@@ -1,15 +1,26 @@
 import { isElectronRuntime } from "@/desktop/host";
+import { listenToDesktopEvent, type DesktopEventUnlisten } from "@/desktop/electron/events";
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
 import { isWeb } from "@/constants/platform";
 import { i18n } from "@/i18n/i18next";
 import {
   OTTO_PRODUCT_NAME,
   OTTO_RELEASE_DOWNLOAD_BASE_URL,
+  OTTO_RELEASES_URL,
 } from "@getpaseo/protocol/otto/identity";
+
+export interface DesktopAppUpdateDownloadProgress {
+  version: string | null;
+  percent: number;
+  transferred: number;
+  total: number;
+  bytesPerSecond: number;
+}
 
 export interface DesktopAppUpdateCheckResult {
   hasUpdate: boolean;
   readyToInstall: boolean;
+  downloading: boolean;
   currentVersion: string | null;
   latestVersion: string | null;
   body: string | null;
@@ -21,6 +32,7 @@ export interface DesktopAppUpdateInstallResult {
   installed: boolean;
   version: string | null;
   message: string;
+  errorMessage?: string | null;
 }
 
 export interface DesktopRuntimeInfo {
@@ -28,7 +40,31 @@ export interface DesktopRuntimeInfo {
   runningUnderARM64Translation: boolean;
 }
 
+// OTTO(release-channel): use the version grammar published by the Otto release workflow.
+function isBetaVersion(version: string): boolean {
+  return /^v?\d+\.\d+\.\d+-beta\.\d+$/.test(version.trim());
+}
+
 export type DesktopReleaseChannel = "stable" | "beta";
+
+/**
+ * What the release channel setting means for this install. Updates never downgrade, so a user who
+ * leaves Beta keeps the installed Beta until a newer Stable ships.
+ */
+export type ReleaseChannelStatus = "stable" | "beta" | "leavingBeta";
+
+export function resolveReleaseChannelStatus(
+  releaseChannel: DesktopReleaseChannel,
+  appVersion: string | null,
+): ReleaseChannelStatus {
+  if (releaseChannel === "beta") {
+    return "beta";
+  }
+  if (appVersion && isBetaVersion(appVersion)) {
+    return "leavingBeta";
+  }
+  return "stable";
+}
 export type DesktopAppUpdateCheckIntent = "automatic" | "manual";
 
 export interface LocalDaemonUpdateResult {
@@ -42,6 +78,7 @@ export interface LocalDaemonVersionResult {
   error: string | null;
 }
 
+const RELEASES_BASE_URL = OTTO_RELEASES_URL; // OTTO(identity)
 const RELEASE_DOWNLOAD_BASE_URL = OTTO_RELEASE_DOWNLOAD_BASE_URL; // OTTO(identity)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,15 +156,49 @@ export async function checkDesktopAppUpdate({
     throw new Error("Unexpected response while checking desktop updates.");
   }
 
+  const hasUpdate = result.hasUpdate === true;
+  const readyToInstall = result.readyToInstall === true;
   return {
-    hasUpdate: result.hasUpdate === true,
-    readyToInstall: result.readyToInstall === true,
+    hasUpdate,
+    readyToInstall,
+    downloading:
+      typeof result.downloading === "boolean" ? result.downloading : hasUpdate && !readyToInstall,
     currentVersion: toStringOrNull(result.currentVersion),
     latestVersion: toStringOrNull(result.latestVersion),
     body: toStringOrNull(result.body),
     date: toStringOrNull(result.date),
     errorMessage: toStringOrNull(result.errorMessage),
   };
+}
+
+export function parseDesktopAppUpdateDownloadProgress(
+  raw: unknown,
+): DesktopAppUpdateDownloadProgress | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const percent = toNumberOr(Number.NaN, raw.percent);
+  if (!Number.isFinite(percent)) {
+    return null;
+  }
+  return {
+    version: toStringOrNull(raw.version),
+    percent: Math.max(0, Math.min(100, percent)),
+    transferred: toNumberOr(0, raw.transferred),
+    total: toNumberOr(0, raw.total),
+    bytesPerSecond: toNumberOr(0, raw.bytesPerSecond),
+  };
+}
+
+export async function subscribeDesktopAppUpdateDownloadProgress(
+  handler: (progress: DesktopAppUpdateDownloadProgress | null) => void,
+): Promise<DesktopEventUnlisten> {
+  if (!shouldShowDesktopUpdateSection()) {
+    return () => {};
+  }
+  return listenToDesktopEvent<unknown>("app-update-download-progress", (payload) => {
+    handler(payload === null ? null : parseDesktopAppUpdateDownloadProgress(payload));
+  });
 }
 
 export async function installDesktopAppUpdate({
@@ -140,10 +211,12 @@ export async function installDesktopAppUpdate({
     throw new Error("Unexpected response while installing desktop update.");
   }
 
+  const errorMessage = toStringOrNull(result.errorMessage);
   return {
     installed: result.installed === true,
     version: toStringOrNull(result.version),
     message: toStringOrNull(result.message) ?? i18n.t("desktop.updates.status.installed"),
+    ...(errorMessage ? { errorMessage } : {}),
   };
 }
 
@@ -199,6 +272,14 @@ export function buildMacAppleSiliconDownloadUrl(version: string | null | undefin
   }
 
   return `${RELEASE_DOWNLOAD_BASE_URL}/v${normalizedVersion}/${OTTO_PRODUCT_NAME}-${normalizedVersion}-arm64-unsigned.dmg`; // OTTO(identity)
+}
+
+export function buildBetaChangesUrl(appVersion: string | null | undefined): string {
+  const normalizedVersion = normalizeVersionForComparison(appVersion);
+  if (normalizedVersion && isBetaVersion(normalizedVersion)) {
+    return `${RELEASES_BASE_URL}/tag/v${normalizedVersion}`;
+  }
+  return RELEASES_BASE_URL;
 }
 
 export function buildDaemonUpdateDiagnostics(result: LocalDaemonUpdateResult): string {

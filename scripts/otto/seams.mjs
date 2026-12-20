@@ -92,7 +92,7 @@ for (const file of modified) {
   }
 }
 
-const stat = git("diff", "--shortstat", "--diff-filter=M", base.sha).trim();
+const stat = git("diff", "--shortstat", "--no-renames", "--diff-filter=M", base.sha).trim();
 console.log(`Paseo base: v${base.version} (${base.sha.slice(0, 9)})`);
 console.log(`Paseo files modified: ${modified.length}  (${stat || "no changes"})`);
 console.log(`Paseo files deleted:  ${deleted.length}`);

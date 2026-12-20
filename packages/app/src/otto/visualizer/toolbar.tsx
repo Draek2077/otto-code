@@ -1,17 +1,15 @@
 import { Fragment, useCallback, useContext, useMemo } from "react";
 import { Text, View } from "react-native";
-import {
-  Focus,
-  Pin,
-  PictureInPicture2,
-  MoreHorizontal,
-  Volume2,
-  VolumeX,
-  Expand,
-  X,
-  Play,
-  Square,
-} from "lucide-react-native";
+import Focus from "lucide-react-native/icons/focus";
+import Pin from "lucide-react-native/icons/pin";
+import PictureInPicture2 from "lucide-react-native/icons/picture-in-picture-2";
+import MoreHorizontal from "lucide-react-native/icons/ellipsis";
+import Volume2 from "lucide-react-native/icons/volume-2";
+import VolumeX from "lucide-react-native/icons/volume-x";
+import Expand from "lucide-react-native/icons/expand";
+import X from "lucide-react-native/icons/x";
+import Play from "lucide-react-native/icons/play";
+import Square from "lucide-react-native/icons/square";
 import { withUnistyles } from "react-native-unistyles";
 import {
   PaneContentToolbar,

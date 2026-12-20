@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node"] },
   "include": ["src/otto/architectural-views/**/*.test.ts"],
   "exclude": ["node_modules", "dist"]
 }

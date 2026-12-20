@@ -1,3 +1,4 @@
+// OTTO(release-channel): Otto publishes Stable and Beta to its own release feed.
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -67,7 +68,7 @@ describe("desktop-settings", () => {
       JSON.stringify({
         version: 1,
         settings: {
-          releaseChannel: "nightly",
+          releaseChannel: "weekly",
           daemon: {
             manageBuiltInDaemon: "sometimes",
             keepRunningAfterQuit: false,
@@ -81,12 +82,41 @@ describe("desktop-settings", () => {
 
     expect(settings).toEqual({
       releaseChannel: "stable",
+      updates: { mode: "automatic" },
       notifications: { playSound: true },
       daemon: {
         manageBuiltInDaemon: true,
         keepRunningAfterQuit: false,
       },
     });
+  });
+
+  it("preserves a saved Beta preference until Stable is chosen", async () => {
+    const userDataPath = await createTempUserDataDir();
+    directories.add(userDataPath);
+    await writeFile(
+      settingsFilePath(userDataPath),
+      JSON.stringify({
+        version: 1,
+        settings: { releaseChannel: "beta", updates: { mode: "notify" } },
+        migrations: {
+          legacyRendererSettingsImported: true,
+          daemonStopOnQuitDefaultApplied: true,
+        },
+      }),
+    );
+    const store = createDesktopSettingsStore({ userDataPath });
+
+    const migrated = await store.get();
+    const chosen = await store.patch({ releaseChannel: "stable" });
+    const reloaded = await createDesktopSettingsStore({ userDataPath }).get();
+
+    expect(migrated.releaseChannel).toBe("beta");
+    expect(migrated.updates.mode).toBe("notify");
+    expect(chosen.releaseChannel).toBe("stable");
+    expect(chosen.updates.mode).toBe("notify");
+    expect(reloaded.releaseChannel).toBe("stable");
+    expect(reloaded.updates.mode).toBe("notify");
   });
 
   it("patches nested settings and leaves no temp files behind", async () => {
@@ -97,12 +127,14 @@ describe("desktop-settings", () => {
     await store.get();
     const next = await store.patch({
       releaseChannel: "beta",
+      updates: { mode: "notify" },
       daemon: { keepRunningAfterQuit: false },
     });
     const files = await readdir(userDataPath);
 
     expect(next).toEqual({
       releaseChannel: "beta",
+      updates: { mode: "notify" },
       notifications: { playSound: true },
       daemon: {
         manageBuiltInDaemon: true,
@@ -110,6 +142,65 @@ describe("desktop-settings", () => {
       },
     });
     expect(files).toEqual(["desktop-settings.json"]);
+  });
+
+  it("defaults updates.mode to automatic and persists explicit choices across restarts", async () => {
+    const userDataPath = await createTempUserDataDir();
+    directories.add(userDataPath);
+    await writeFile(
+      settingsFilePath(userDataPath),
+      JSON.stringify({
+        version: 1,
+        settings: {
+          releaseChannel: "stable",
+          updates: { mode: "invalid" },
+        },
+        migrations: {
+          legacyRendererSettingsImported: true,
+          daemonStopOnQuitDefaultApplied: true,
+        },
+      }),
+    );
+
+    const defaulted = await createDesktopSettingsStore({ userDataPath }).get();
+    expect(defaulted.updates.mode).toBe("automatic");
+
+    await createDesktopSettingsStore({ userDataPath }).patch({ updates: { mode: "off" } });
+    const persisted = await createDesktopSettingsStore({ userDataPath }).get();
+    expect(persisted.updates.mode).toBe("off");
+  });
+
+  it("serializes overlapping patches so neither update mode nor release channel is lost", async () => {
+    const userDataPath = await createTempUserDataDir();
+    directories.add(userDataPath);
+    const store = createDesktopSettingsStore({ userDataPath });
+
+    const [offResult, betaResult] = await Promise.all([
+      store.patch({ updates: { mode: "off" } }),
+      store.patch({ releaseChannel: "beta" }),
+    ]);
+
+    expect(offResult.updates.mode).toBe("off");
+    expect(betaResult.updates.mode).toBe("off");
+    expect(betaResult.releaseChannel).toBe("beta");
+
+    const reloaded = await createDesktopSettingsStore({ userDataPath }).get();
+    expect(reloaded.updates.mode).toBe("off");
+    expect(reloaded.releaseChannel).toBe("beta");
+  });
+
+  it("waits for an in-flight patch before resolving get() from cache", async () => {
+    const userDataPath = await createTempUserDataDir();
+    directories.add(userDataPath);
+    const store = createDesktopSettingsStore({ userDataPath });
+
+    await store.patch({ updates: { mode: "off" } });
+    const patchPromise = store.patch({ updates: { mode: "automatic" } });
+    const readDuringPatch = store.get();
+
+    const [patched, read] = await Promise.all([patchPromise, readDuringPatch]);
+    expect(patched.updates.mode).toBe("automatic");
+    expect(read.updates.mode).toBe("automatic");
   });
 
   it("defaults notification sounds on for existing settings documents", async () => {
@@ -177,7 +268,7 @@ describe("desktop-settings", () => {
     expect(persisted.settings.daemon.manageBuiltInDaemon).toBe(false);
   });
 
-  it("does not rewrite existing settings while reading them", async () => {
+  it("does not rewrite migrated settings while reading them", async () => {
     const userDataPath = await createTempUserDataDir();
     directories.add(userDataPath);
     const raw = JSON.stringify({
@@ -191,6 +282,7 @@ describe("desktop-settings", () => {
       },
       migrations: {
         legacyRendererSettingsImported: false,
+        daemonStopOnQuitDefaultApplied: true,
       },
     });
     await writeFile(settingsFilePath(userDataPath), raw);
@@ -203,7 +295,7 @@ describe("desktop-settings", () => {
     expect(persisted).toBe(raw);
   });
 
-  it("resets the pre-existing keep-running default so the daemon stops with the app", async () => {
+  it("persists the stop-on-quit migration on the first read", async () => {
     const userDataPath = await createTempUserDataDir();
     directories.add(userDataPath);
     await writeFile(
@@ -214,7 +306,7 @@ describe("desktop-settings", () => {
           releaseChannel: "stable",
           daemon: { manageBuiltInDaemon: true, keepRunningAfterQuit: true },
         },
-        migrations: { legacyRendererSettingsImported: true },
+        futureSetting: { value: 7 },
       }),
     );
     const store = createDesktopSettingsStore({ userDataPath });
@@ -222,6 +314,12 @@ describe("desktop-settings", () => {
     const settings = await store.get();
 
     expect(settings.daemon.keepRunningAfterQuit).toBe(false);
+    const persisted = JSON.parse(await readFile(settingsFilePath(userDataPath), "utf8"));
+    expect(persisted).toMatchObject({
+      settings: { daemon: { manageBuiltInDaemon: true, keepRunningAfterQuit: false } },
+      migrations: { daemonStopOnQuitDefaultApplied: true },
+      futureSetting: { value: 7 },
+    });
   });
 
   it("keeps an explicit keep-running choice across restarts", async () => {
@@ -270,6 +368,7 @@ describe("desktop-settings", () => {
 
     expect(migrated).toEqual({
       releaseChannel: "beta",
+      updates: { mode: "automatic" },
       notifications: { playSound: true },
       daemon: {
         manageBuiltInDaemon: false,
@@ -315,6 +414,7 @@ describe("desktop-settings", () => {
     expect(persisted.settings.releaseChannel).toBe("beta");
     expect(next).toEqual({
       releaseChannel: "beta",
+      updates: { mode: "automatic" },
       notifications: { playSound: false },
       daemon: { manageBuiltInDaemon: true, keepRunningAfterQuit: false },
     });
@@ -349,7 +449,7 @@ describe("desktop-settings", () => {
       settingsFilePath(userDataPath),
       JSON.stringify({
         version: 1,
-        settings: { releaseChannel: "nightly", tray: { enabled: true } },
+        settings: { releaseChannel: "unknown", tray: { enabled: true } },
         migrations: { legacyRendererSettingsImported: true, daemonStopOnQuitDefaultApplied: true },
       }),
     );

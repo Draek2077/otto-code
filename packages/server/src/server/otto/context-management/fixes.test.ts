@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, realpath, writeFile, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, realpath, writeFile, readFile, readdir } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import { readContextReport, fixContextFindings } from "@getpaseo/plugin/otto/context-management";
 import { instructionDigest } from "@getpaseo/plugin/server/otto-openai";
@@ -12,7 +13,9 @@ const rule =
   "Always preserve every unrelated user setting and keep all products compatible across updates.";
 async function fixture(text: string) {
   await mkdir(temporary, { recursive: true });
-  const created = await mkdtemp(path.join(temporary, "context-fixes-"));
+  const created = await createTempDir(path.join(temporary, "context-fixes-"), {
+    cleanup: "manual",
+  });
   fixtures.push(created);
   const directory = await realpath(created),
     root = path.join(directory, "project"),
@@ -63,7 +66,7 @@ async function fixture(text: string) {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 test("reviewed duplicate removal uses the real host writer, preserves CRLF and leaves no lock/staging files", async () => {

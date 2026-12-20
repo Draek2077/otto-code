@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { AudioLines } from "lucide-react-native";
+import AudioLines from "lucide-react-native/icons/audio-lines";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppSettings } from "@/hooks/use-settings";
 import { APP_SETTINGS_QUERY_KEY } from "@/hooks/use-settings/storage";

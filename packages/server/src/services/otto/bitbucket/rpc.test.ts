@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { expect, it, onTestFinished } from "vitest";
 import { BitbucketConnectionsStore } from "./connections.js";
 import { BitbucketConnectionsRpc } from "./rpc.js";
@@ -13,9 +14,9 @@ import {
 async function fixture() {
   const scratch = path.resolve(import.meta.dirname, "../../../../../..", ".tmp");
   await mkdir(scratch, { recursive: true });
-  const home = await mkdtemp(path.join(scratch, "bitbucket-rpc-"));
+  const home = await createTempDir(path.join(scratch, "bitbucket-rpc-"), { cleanup: "manual" });
   if (path.dirname(home) !== scratch) throw new Error("Fixture escaped its own scratch directory");
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(() => removeTempDir(home));
   const keys = new Map<string, string>();
   const key = (entry: CredentialVaultKey) => JSON.stringify(entry);
   const store = new BitbucketConnectionsStore({

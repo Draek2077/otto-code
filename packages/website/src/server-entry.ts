@@ -2,7 +2,7 @@
 import startEntry from "@tanstack/react-start/server-entry";
 import { getAndroidVersionCode } from "~/android-version";
 import { getCanonicalRedirect } from "~/canonical-url";
-import { getDoc } from "~/docs";
+import { getDoc, getLegacyDocsRedirect } from "~/docs";
 import { FEEDBACK_INTAKE_PATH, handleFeedbackRequest } from "~/feedback-intake";
 import { getLatestAndroidVersion } from "~/latest-release";
 import { buildLlmsTxt } from "~/llms";
@@ -72,6 +72,12 @@ export default {
     const canonicalRedirect = getCanonicalRedirect(url, environment);
     if (canonicalRedirect) {
       return Response.redirect(canonicalRedirect, 301);
+    }
+
+    const legacyPath = getLegacyDocsRedirect(url.pathname);
+    if (legacyPath) {
+      url.pathname = legacyPath;
+      return Response.redirect(url.toString(), 301);
     }
 
     const altRedirectMatch = url.pathname.match(/^\/docs\/alternatives\/(.+?)\/?$/);

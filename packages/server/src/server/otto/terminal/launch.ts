@@ -1,6 +1,6 @@
 import path from "node:path";
 import { TerminalShellUnavailableError } from "./errors.js";
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { findExecutableWithoutProbing } from "../../../executable-resolution/executable-resolution.js";
 import type { TerminalPreferences } from "@getpaseo/plugin/otto/terminal";
 
@@ -51,12 +51,12 @@ export async function terminalShellChoices(platform = process.platform, env = pr
     {
       id: "command-prompt",
       label: "Command Prompt",
-      available: existsSync(env.ComSpec ?? path.win32.join(root, "System32", "cmd.exe")),
+      available: await shellExists(env.ComSpec ?? path.win32.join(root, "System32", "cmd.exe")),
     },
     {
       id: "windows-powershell",
       label: "Windows PowerShell",
-      available: existsSync(
+      available: await shellExists(
         path.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
       ),
     },
@@ -88,8 +88,17 @@ export async function terminalShell(preferences: TerminalPreferences): Promise<s
   }
 }
 
-function requireShell(executable: string): string {
-  if (!existsSync(executable))
+async function shellExists(executable: string): Promise<boolean> {
+  try {
+    await access(executable);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function requireShell(executable: string): Promise<string> {
+  if (!(await shellExists(executable)))
     throw new TerminalShellUnavailableError("The selected terminal shell");
   return executable;
 }

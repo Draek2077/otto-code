@@ -1,9 +1,6 @@
 import type { ComposerAttachment } from "@/attachments/types";
-import type {
-  MessageSubmissionWriter,
-  QueueWriter,
-  QueuedComposerMessage,
-} from "@/composer/actions";
+import type { MessageSubmissionWriter } from "@/composer/actions";
+import type { QueueWriter, QueuedComposerMessage } from "./local-queue";
 import type { SessionState } from "@/stores/session-store";
 
 export function moveQueuedMessage(queue: QueueWriter, agentId: string, id: string, step: -1 | 1) {

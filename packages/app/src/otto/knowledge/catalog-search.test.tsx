@@ -3,6 +3,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { createTestPluginTab, subscribeToTestPlugin } from "@/otto/plugin-test-fixture";
 import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import {
   readKnowledgeCatalog,
@@ -19,7 +20,9 @@ vi.mock("@getpaseo/plugin/client", async (original) => {
   };
 });
 vi.mock("./use-knowledge-changes", () => ({ useKnowledgeChanges: () => null }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/ui/switch", () => ({ Switch: () => null }));
 vi.mock("@/components/ui/dropdown-menu", () => ({}));
 vi.mock("@/components/ui/dropdown-trigger", () => ({}));
@@ -89,13 +92,15 @@ const wideLayout = { compact: false, platform: "web" } as const;
 const compactLayout = { compact: true, platform: "web" } as const;
 function fixture(compact = false) {
   vi.spyOn(layout, "useIsCompactFormFactor").mockReturnValue(compact);
+  const panel = createTestPluginTab();
   const cache = new QueryClient();
   const { invoke, request } = catalogRequests();
   const workspace = (id: string) => (
     <QueryClientProvider client={cache}>
-      <PluginRpcProvider invoke={invoke}>
+      <PluginRpcProvider invoke={invoke} subscribe={subscribeToTestPlugin}>
         <ProjectKnowledgeWorkspace
           context="workspace"
+          {...panel}
           workspaceId={id}
           host={host}
           theme={lightTheme}

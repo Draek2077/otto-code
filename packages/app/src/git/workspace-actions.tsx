@@ -4,7 +4,6 @@ import { useGitActions } from "@/git/use-actions";
 
 interface WorkspaceActionsProps {
   serverId: string;
-  // OTTO(git-fetch): use the real workspace identity, never a client path lookup.
   workspaceId: string;
   cwd: string;
 }

@@ -1,9 +1,10 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import type { StoredAgentRecord } from "../../../agent/agent-storage.js";
-import { prepareAgentMessage, projectAgentMessage } from "../../../agent/agent-messages/index.js";
+import { prepareAgentMessage, projectAgentMessages } from "../../../agent/agent-messages/index.js";
 import { createOfflineHistoryReader } from "./offline-history.js";
 import type { SearchChat } from "./types.js";
 
@@ -19,7 +20,7 @@ const chat: SearchChat = {
 const timestamp = "2026-11-10T00:00:00.000Z";
 
 async function withHistory(run: (path: string, stored: StoredAgentRecord) => Promise<void>) {
-  const home = await mkdtemp(join(tmpdir(), "otto-offline-history-"));
+  const home = await createTempDir(join(tmpdir(), "otto-offline-history-"), { cleanup: "manual" });
   const path = join(home, "fixture.jsonl");
   const stored: StoredAgentRecord = {
     id: chat.id,
@@ -74,7 +75,7 @@ async function withHistory(run: (path: string, stored: StoredAgentRecord) => Pro
     await writeFile(path, entries.map((entry) => JSON.stringify(entry)).join("\n"));
     await run(path, stored);
   } finally {
-    await rm(home, { recursive: true, force: true });
+    await removeTempDir(home);
   }
 }
 
@@ -182,7 +183,7 @@ it("projects legacy injected prompts exactly once, preserving quoted human examp
     if (typeof prompt !== "string") throw new Error("Expected text");
     return prompt;
   };
-  const project = (text: string) => projectAgentMessage({ type: "user_message", text });
+  const project = (text: string) => projectAgentMessages({ type: "user_message", text })[0] ?? null;
   expect(project(notification)).toBeNull();
   expect(project(nudged)).toMatchObject({ text: original });
   expect(project(reminder.replace("3 unfinished", "many unfinished"))).toMatchObject({

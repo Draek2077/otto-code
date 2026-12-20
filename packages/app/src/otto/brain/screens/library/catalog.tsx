@@ -369,7 +369,7 @@ function CatalogRowView({ view }: { view: CatalogRowViewState }) {
       <View style={styles.modelHeader}>
         <View style={styles.catalogModelName}>
           <ThemedBrainModelFamilyIcon family={model.family} size={18} />
-          <Text style={[settingsStyles.rowTitle, styles.modelTitle]} numberOfLines={1}>
+          <Text style={[styles.itemTitle, styles.modelTitle]} numberOfLines={1}>
             {model.name}
           </Text>
           {model.favorite ? <ThemedFavorite uniProps={favoriteIcon} /> : null}
@@ -377,10 +377,10 @@ function CatalogRowView({ view }: { view: CatalogRowViewState }) {
         <CatalogActions view={view} />
       </View>
       <View style={styles.modelDetails}>
-        <Text style={settingsStyles.rowHint}>{meta}</Text>
-        {model.why ? <Text style={settingsStyles.rowHint}>{model.why}</Text> : null}
+        <Text style={styles.itemDescription}>{meta}</Text>
+        {model.why ? <Text style={styles.itemDescription}>{model.why}</Text> : null}
         {isBundle ? (
-          <Text style={settingsStyles.rowHint}>
+          <Text style={styles.itemDescription}>
             Bundle: {components.map((component) => component.label).join(" · ")}
           </Text>
         ) : null}
@@ -435,12 +435,12 @@ function CatalogComponentRow({
   return (
     <View style={styles.rowResponsive}>
       <View style={styles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>
+        <Text style={styles.itemTitle}>
           {component.label}
           {component.bytes ? ` · ${formatBytes(component.bytes)}` : ""}
         </Text>
-        <Text style={settingsStyles.rowHint}>{component.description}</Text>
-        <Text style={settingsStyles.rowHint}>{component.file}</Text>
+        <Text style={styles.itemDescription}>{component.description}</Text>
+        <Text style={styles.itemDescription}>{component.file}</Text>
       </View>
       <Switch
         value={selected}

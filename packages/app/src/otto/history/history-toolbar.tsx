@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
-import { ArchiveX } from "lucide-react-native";
+import ArchiveX from "lucide-react-native/icons/archive-x";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { getOverlayRoot, OverlayLayerProvider, useOverlayLayer } from "@/lib/overlay-root";
 import { useVisualizerScopedSheets } from "./sheet-scope";
 
-const style = StyleSheet.absoluteFillObject;
+const style = StyleSheet.absoluteFill;
 function VisualizerRootSheetLayer({ children }: PropsWithChildren) {
   const layer = useOverlayLayer("modal");
   const containerStyle = useMemo(() => [style, { zIndex: layer }], [layer]);

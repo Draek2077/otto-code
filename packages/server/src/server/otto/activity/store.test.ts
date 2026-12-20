@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pino from "pino";
@@ -13,13 +14,11 @@ import { openCodeActivityUsage } from "./opencode-usage.js";
 
 const directories: string[] = [];
 afterEach(async () => {
-  await Promise.all(
-    directories.splice(0).map((root) => rm(root, { recursive: true, force: true })),
-  );
+  await Promise.all(directories.splice(0).map((root) => removeTempDir(root)));
 });
 
 async function fixture() {
-  const home = await mkdtemp(path.join(tmpdir(), "otto-activity-"));
+  const home = await createTempDir(path.join(tmpdir(), "otto-activity-"), { cleanup: "manual" });
   directories.push(home);
   const create = () => new ActivityStore(home, pino({ enabled: false }));
   return {

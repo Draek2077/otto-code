@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { View, type GestureResponderEvent } from "react-native";
-import { Check, Minus } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
+import Minus from "lucide-react-native/icons/minus";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useHostFeature } from "@/runtime/host-features";

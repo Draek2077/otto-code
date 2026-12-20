@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, mkdir, writeFile, readFile, rm, link } from "node:fs/promises";
+import { mkdir, writeFile, readFile, link } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -10,11 +11,13 @@ import {
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 const server = { name: "web", runtimeExecutable: "npm", runtimeArgs: ["run", "dev"], port: 8200 };
 async function fixture(value?: unknown) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "otto-preview-config-"));
+  const root = await createTempDir(path.join(os.tmpdir(), "otto-preview-config-"), {
+    cleanup: "manual",
+  });
   roots.push(root);
   const directory = path.join(root, ".claude");
   const file = path.join(directory, "launch.json");

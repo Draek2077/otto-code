@@ -53,7 +53,10 @@ export function ReviewModelPicker({
     { enabled: active },
   );
   const providers = useMemo(() => {
-    const choices = buildSelectableProviderSelectorProviders(entries, connected);
+    const choices = buildSelectableProviderSelectorProviders(entries, {
+      isConnected: connected,
+      selectedProvider: state.selection?.provider ?? null,
+    });
     const selected = state.selection;
     if (!selected) return choices;
     const row = {

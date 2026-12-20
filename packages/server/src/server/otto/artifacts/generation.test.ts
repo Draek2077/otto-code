@@ -63,7 +63,7 @@ function fixture() {
   };
   const resolveCreateConfig = vi.fn(async () => ({
     modeId: "unattended",
-    featureValues: undefined,
+    providerOptions: undefined,
   }));
   const listModels = vi.fn(async () => [
     {

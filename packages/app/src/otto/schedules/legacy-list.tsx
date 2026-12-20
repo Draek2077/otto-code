@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { View, Text } from "react-native";
 import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import { useSchedules, type AggregatedSchedule } from "@/hooks/use-schedules";
@@ -24,6 +25,7 @@ export function LegacyScheduleList({
   serverIds: readonly string[];
   selectedHost: string | null;
 }) {
+  const { t } = useTranslation();
   const input = useMemo(() => ({ serverIds }), [serverIds]);
   const query = useSchedules(input),
     { agents } = useAggregatedAgents({ includeArchived: true }),
@@ -48,6 +50,7 @@ export function LegacyScheduleList({
     const projectNameByCwd = buildProjectNameByCwd(buildScheduleProjectTargets(projects));
     return query.loadState.data.map((schedule) => {
       const resolved = resolveSchedule({
+        t,
         schedule,
         serverId: schedule.serverId,
         now: Date.now(),
@@ -66,7 +69,7 @@ export function LegacyScheduleList({
         singleHost: serverIds.length === 1,
       };
     });
-  }, [query.loadState, agents, projects, serverIds.length]);
+  }, [query.loadState, agents, projects, serverIds.length, t]);
   return (
     <View style={styles.contentGap}>
       {selectedHost ? (
@@ -80,7 +83,7 @@ export function LegacyScheduleList({
       ) : (
         <SchedulesTable rows={rows} onEditSchedule={edit} />
       )}
-      {query.hostErrors.map((error) => (
+      {query.hostWarnings.map((error) => (
         <Alert
           key={error.serverId}
           variant="error"

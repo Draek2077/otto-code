@@ -1,3 +1,4 @@
+// OTTO(website): The static Otto preview uses its own chat, diff and workspace layout.
 // Mobile workspace drawer — counterpart of the desktop sidebar. Maps to the
 // "sidebar" reference screenshot: the New workspace / History / Schedules nav,
 // the Pinned project list with identity tiles, and the Workspaces list split

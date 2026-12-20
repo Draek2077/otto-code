@@ -1,4 +1,6 @@
 import { OTTO_MCP_SERVER_NAME } from "./otto/identity.js";
+import type { McpToolIdentity } from "./agent-types.js";
+
 const TOOL_TOKEN_REGEX = /[a-z0-9]+/g;
 const STANDARD_NAMESPACE_SEPARATOR_REGEX = /[.:/]/;
 
@@ -40,52 +42,38 @@ export function isLikelyNamespacedToolName(name: string): boolean {
   return false;
 }
 
-// OTTO(identity): the agent MCP server is named otto; Paseo-named tool calls stay recognized.
-function isOttoMcpServerSegment(segment: string): boolean {
+function isPaseoServerName(server: string): boolean {
+  const normalized = normalizeToolName(server);
+  // OTTO(identity): recognize the published server and historical Paseo transcripts.
   return [OTTO_MCP_SERVER_NAME, "paseo"].some(
-    (name) => segment === name || segment.startsWith(`${name}_`),
+    (name) => normalized === name || normalized.startsWith(`${name}_`),
   );
 }
 
-export function isPaseoToolName(name: string): boolean {
-  const normalized = normalizeToolName(name);
+/** `mcp` decides when the call carries it; the name is read for calls recorded without it. */
+export function isPaseoToolName(name: string, mcp?: McpToolIdentity): boolean {
+  const normalized = normalizeToolName(mcp ? mcp.tool : name);
   if (isSpeakToolName(normalized)) {
     return false;
   }
-  if (normalized.includes("__")) {
-    const segments = normalized.split("__").filter((s) => s.length > 0);
-    return (
-      segments.length >= 3 &&
-      segments[0] === "mcp" &&
-      isOttoMcpServerSegment(segments[1]) /* OTTO(identity) */
-    );
-  }
-  if (normalized.includes(".")) {
-    const firstSegment = normalized.split(".")[0];
-    return isOttoMcpServerSegment(firstSegment) /* OTTO(identity) */;
-  }
-  return false;
+  return getPaseoToolLeafName(name, mcp) !== null;
 }
 
-export function getPaseoToolLeafName(name: string): string | null {
+export function getPaseoToolLeafName(name: string, mcp?: McpToolIdentity): string | null {
+  if (mcp) {
+    return isPaseoServerName(mcp.server) ? normalizeToolName(mcp.tool) : null;
+  }
   const normalized = normalizeToolName(name);
   if (normalized.includes("__")) {
     const segments = normalized.split("__").filter((s) => s.length > 0);
-    if (
-      segments.length >= 3 &&
-      segments[0] === "mcp" &&
-      isOttoMcpServerSegment(segments[1]) /* OTTO(identity) */
-    ) {
+    if (segments.length >= 3 && segments[0] === "mcp" && isPaseoServerName(segments[1])) {
       return segments.slice(2).join("__");
     }
     return null;
   }
   if (normalized.includes(".")) {
-    const firstSegment = normalized.split(".")[0];
-    if (isOttoMcpServerSegment(firstSegment) /* OTTO(identity) */) {
-      return normalized.split(".").slice(1).join(".");
-    }
-    return null;
+    const [firstSegment, ...rest] = normalized.split(".");
+    return isPaseoServerName(firstSegment) ? rest.join(".") : null;
   }
   return null;
 }

@@ -1,6 +1,6 @@
 import { useStyles } from "./styles";
 
-import { EditingTextInput as TextInput } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
 
 import {
   createContext,
@@ -23,7 +23,7 @@ import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
-export const ThemedTextInput = withBrainTheme(TextInput);
+export const ThemedTextInput = withBrainTheme(FormTextInput);
 const ThemedDownload = withBrainTheme(Download);
 const ThemedHardDrive = withBrainTheme(HardDrive);
 const ThemedCircleCheck = withBrainTheme(CircleCheck);

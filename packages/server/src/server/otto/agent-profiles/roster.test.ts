@@ -1,4 +1,5 @@
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -135,13 +136,13 @@ describe("Otto host Profile binding", () => {
     ).rejects.toThrow("unavailable");
   });
   it("uses host Profile features on immediate creation before the draft feature catalog resolves", async () => {
-    const profile = { ...writer, featureValues: { fast_mode: true } };
+    const profile = { ...writer, options: { fast_mode: true } };
     const config = { provider: profile.provider, cwd: process.cwd() } satisfies AgentSessionConfig;
     const selected = await resolveHostProfile({ agentProfiles: [profile] }, profile.id, config);
     const created = applyCreationProfile(config, selected.profile, selected.binding);
     expect(created).toMatchObject({
       model: profile.model,
-      featureValues: { fast_mode: true },
+      providerOptions: { fast_mode: true },
       ottoProfile: { id: profile.id },
     });
   });
@@ -238,16 +239,20 @@ describe("Otto host Profile binding", () => {
       daemon: { agentProfilesImportedPersonalities: true },
       agents: { agentPersonalities: { personalities: [writer] }, agentTeams: roster.agentTeams },
     };
-    const dir = mkdtempSync(path.join(tmpdir(), "otto-profile-tombstone-"));
+    const dir = createTempDirSync(path.join(tmpdir(), "otto-profile-tombstone-"), {
+      cleanup: "manual",
+    });
     try {
       expect(recoverLegacyRoster(config, old, path.join(dir, "absent.json"))).toBe(true);
       expect(config.daemon).toMatchObject({ agentProfiles: [], agentTeams: roster.agentTeams });
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDirSync(dir);
     }
   });
   it("recovers a previously split roster once, preserving newer values and unrelated config", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "otto-profile-recovery-"));
+    const dir = createTempDirSync(path.join(tmpdir(), "otto-profile-recovery-"), {
+      cleanup: "manual",
+    });
     try {
       const side = path.join(dir, "otto.json");
       writeFileSync(
@@ -270,7 +275,7 @@ describe("Otto host Profile binding", () => {
       expect(recoverLegacyRoster(config, {}, side)).toBe(false);
       expect(config.daemon.agentProfiles).toEqual([]);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDirSync(dir);
     }
   });
   it("generates validated lines for four moments in an ephemeral directory", async () => {

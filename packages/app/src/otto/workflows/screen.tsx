@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useContext, type ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { z } from "zod";
 import {
   usePaseo,
   type PluginScreenProps,
@@ -32,6 +33,7 @@ import { WorkflowEditor } from "./editor";
 import { draftFor, workflowDraftKey } from "./draft-store";
 import type { WorkflowDraft } from "./draft";
 import { WorkflowDraftSurface, WorkflowDraftList } from "./draft-surface";
+import { workflowDirectorySelection } from "./directory-selection";
 import { WorkflowRun } from "./run";
 import { WorkflowLaunch } from "./launch";
 import { WorkflowImport } from "./import";
@@ -541,14 +543,27 @@ function WorkflowLibrary({
     </WorkflowDraftSurface.Provider>
   );
 }
+// Existing screen links carry string params; restored panel state is untrusted JSON.
+const workflowNavigation = z
+  .object({
+    projectHostId: z.string().optional(),
+    projectId: z.string().optional(),
+    workspaceId: z.string().optional(),
+    runId: z.string().optional(),
+    location: z.string().optional(),
+    storeKey: z.string().optional(),
+  })
+  .catch({});
 function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
   const paseo = usePaseo(),
     retained = useRetainedPanelActive(),
     visible = useAppVisible(),
     active = retained && visible && ("active" in props ? props.active === true : true);
-  const params = "params" in props ? props.params : {},
+  const params = workflowNavigation.parse(props.params),
     hint = params.projectHostId === props.host.id,
-    [project, setProject] = useState(hint ? (params.projectId ?? "") : "");
+    [project, setProject] = useState(
+      hint && !("workspaceId" in props) ? (params.projectId ?? "") : "",
+    );
   const projects = useFetchQuery({
     dataShape: "value",
     staleTimeMs: 1000,
@@ -565,9 +580,15 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
     retry: false,
     queryFn: async () => (await paseo.workspaces.list()).entries,
   });
-  const workspaceId = "workspaceId" in props ? props.workspaceId : (params.workspaceId ?? ""),
-    workspace = workspaces.data?.find((item) => item.id === workspaceId),
-    projectId = workspace?.projectId ?? project;
+  const panel = "workspaceId" in props;
+  const hintedWorkspace = hint ? params.workspaceId : undefined;
+  const sourceWorkspaceId = panel ? props.workspaceId : hintedWorkspace;
+  const workspace = workspaces.data?.find((item) => item.id === sourceWorkspaceId);
+  const { projectId, workspaceId, showProjectPicker } = workflowDirectorySelection(
+    panel,
+    workspace,
+    project,
+  );
   const options = useMemo(
     () => [
       { value: "", label: "Choose a project" },
@@ -600,7 +621,7 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
   });
   return (
     <View testID="otto-workflows-page" style={styles.page}>
-      {!("workspaceId" in props) ? (
+      {showProjectPicker ? (
         <View style={styles.toolbar}>
           <FeatureScopeSelect
             label="Project"

@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 import { afterEach, expect, test } from "vitest";
-import { mkdir, mkdtemp, writeFile, realpath, rm, symlink } from "node:fs/promises";
+import { mkdir, writeFile, realpath, symlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostUploadFiles } from "./file-input.js";
@@ -12,12 +13,12 @@ afterEach(async () => {
     const relative = path.relative(await realpath(scratch), await realpath(root));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Upload fixture escaped its scratch root.");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(scratch, { recursive: true });
-  const parent = await mkdtemp(path.join(scratch, "fixture-"));
+  const parent = await createTempDir(path.join(scratch, "fixture-"), { cleanup: "manual" });
   roots.push(parent);
   const root = path.join(parent, "workspace"),
     peer = path.join(parent, "peer");

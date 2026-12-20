@@ -1,3 +1,4 @@
+// OTTO(model-picker): scope model search to the visible picker.
 import { expect, type Page } from "@playwright/test";
 import { escapeRegex } from "./regex";
 
@@ -37,6 +38,11 @@ export const openSettings = async (page: Page) => {
   await settingsButton.click();
   await expect(page).toHaveURL(/\/settings\/general$/);
 };
+
+export async function openSettingsWithShortcut(page: Page): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+,");
+  await expect(page).toHaveURL(/\/settings\/general$/);
+}
 
 export const setWorkingDirectory = async (page: Page, directory: string) => {
   const workingDirectorySelect = page
@@ -365,13 +371,25 @@ export const selectModel = async (page: Page, model: string) => {
   // Type to search/filter models
   await searchInput.fill(normalizedModel);
 
-  // OTTO(model-picker): the provider and cross-provider views both accept a model ID or label.
-  const escaped = escapeRegex(normalizedModel);
-  const byId = page.getByTestId(new RegExp(`^model-row-.+-${escaped}$`, "i"));
-  const byLabel = page.getByTestId(/^model-row-/).filter({
-    has: page.getByText(new RegExp(`^${escaped}$`, "i")),
-  });
-  await byId.or(byLabel).filter({ visible: true }).click();
+  const viewport = page.getByTestId("combobox-desktop-container").or(page.getByRole("dialog"));
+  const exactOption = viewport
+    .getByText(new RegExp(`^${escapeRegex(normalizedModel)}$`, "i"))
+    .first();
+  const exactVisible = await exactOption.isVisible().catch(() => false);
+  if (exactVisible) {
+    await exactOption.click({ force: true });
+  } else {
+    // Modern labels include version suffixes (for example "Haiku 4.5"), so
+    // select the first filtered result using keyboard confirm.
+    await searchInput.press("Enter");
+  }
+
+  // Wait for dropdown to close; when a query has no match, the first Escape clears the query
+  // and the second closes the picker.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (!(await searchInput.isVisible().catch(() => false))) break;
+    await page.keyboard.press("Escape").catch(() => undefined);
+  }
   await expect(searchInput).not.toBeVisible({ timeout: 5000 });
 };
 
@@ -390,7 +408,7 @@ export const selectMode = async (page: Page, mode: string) => {
   }
 
   // Wait for the mode dropdown to open
-  const searchInput = page.getByRole("textbox", { name: /search mode/i });
+  const searchInput = page.getByRole("combobox", { name: /search mode/i });
   await expect(searchInput).toBeVisible({ timeout: 10000 });
 
   // Type to filter modes

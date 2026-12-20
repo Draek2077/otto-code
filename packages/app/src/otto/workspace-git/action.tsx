@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { CloudDownload } from "lucide-react-native";
+import CloudDownload from "lucide-react-native/icons/cloud-download";
 import { withUnistyles } from "react-native-unistyles";
 import type { GitAction } from "@/git/policy";
 import { useToast } from "@/contexts/toast-context";

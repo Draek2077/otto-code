@@ -1,12 +1,13 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { expect, it } from "vitest";
 import { EditorDraftGuards } from "./draft-guards.js";
 import { EditorRenames } from "./rename.js";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 it("protects inactive peer drafts without a language-server lease, through planning and application, and releases only the owning session", async () => {
   const base = path.resolve("../../.tmp/editor-guard-fixtures");
   await mkdir(base, { recursive: true });
-  const root = await mkdtemp(path.join(base, "root-")),
+  const root = await createTempDir(path.join(base, "root-"), { cleanup: "manual" }),
     file = path.join(root, "file.ts");
   const guards = new EditorDraftGuards();
   const edits = new EditorRenames(
@@ -28,6 +29,6 @@ it("protects inactive peer drafts without a language-server lease, through plann
     expect(guards.blocked(root, file)).toBe(false);
   } finally {
     await edits.close();
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });

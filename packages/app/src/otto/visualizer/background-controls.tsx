@@ -1,6 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import { View } from "react-native";
-import { Eye, EyeOff, Expand, PictureInPicture2, X } from "lucide-react-native";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Expand from "lucide-react-native/icons/expand";
+import PictureInPicture2 from "lucide-react-native/icons/picture-in-picture-2";
+import X from "lucide-react-native/icons/x";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { Alert } from "@/components/ui/alert";

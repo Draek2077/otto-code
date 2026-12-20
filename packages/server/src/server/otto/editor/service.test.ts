@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pino from "pino";
 import {
@@ -23,7 +24,7 @@ import { EditorHost } from "./service.js";
 async function fixture() {
   const directory = path.resolve("../../.tmp/editor-host-fixtures");
   await mkdir(directory, { recursive: true });
-  const root = await mkdtemp(path.join(directory, "workspace-"));
+  const root = await createTempDir(path.join(directory, "workspace-"), { cleanup: "manual" });
   const home = path.join(root, "home");
   await mkdir(home);
   await writeFile(
@@ -132,7 +133,7 @@ describe("owning host editor bridge with bundled TypeScript server", () => {
       });
     } finally {
       await host.close();
-      await rm(f.root, { recursive: true, force: true });
+      await removeTempDir(f.root);
     }
   }, 60000);
 
@@ -168,7 +169,7 @@ describe("owning host editor bridge with bundled TypeScript server", () => {
       expect(undone.files[0].state).toBe("restored");
     } finally {
       await f.host.close();
-      await rm(f.root, { recursive: true, force: true });
+      await removeTempDir(f.root);
     }
   }, 60000);
 });

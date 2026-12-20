@@ -46,13 +46,13 @@ function stored(record: StoredAgentRecord | null): ContextAgent | null {
 /** Project the canonical live/registry owners without loading history or creating a provider session. */
 export function contextAgents(
   manager: { getAgent(id: string): LiveContextAgent | null; listAgents(): LiveContextAgent[] },
-  registry: Pick<AgentStorage, "get" | "list">,
+  registry: Pick<AgentStorage, "get" | "listAll">,
 ) {
   return {
     get: async (id: string) => project(manager.getAgent(id)) ?? stored(await registry.get(id)),
     list: async () => {
       const agents = new Map<string, ContextAgent>();
-      for (const record of await registry.list()) {
+      for (const record of await registry.listAll()) {
         const value = stored(record);
         if (value) agents.set(value.id, value);
       }

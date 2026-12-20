@@ -13,7 +13,10 @@ export const VisualizerBackdropPeek = createContext<(peek: boolean) => void>(() 
 /** Continue the stage color around the composer without resizing the graph viewport. */
 export function VisualizerChatBackdrop({ children }: { children: ReactNode }) {
   const enabled = useSettings((settings) => visualizerPlacement(settings) === "background");
-  const { serverId, workspaceId, tabId } = usePaneContext();
+  const {
+    workspace: { serverId, workspaceId },
+    tabId,
+  } = usePaneContext();
   const key = `${serverId}:${workspaceId}:${tabId}`;
   const hidden = useVisualizerBackgroundState((state) => state.hidden[key] === true);
   const [peek, setPeek] = useState(false);

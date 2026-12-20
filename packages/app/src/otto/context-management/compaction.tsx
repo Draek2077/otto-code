@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { ScrollView, View } from "react-native";
-import { Bot } from "lucide-react-native";
+import Bot from "lucide-react-native/icons/bot";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
   readContextRefinementSet,

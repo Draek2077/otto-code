@@ -105,7 +105,7 @@ export function createPaseoWorkflowRuntime(
         provider: request.seat.provider,
         cwd: request.workspace.cwd,
         requestedMode: request.seat.modeId,
-        featureValues: undefined,
+        providerOptions: undefined,
         parent: null,
         unattended: false,
       });
@@ -117,7 +117,7 @@ export function createPaseoWorkflowRuntime(
           model: request.seat.model,
           modeId: resolved.modeId,
           thinkingOptionId: request.seat.thinkingOptionId,
-          featureValues: resolved.featureValues,
+          providerOptions: resolved.providerOptions,
           cwd: request.workspace.cwd,
           title: request.title,
           ottoProfile: request.profile,

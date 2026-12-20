@@ -51,7 +51,7 @@ test("Artifact generation crosses the real provider protocol and a loopback HTTP
           resolveDefaultAgentCreateConfig({
             provider: input.provider,
             requestedMode: input.requestedMode,
-            featureValues: input.featureValues,
+            providerOptions: input.providerOptions,
             parent: null,
             unattended: input.unattended,
             availableModes: catalog.modes,

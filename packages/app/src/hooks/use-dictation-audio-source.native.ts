@@ -12,7 +12,6 @@ import type {
 
 export function useDictationAudioSource(config: DictationAudioSourceConfig): DictationAudioSource {
   const onPcmSegmentRef = useRef(config.onPcmSegment);
-  const onErrorRef = useRef(config.onError);
   const onInterruptionRef = useRef(config.onInterruption);
   const [volume, setVolume] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -31,9 +30,6 @@ export function useDictationAudioSource(config: DictationAudioSourceConfig): Dic
         onVolumeLevel: (level) => {
           setVolume(level);
         },
-        onError: (error) => {
-          onErrorRef.current?.(error);
-        },
         onInterruption: () => {
           onInterruptionRef.current?.();
         },
@@ -46,14 +42,12 @@ export function useDictationAudioSource(config: DictationAudioSourceConfig): Dic
 
   useEffect(() => {
     onPcmSegmentRef.current = config.onPcmSegment;
-    onErrorRef.current = config.onError;
     onInterruptionRef.current = config.onInterruption;
-  }, [config.onPcmSegment, config.onError, config.onInterruption]);
+  }, [config.onPcmSegment, config.onInterruption]);
 
   const start = useCallback(
     async (initial?: WakeDictationStart) => {
       const engine = getOrCreateEngine();
-      await engine.initialize();
       // OTTO(wake-word): leave ordinary dictation's capture call unchanged.
       if (initial?.wakeWord) await engine.startCapture({ ottoWakeWordHandoff: true });
       else await engine.startCapture();

@@ -1,7 +1,8 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { runGitCommand } from "../../../utils/run-git-command.js";
 import { commitSelectedPaths } from "./selected-commit.js";
 const scratch = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
@@ -9,7 +10,7 @@ let cwd: string;
 const git = (args: string[]) => runGitCommand(args, { cwd });
 beforeEach(async () => {
   await mkdir(scratch, { recursive: true });
-  cwd = await mkdtemp(join(scratch, "manual-commit-"));
+  cwd = await createTempDir(join(scratch, "manual-commit-"), { cleanup: "manual" });
   await git(["init", "-q"]);
   await git(["config", "user.name", "Draekz"]);
   await git(["config", "user.email", "draekz@gmail.com"]);
@@ -26,7 +27,7 @@ afterEach(async () => {
     !resolve(cwd).startsWith(resolve(scratch) + "\\")
   )
     throw new Error("Fixture escaped scratch root");
-  await rm(cwd, { recursive: true, force: true });
+  await removeTempDir(cwd);
 });
 describe("selected-file commit", () => {
   it("commits only selected files and preserves unrelated staged work", async () => {

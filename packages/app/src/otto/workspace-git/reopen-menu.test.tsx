@@ -2,7 +2,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
-import { Settings } from "lucide-react-native";
+import Settings from "lucide-react-native/icons/settings";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { openWorkspaceLifecyclePicker } from "./lifecycle-picker";
@@ -12,7 +12,9 @@ vi.mock("@/runtime/host-features", () => ({
   useHostFeature: (host: string, feature: string) =>
     host === "fixture" && feature === "ottoWorkspaceLifecycle",
 }));
-vi.mock("@/components/adaptive-modal-sheet", () => import("@/components/adaptive-text-input"));
+vi.mock("@/components/adaptive-modal-sheet", () => ({
+  AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
+}));
 // The unit suite normally replaces every Lucide glyph with null.
 vi.mock("lucide-react-native", async (original) => ({
   ...(await original<typeof import("lucide-react-native")>()),

@@ -1,6 +1,7 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import type { ScheduleHistoryState } from "@getpaseo/plugin/otto/schedules";
 import { ScheduleHistoryObjects } from "./history-objects.js";
@@ -14,12 +15,14 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected history fixture cleanup");
-    await rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 });
 async function fixture() {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "schedule-history-index-"));
+  const root = await createTempDir(path.join(parent, "schedule-history-index-"), {
+    cleanup: "manual",
+  });
   roots.push(root);
   const objects = new ScheduleHistoryObjects(
     {

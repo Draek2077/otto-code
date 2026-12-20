@@ -9,6 +9,7 @@ const profiles = [
     model: "a",
     roles: ["scheduler", "artificer"],
     personalityPrompt: "First prompt",
+    options: { fast_mode: true },
   },
   { id: "two", name: "Second", provider: "mock", model: "b", roles: ["scheduler"] },
 ];
@@ -30,7 +31,8 @@ it("resolves a dynamic seat at each fire and retains an explicitly pinned Schedu
     async () => catalog,
   );
   const config = { provider: "mock", cwd: ".", model: "a", agentProfile: "@team-scheduler" };
-  const red = await scheduleProfile(config, resolve);
+  const red = await scheduleProfile({ ...config, providerOptions: { stale: true } }, resolve);
+  expect(red.config.providerOptions).toEqual({ fast_mode: true });
   expect(red.binding?.prompt).toBe("Team red\n\nFirst prompt");
   activeTeamId = "blue";
   expect((await scheduleProfile(config, resolve)).config.model).toBe("b");

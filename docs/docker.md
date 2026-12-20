@@ -228,7 +228,11 @@ Manual Docker publishes require an explicit `paseo_version`. The workflow builds
 from the checked-out source tree and publishes only the exact prerelease image
 tag for prerelease versions.
 
-The published image is multi-arch for `linux/amd64` and `linux/arm64`.
+The published image is multi-arch for `linux/amd64` and `linux/arm64`. The
+Dockerfile builds the workspace JavaScript once on the build host, then installs
+and traces the daemon closure on each target platform, so native packages
+(`node-pty`, the sherpa speech runtime) match the image's architecture. The
+runtime stage runs no `npm` command and never contacts the registry.
 
 ## Troubleshooting
 

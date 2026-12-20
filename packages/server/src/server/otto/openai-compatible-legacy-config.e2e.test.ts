@@ -1,6 +1,7 @@
+import { createTempDir } from "../../test-utils/temp-dir.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -10,11 +11,12 @@ import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 
 test("Otto 0.9 provider settings and aliases work unchanged without activating Brain or exposing old keys", async () => {
-  const root = await mkdtemp(
+  const root = await createTempDir(
     path.join(
       fileURLToPath(new URL("../../../../../.tmp/", import.meta.url)),
       "otto-legacy-provider-e2e-",
     ),
+    { cleanup: "manual" },
   );
   const requests: Array<{ url?: string; authorization?: string }> = [];
   const server = createServer(async (request, response) => {

@@ -26,7 +26,7 @@ const PI_AUTH_CONFIG_PATH = join(homedir(), ".pi", "agent", "auth.json");
 const CODEX_AUTH_CONFIG_PATH = join(homedir(), ".codex", "auth.json");
 const CLAUDE_REAL_TEST_MODEL = "haiku";
 const CODEX_REAL_TEST_MODEL = "~openai/gpt-latest";
-const OPENCODE_REAL_TEST_MODEL = "openrouter/google/gemini-2.5-flash-lite";
+const OPENCODE_REAL_TEST_MODEL = "openrouter/google/gemini-3.5-flash-lite";
 const PI_OPENROUTER_REAL_TEST_MODEL = "openrouter/google/gemini-2.5-flash-lite";
 const PI_CODEX_REAL_TEST_MODEL = "openai-codex/gpt-5.4";
 const OMP_OPENROUTER_REAL_TEST_MODEL = "openrouter/google/gemini-2.5-flash-lite";
@@ -101,6 +101,9 @@ export function getRealProviderRuntimeSettings(provider: RealProvider): Provider
           ANTHROPIC_BASE_URL: OPENROUTER_BASE_URL,
           ANTHROPIC_AUTH_TOKEN: apiKey,
           ANTHROPIC_API_KEY: "",
+          // Claude Code prefers an OAuth token over ANTHROPIC_AUTH_TOKEN; clear it so a shell
+          // login never reaches the OpenRouter endpoint.
+          CLAUDE_CODE_OAUTH_TOKEN: "",
           ANTHROPIC_DEFAULT_HAIKU_MODEL: "~anthropic/claude-haiku-latest",
           ANTHROPIC_DEFAULT_SONNET_MODEL: "~anthropic/claude-sonnet-latest",
           ANTHROPIC_DEFAULT_OPUS_MODEL: "~anthropic/claude-opus-latest",

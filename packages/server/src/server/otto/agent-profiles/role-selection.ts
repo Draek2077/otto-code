@@ -76,7 +76,9 @@ export async function scheduleProfile(config: Config, resolve?: ResolveRole) {
       model,
       modeId: profile.modeId,
       thinkingOptionId: profile.thinkingOptionId,
-      featureValues: profile.featureValues,
+      // A dynamic Scheduler can change provider. Don't carry a previous provider's options across the switch.
+      featureValues: undefined,
+      providerOptions: profile.options ?? profile.featureValues,
     },
     binding,
   };

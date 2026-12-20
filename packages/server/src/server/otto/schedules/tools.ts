@@ -75,6 +75,9 @@ export function scheduleCatalogTools({ host, policy, owner }: Ports): PaseoToolD
   };
   return [
     {
+      group: "schedules",
+      scope: "both",
+      permission: "automation.manage",
       name: "schedule_catalog",
       annotations: { readOnlyHint: true },
       description:
@@ -100,6 +103,9 @@ export function scheduleCatalogTools({ host, policy, owner }: Ports): PaseoToolD
         }),
     },
     {
+      group: "schedules",
+      scope: "both",
+      permission: "automation.manage",
       name: "schedule_operation",
       annotations: { readOnlyHint: false },
       description:

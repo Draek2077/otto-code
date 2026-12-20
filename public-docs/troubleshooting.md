@@ -20,7 +20,7 @@ Otto launches the agent CLIs you've already installed, it doesn't bundle them (s
 
 ### See what Otto sees
 
-Open **Settings → your host → Providers**, tap the provider, then tap **Diagnostic**. The rows that matter:
+Open **Settings → your host → Providers**, tap the provider, then tap **Diagnostic report**. The rows that matter:
 
 - **Resolved path** , where Otto found the binary, or `not found`.
 - **Daemon PATH** , the `PATH` Otto is searching. Compare it to `echo $PATH` in a fresh terminal.
@@ -94,7 +94,7 @@ otto reload
 
 Otto applies runtime-safe settings and names any paths that require a restart. Invalid JSON or a schema error applies nothing; fix the reported error and run the command again. If a launch environment variable or flag owns a changed setting, reload reports it separately.
 
-Run `otto daemon restart` only when reload requests it. In the app, open **Settings → your host → Overview** and use **Restart daemon**. Running agents keep going, and clients reconnect automatically.
+Run `otto daemon restart` only when reload requests it. In the app, open **Settings → Host → Daemon** and use **Restart daemon**. Running agents keep going, and clients reconnect automatically.
 
 ## Still stuck?
 

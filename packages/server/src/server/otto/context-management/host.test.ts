@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile, readFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, realpath, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test, vi } from "vitest";
@@ -179,7 +180,9 @@ test("failed native usage reads expose a sanitized retryable error", async () =>
 });
 async function fixture() {
   await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(path.join(temporary, "context-host-"));
+  const directory = await createTempDir(path.join(temporary, "context-host-"), {
+    cleanup: "manual",
+  });
   fixtures.push(directory);
   const home = path.join(directory, "home"),
     root = path.join(directory, "project");
@@ -217,7 +220,7 @@ async function fixture() {
 afterEach(async () => {
   for (const directory of fixtures.splice(0)) {
     if (!directory.startsWith(temporary)) throw new Error("Fixture boundary");
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 

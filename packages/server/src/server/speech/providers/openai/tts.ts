@@ -1,9 +1,24 @@
 import type pino from "pino";
 import { OpenAI } from "openai";
 import { nodeSpeechStream } from "../../../otto/speech/api-stream.js"; // OTTO(speech): one standards-based HTTP stream adapter.
+import { Readable } from "node:stream";
+import { parsePcmRateFromFormat } from "../../audio.js";
 import type { SpeechStreamResult, TextToSpeechProvider } from "../../speech-provider.js";
 
 export type { SpeechStreamResult };
+
+function resolveResponseFormat(
+  requestedFormat: string,
+  contentType: string | null | undefined,
+): string {
+  if (requestedFormat === "pcm" && contentType) {
+    const sampleRate = parsePcmRateFromFormat(contentType);
+    if (sampleRate !== null) {
+      return `pcm;rate=${sampleRate}`;
+    }
+  }
+  return requestedFormat;
+}
 
 export interface TTSConfig {
   apiKey: string;
@@ -73,17 +88,23 @@ export class OpenAITTS implements TextToSpeechProvider {
         { signal: options?.signal },
       ); // OTTO(speech): an explicit Stop cancels the cloud request.
 
-      // OTTO(speech): expose a real Node stream for shared playback lifetimes,
-      // cancellation and first-chunk delivery; do not buffer the response body.
-      if (!response.body) throw new Error("Speech response did not contain audio.");
-      const audioStream = nodeSpeechStream(response.body);
+      // OTTO(speech): narration with cancellation starts streaming immediately.
+      // Prefetched sentences use upstream buffered playback to keep the body alive.
+      const audioStream =
+        options?.signal && response.body
+          ? nodeSpeechStream(response.body)
+          : Readable.from([Buffer.from(await response.arrayBuffer())]);
+
+      const requestedFormat = this.config.responseFormat || "mp3";
+      const contentType = response.headers?.get("content-type");
+      const format = resolveResponseFormat(requestedFormat, contentType);
 
       const duration = Date.now() - startTime;
-      this.logger.debug({ duration }, "Speech synthesis stream ready");
+      this.logger.debug({ duration, format }, "Speech synthesis stream ready");
 
       return {
         stream: audioStream,
-        format: this.config.responseFormat || "mp3",
+        format,
       };
     } catch (error) {
       this.logger.error({ err: error }, "Speech synthesis error");

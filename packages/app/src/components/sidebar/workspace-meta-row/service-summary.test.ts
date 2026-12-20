@@ -68,15 +68,16 @@ describe("selectWorkspaceServiceSummary", () => {
 });
 
 describe("workspaceServiceLabelKey", () => {
+  // OTTO(i18n): service labels live under sidebar in every locale.
   it("names an unhealthy service differently from a running one", () => {
     expect(workspaceServiceLabelKey({ name: "web", health: "unhealthy" })).toBe(
-      "workspace.status.serviceUnhealthy",
+      "sidebar.workspace.status.serviceUnhealthy",
     );
   });
 
   it.each([["healthy"], [null]] as const)("treats %s as simply running", (health) => {
     expect(workspaceServiceLabelKey({ name: "web", health })).toBe(
-      "workspace.status.serviceRunning",
+      "sidebar.workspace.status.serviceRunning",
     );
   });
 });

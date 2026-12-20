@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { FileOutput } from "lucide-react-native";
+import FileOutput from "lucide-react-native/icons/file-output";
 import { withUnistyles } from "react-native-unistyles";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import {

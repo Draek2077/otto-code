@@ -5,8 +5,8 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useSessionStore } from "@/stores/session-store";
 import { WorkspaceDirectoryReplica } from "@/runtime/directory-sync/workspace-replica";
-import { buildWorkspaceStructureProjects } from "@/projects/workspace-structure";
-import { buildSidebarProjectRowModel } from "@/utils/sidebar-project-row-model";
+import { buildWorkspaceStructure } from "@/projects/workspace-structure";
+import { resolveCapableProjectHosts } from "@/utils/sidebar-project-row-model";
 import {
   ActiveWorkspaceRecovery,
   SidebarProjectRecovery,
@@ -33,8 +33,7 @@ vi.mock("@/runtime/host-features", () => ({
 }));
 vi.mock("@/hooks/use-is-local-daemon", () => ({ useIsLocalDaemon: () => runtime.local }));
 vi.mock("@/desktop/pick-directory", () => ({ pickDirectory: runtime.pick }));
-vi.mock("@/components/adaptive-modal-sheet", async () => ({
-  ...(await import("@/components/adaptive-text-input")),
+vi.mock("@/components/adaptive-modal-sheet", () => ({
   AdaptiveModalSheet: ({ children }: React.PropsWithChildren) => <section>{children}</section>,
 }));
 const host = "fixture",
@@ -70,22 +69,15 @@ afterAll(() => vi.unstubAllGlobals());
 
 test("the sidebar targets only the missing placement of an empty grouped project, even when collapsed", () => {
   const session = useSessionStore.getState().sessions[host]!;
-  const [group] = buildWorkspaceStructureProjects({
+  const [group] = buildWorkspaceStructure({
     sessions: [
       { serverId: host, projects: session.projects.values(), workspaces: [] },
       { serverId: "peer", projects: [{ ...project, projectCustomName: null }], workspaces: [] },
     ],
-  });
+  }).projects;
   expect(group!.hosts.find((h) => h.serverId === host)?.projectOffline).toBe(true);
-  const model = buildSidebarProjectRowModel({
-    project: { ...group!, workspaces: [] },
-    collapsed: true,
-    preferredServerId: host,
-  });
-  expect(model.trailingAction).toMatchObject({
-    kind: "new_workspace",
-    target: { serverId: "peer" },
-  });
+  const capable = resolveCapableProjectHosts({ ...group!, workspaces: [] });
+  expect(capable.map((target) => target.serverId)).toEqual(["peer"]);
   render(<SidebarProjectRecovery hosts={group!.hosts} badges={new Map()} />);
   fireEvent.click(action());
   expect(pathField().value).toBe("/old");

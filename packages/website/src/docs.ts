@@ -1,5 +1,6 @@
 // OTTO(website): retain Otto's public site on the clean Paseo base.
 import Slugger from "github-slugger";
+import { splitAnchorId } from "./docs-anchor-ids";
 
 interface DocFrontmatter {
   title: string;
@@ -78,7 +79,7 @@ function stripInlineMarkdown(text: string): string {
     .trim();
 }
 
-function parseHeadings(content: string): DocHeading[] {
+export function parseHeadings(content: string): DocHeading[] {
   const slugger = new Slugger();
   const headings: DocHeading[] = [];
   const regex = /^(#{1,6})\s+(.+)$/gm;
@@ -88,24 +89,28 @@ function parseHeadings(content: string): DocHeading[] {
     const depth = match[1].length;
     if (depth < 2 || depth > 4) continue;
 
-    const text = stripInlineMarkdown(match[2].trim());
+    const heading = splitAnchorId(match[2].trim());
+    const text = stripInlineMarkdown(heading.text);
     if (!text) continue;
 
     headings.push({
       depth,
       text,
-      id: slugger.slug(text),
+      id: heading.id ?? slugger.slug(text),
     });
   }
 
   return headings;
 }
 
-const docModules = import.meta.glob("../../../public-docs/**/*.md", {
-  eager: true,
-  query: "?raw",
-  import: "default",
-}) as Record<string, string>;
+const docModules = import.meta.glob(
+  ["../../../public-docs/**/*.md", "!../../../public-docs/**/*.zh-CN.md"],
+  {
+    eager: true,
+    query: "?raw",
+    import: "default",
+  },
+) as Record<string, string>;
 
 function pathToSlug(path: string): string {
   const after = path.split("/public-docs/")[1] ?? path;
@@ -116,6 +121,22 @@ function pathToSlug(path: string): string {
 
 function pathToSourcePath(path: string): string {
   return path.split("/public-docs/")[1] ?? path;
+}
+
+// OTTO(website): the embedded and public manuals share one sidebar. Map the
+// product-specific subcategories into their product so generic section names
+// from one manual cannot absorb another manual's reference or introduction.
+function manualCategory(slug: string, category?: string): string | undefined {
+  switch (slug.split("/")[0]) {
+    case "plugins":
+      return "Plugins";
+    case "hub":
+      return "Hub";
+    case "sdk":
+      return "SDK";
+    default:
+      return category;
+  }
 }
 
 function loadDocs(): Doc[] {
@@ -136,7 +157,7 @@ function loadDocs(): Doc[] {
         description: data.description ?? "",
         nav: data.nav ?? data.title ?? slug,
         order: Number.isFinite(order) ? order : 999,
-        category: data.category,
+        category: manualCategory(slug, data.category),
       },
       content,
       headings: parseHeadings(content),
@@ -162,6 +183,23 @@ function formatLabel(segment: string): string {
   return segment.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// OTTO(website): Codex and versioned plugin manuals still have dedicated pages.
+export function getLegacyDocsRedirect(pathname: string): string | undefined {
+  // These provider pages sat at the top level before they moved under Supported providers.
+  const provider = /^\/docs\/(claude-code|muse-code)(\.md)?\/?$/.exec(pathname);
+  if (provider) return `/docs/supported-providers/${provider[1]}${provider[2] ?? ""}`;
+
+  // Legacy Hub stepped-workflow docs moved to self-contained trigger docs and YAML reference.
+  const hubLegacy = /^\/docs\/hub\/(workflows|configuration\/hub-yml)(\.md)?\/?$/.exec(pathname);
+  if (hubLegacy) {
+    const target =
+      hubLegacy[1] === "workflows" ? "/docs/hub/triggers" : "/docs/hub/configuration/reference";
+    return `${target}${hubLegacy[2] ?? ""}`;
+  }
+
+  return undefined;
+}
+
 function insertDocByPath(nodes: DocsNavNode[], doc: Doc, stripTopDirectory = false): void {
   const relative = doc.sourcePath.replace(/^public-docs\//, "");
   const segments = relative.replace(/\.md$/, "").split("/");
@@ -170,7 +208,15 @@ function insertDocByPath(nodes: DocsNavNode[], doc: Doc, stripTopDirectory = fal
 
   // A section's top-level directory and its category name the same thing, so
   // only directories below it become collapsible groups.
-  if (stripTopDirectory) directories.shift();
+  // Supported providers and Worktrees live inside wider categories. Keep their
+  // landing pages attached to the groups their child pages belong to.
+  if (
+    stripTopDirectory &&
+    directories[0] !== "supported-providers" &&
+    directories[0] !== "worktrees"
+  ) {
+    directories.shift();
+  }
 
   let current = nodes;
   let parent: Extract<DocsNavNode, { type: "group" }> | undefined;

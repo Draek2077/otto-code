@@ -14,8 +14,8 @@ Otto ships orchestration skills that teach coding agents (Claude Code, Codex) ho
 
 ## Installation
 
-- **Otto app:** Connect to the host, then open Settings → Host → Agents → Orchestration skills. The selected host installs the skills on its own machine.
-- **Manual:** `npx skills add Draek2077/otto-code`, this installs to `~/.agents/skills/` and sets up symlinks for each agent.
+- **In Otto:** Open **Settings → Host → Tools & prompts → Otto skills** and choose which skills to install on that host.
+- **From the terminal:** Run `npx skills add getpaseo/paseo` on the machine where your agents run.
 
 When a daemon finds installed Otto skills, it keeps the selected bundled skills up to date on startup without removing deselected directories. Use the host's Orchestration skills card to install, update, choose, or uninstall skills. Removal always asks for confirmation.
 

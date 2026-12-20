@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type KeyboardEvent } from "react";
 import { Text, View } from "react-native";
-import { Repeat2, X } from "lucide-react-native";
+import Repeat2 from "lucide-react-native/icons/repeat-2";
+import X from "lucide-react-native/icons/x";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIconButtonChromeStyle } from "@/components/ui/icon-button-chrome";

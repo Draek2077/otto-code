@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { PluginInstallationProvider } from "@/plugins/installation-provider";
 import { SurfaceErrorBoundary } from "@/plugins/surface-error-boundary";
+import { usePluginOpenScreen } from "@/plugins/navigation";
 import { useInstalledPlugin } from "@/plugins/registry";
 import { usePluginHostNavigation } from "@/plugins/host-navigation";
 import { toPluginTheme } from "@/plugins/theme";
@@ -32,6 +33,7 @@ function ProjectSettingsSlot({
   // COMPAT(ottoKanban): added in v0.10.0; remove after 2027-04-24 when floor is v0.10.0.
   const supported = useHostFeature(serverId, "ottoKanban");
   const navigation = usePluginHostNavigation(serverId);
+  const openScreen = usePluginOpenScreen(plugin);
   const hosts = useHosts();
   const compact = useIsCompactFormFactor();
   const visible = useAppVisible();
@@ -62,6 +64,7 @@ function ProjectSettingsSlot({
           layout={layout}
           params={params}
           navigation={navigation}
+          openScreen={openScreen}
           active={visible && retained}
         />
       </PluginInstallationProvider>

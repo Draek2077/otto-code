@@ -57,6 +57,10 @@ try {
     assert.strictEqual(inspectedJson.status, "active");
     assert.strictEqual(inspectedJson.prompt, "Review new PRs");
 
+    const quiet = await ctx.paseo(["schedule", "inspect", createdJson.id, "--quiet"]);
+    assert.strictEqual(quiet.exitCode, 0, quiet.stderr);
+    assert.strictEqual(quiet.stdout, `${createdJson.id}\n`);
+
     const paused = await ctx.paseo(["schedule", "pause", createdJson.id, "--json"]);
     assert.strictEqual(paused.exitCode, 0, paused.stderr);
     assert.strictEqual(JSON.parse(paused.stdout).status, "paused");
@@ -100,6 +104,20 @@ try {
     assert.strictEqual(inspectedJson.target.config.provider, "codex");
     assert.strictEqual(inspectedJson.target.config.model, "gpt-5.4");
     assert.strictEqual(inspectedJson.target.config.thinkingOptionId, "high");
+
+    const updated = await ctx.paseo([
+      "schedule",
+      "update",
+      createdJson.id,
+      "--model",
+      "gpt-5.4-mini",
+      "--json",
+    ]);
+    assert.strictEqual(updated.exitCode, 0, updated.stderr);
+    assert.deepStrictEqual(JSON.parse(updated.stdout).target.config, {
+      ...inspectedJson.target.config,
+      model: "gpt-5.4-mini",
+    });
 
     const deleted = await ctx.paseo(["schedule", "delete", createdJson.id, "--json"]);
     assert.strictEqual(deleted.exitCode, 0, deleted.stderr);
@@ -229,6 +247,62 @@ try {
   }
 
   {
+    console.log("Test 1d-2: schedule create and update set archive on finish");
+    const inspect = async (id: string) => {
+      const result = await ctx.paseo(["schedule", "inspect", id, "--json"]);
+      assert.strictEqual(result.exitCode, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    };
+    const createWith = async (...flags: string[]) => {
+      const result = await ctx.paseo([
+        "schedule",
+        "create",
+        "Daily report",
+        "--cron",
+        "0 0 1 1 *",
+        "--provider",
+        "claude",
+        "--cwd",
+        ctx.workDir,
+        ...flags,
+        "--json",
+      ]);
+      assert.strictEqual(result.exitCode, 0, result.stderr);
+      return JSON.parse(result.stdout).id as string;
+    };
+
+    const defaultId = await createWith();
+    assert.strictEqual((await inspect(defaultId)).target.config.archiveOnFinish, undefined);
+    const defaultRows = await ctx.paseo(["schedule", "inspect", defaultId]);
+    assert.match(defaultRows.stdout, /ArchiveOnFinish\s+true/);
+
+    const kept = await ctx.paseo(["schedule", "update", defaultId, "--no-archive-on-finish"]);
+    assert.strictEqual(kept.exitCode, 0, kept.stderr);
+    assert.match(kept.stdout, /ArchiveOnFinish\s+false/);
+    assert.strictEqual((await inspect(defaultId)).target.config.archiveOnFinish, false);
+
+    const archived = await ctx.paseo([
+      "schedule",
+      "update",
+      defaultId,
+      "--archive-on-finish",
+      "-q",
+    ]);
+    assert.strictEqual(archived.exitCode, 0, archived.stderr);
+    assert.strictEqual(archived.stdout, `${defaultId}\n`);
+    assert.strictEqual((await inspect(defaultId)).target.config.archiveOnFinish, true);
+
+    const keptId = await createWith("--no-archive-on-finish");
+    assert.strictEqual((await inspect(keptId)).target.config.archiveOnFinish, false);
+
+    for (const id of [defaultId, keptId]) {
+      const deleted = await ctx.paseo(["schedule", "delete", id, "--json"]);
+      assert.strictEqual(deleted.exitCode, 0, deleted.stderr);
+    }
+    console.log("schedule archive on finish flags work\n");
+  }
+
+  {
     console.log("Test 1e: compatibility agent-target schedules remain deletable");
     const created = await ctx.paseo(
       [
@@ -248,6 +322,24 @@ try {
     assert.strictEqual(created.exitCode, 0, created.stderr);
     const createdJson = JSON.parse(created.stdout);
     assert.strictEqual(createdJson.target, "agent:0000000");
+
+    const human = await ctx.paseo(["schedule", "ls"]);
+    assert.strictEqual(human.exitCode, 0, human.stderr);
+    assert.match(human.stderr, /1 hidden.*--all/);
+
+    const alias = await ctx.paseo(["--format", "cli", "schedule", "ls"]);
+    assert.strictEqual(alias.exitCode, 0, alias.stderr);
+    assert.match(alias.stderr, /1 hidden.*--all/);
+
+    const all = await ctx.paseo(["schedule", "ls", "--all", "--json"]);
+    assert.strictEqual(all.exitCode, 0, all.stderr);
+    assert(
+      JSON.parse(all.stdout).some(
+        (row: { id: string; target: string }) =>
+          row.id === createdJson.id && row.target === createdJson.target,
+      ),
+      all.stdout,
+    );
 
     const deleted = await ctx.paseo(["schedule", "delete", createdJson.id, "--json"]);
     assert.strictEqual(deleted.exitCode, 0, deleted.stderr);

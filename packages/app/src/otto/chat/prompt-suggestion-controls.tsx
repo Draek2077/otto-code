@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Sparkles } from "lucide-react-native";
+import Sparkles from "lucide-react-native/icons/sparkles";
 import { SettingsSwitch } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { useAppSettings } from "@/hooks/use-settings";

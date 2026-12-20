@@ -10,15 +10,15 @@ import {
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import {
-  ArrowUp,
-  ArrowUpFromLine,
-  ChevronDown,
-  ChevronUp,
-  Paperclip,
-  Pencil,
-} from "lucide-react-native";
-import type { QueueWriter, QueuedComposerMessage } from "@/composer/actions";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import ArrowUpFromLine from "lucide-react-native/icons/arrow-up-from-line";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import Paperclip from "lucide-react-native/icons/paperclip";
+import Pencil from "lucide-react-native/icons/pencil";
+import type { AgentQueueModel, AgentQueueSnapshot } from "@/agent-queue";
+import { queueBatch, queueNeighbor } from "./host-queue";
+import type { QueueWriter, QueuedComposerMessage } from "./local-queue";
 import type { SendBehavior } from "@/composer/input/state";
 import { resolveSubmitAccessibilityLabel } from "@/composer/input/labels";
 import { createMessageSubmissionWriter } from "@/composer/submission/writer";
@@ -101,6 +101,97 @@ function Action({
         <Text style={styles.tooltip}>{label}</Text>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+interface PersistentQueue {
+  model: AgentQueueModel;
+  queue: AgentQueueSnapshot;
+  onChanged: () => void;
+  onError: (error: unknown) => void;
+}
+
+export function HostQueueMoves({
+  id,
+  model,
+  queue,
+  onChanged,
+  onError,
+}: PersistentQueue & { id: string }) {
+  const { t } = useTranslation();
+  const previous = queueNeighbor(queue, id, -1);
+  const next = queueNeighbor(queue, id, 1);
+  const move = useCallback(
+    async (step: -1 | 1, neighbor: string | null) => {
+      if (!neighbor) return;
+      try {
+        if (!(await model.move(id, step, neighbor))?.moved) onChanged();
+      } catch (error) {
+        onError(error);
+      }
+    },
+    [id, model, onChanged, onError],
+  );
+  const up = useCallback(() => void move(-1, previous), [move, previous]);
+  const down = useCallback(() => void move(1, next), [move, next]);
+  return (
+    <View style={styles.moves}>
+      <Action
+        label={t("composer.attachments.moveQueuedMessageUp")}
+        onPress={up}
+        kind="earlier"
+        disabled={!previous}
+      >
+        <Earlier size={ICON_SIZE.xs} uniProps={foreground} />
+      </Action>
+      <Action
+        label={t("composer.attachments.moveQueuedMessageDown")}
+        onPress={down}
+        kind="later"
+        disabled={!next}
+      >
+        <Later size={ICON_SIZE.xs} uniProps={foreground} />
+      </Action>
+    </View>
+  );
+}
+
+export function HostQueueSendAll({
+  model,
+  queue,
+  onChanged,
+  onError,
+  onMessageSent,
+  behavior,
+  serverId,
+  agentId,
+}: PersistentQueue & {
+  onMessageSent?: () => void;
+  behavior: SendBehavior;
+  serverId: string;
+  agentId: string;
+}) {
+  const { t } = useTranslation();
+  const compacting = useSessionStore((state) =>
+    queueCompactionActive(state.sessions[serverId], agentId),
+  );
+  const ids = useMemo(() => queueBatch(queue), [queue]);
+  const send = useCallback(async () => {
+    if (!ids || compacting) return;
+    try {
+      const result = await model.sendAll(ids, behavior === "interrupt" ? "interrupt" : "steer");
+      if (result?.sent) onMessageSent?.();
+      else onChanged();
+    } catch (error) {
+      onError(error);
+    }
+  }, [behavior, compacting, ids, model, onChanged, onError, onMessageSent]);
+  if (!ids || compacting) return null;
+  const label = t("composer.attachments.sendAllQueuedMessages") + " (" + ids.length + ")";
+  return (
+    <Action label={label} onPress={send}>
+      <SendAll size={ICON_SIZE.sm} uniProps={behavior === "interrupt" ? interrupt : steer} />
+    </Action>
   );
 }
 

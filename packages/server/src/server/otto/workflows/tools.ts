@@ -151,6 +151,9 @@ export function createWorkflowTools(ports: WorkflowToolPorts): PaseoToolDefiniti
     run: (input: z.infer<T>, context: PaseoToolExecutionContext) => Promise<unknown>,
     requiresPolicy = true,
   ): PaseoToolDefinition => ({
+    group: "plugin",
+    scope: "both",
+    permission: localReads.has(name) ? "workspace.read" : "workspace.write",
     name,
     description,
     inputSchema,
@@ -242,6 +245,9 @@ export function createWorkflowTools(ports: WorkflowToolPorts): PaseoToolDefiniti
       );
     for (const query of reserved.request.queryTools ?? [])
       tools.push({
+        group: "plugin",
+        scope: "both",
+        permission: query.kind !== "command" ? "workspace.read" : "workspace.write",
         name: queryToolName(query),
         description: query.description,
         inputSchema: z.object(compileOutputToolInputShape(query.parameters ?? [])).passthrough(),

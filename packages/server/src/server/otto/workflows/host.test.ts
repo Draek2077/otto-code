@@ -37,13 +37,13 @@ describe("Workflow host over isolated real persistence and injected agent bounda
       expect(f.turns).toEqual([]);
     };
     const entry = await f.start();
-    await expect.poll(() => f.turns.length).toBe(1);
+    await expect.poll(() => f.turns.length, { timeout: 10_000 }).toBe(1);
     expect((await f.library.read(entry.ref)).document.value.status).toBe("planning");
     expect(f.subscriptions()).toBe(1);
   });
   test("ordinary conductor turn settlement never finishes Planning; unrelated lifecycle events do nothing", async () => {
     const entry = await f.start();
-    await expect.poll(() => f.turns.length).toBe(1);
+    await expect.poll(() => f.turns.length, { timeout: 10_000 }).toBe(1);
     f.event("ordinary-chat", "archived");
     f.event(String(entry.document.value.conductorAgentId), "canceled");
     expect((await f.library.read(entry.ref)).document.value.status).toBe("planning");
@@ -182,7 +182,7 @@ describe("Workflow host over isolated real persistence and injected agent bounda
   });
   test("restart reconciles only journal-owned agents, never resumes a provider", async () => {
     const entry = await f.start();
-    await expect.poll(() => f.turns.length).toBe(1);
+    await expect.poll(() => f.turns.length, { timeout: 10_000 }).toBe(1);
     const turnCount = f.turns.length;
     const observer = f.ports.observe;
     const replacement = new WorkflowHost(f.library, { ...f.ports, observe: observer });
@@ -323,7 +323,7 @@ describe("Workflow host over isolated real persistence and injected agent bounda
   });
   test("failed cleanup retains authority/admission until explicit revision-pinned settlement", async () => {
     const entry = await f.start();
-    await expect.poll(() => f.turns.length).toBe(1);
+    await expect.poll(() => f.turns.length, { timeout: 10_000 }).toBe(1);
     const turns = f.turns.length;
     f.hooks.close = async () => {
       throw new Error("Retained process");

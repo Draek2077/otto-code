@@ -1,6 +1,7 @@
+import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   readGitFetchPolicy,
@@ -13,7 +14,7 @@ import { GitFetchSettingsStore } from "./settings.js";
 
 const roots: string[] = [];
 function prepare() {
-  const home = mkdtempSync(path.join(tmpdir(), "otto-git-host-"));
+  const home = createTempDirSync(path.join(tmpdir(), "otto-git-host-"), { cleanup: "manual" });
   roots.push(home);
   const store = new GitFetchSettingsStore(home);
   const workspace = vi.fn(
@@ -32,7 +33,7 @@ function prepare() {
   return { home, store, workspace, policy, fetch, setBase, host };
 }
 afterEach(() => {
-  for (const home of roots.splice(0)) rmSync(home, { recursive: true, force: true });
+  for (const home of roots.splice(0)) removeTempDirSync(home);
 });
 test("parent selection resolves the owning workspace and rejects foreign, missing and archived targets", async () => {
   const f = prepare();

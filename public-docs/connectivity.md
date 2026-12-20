@@ -49,13 +49,13 @@ In Otto Desktop, open **Settings → Add host → Remote SSH** and enter the sam
 
 ## Otto relay
 
-The relay works without Tailscale, port forwarding, or network configuration. Traffic is end-to-end encrypted.
+The relay works without Tailscale, port forwarding, or network configuration. Traffic is [end-to-end encrypted](/docs/security).
 
 Relay is disabled until you enable it.
 
 ### Enable relay from Otto Desktop
 
-1. Open **Settings → your host → Pair a device**.
+1. Open **Settings → your host → Devices → Relay**.
 2. Select **Enable relay**.
 3. Scan the QR code with Otto on your phone, or copy the pairing link and paste it into the phone app.
 
@@ -73,49 +73,10 @@ Confirm when prompted. Otto prints a QR code and pairing link. Scan the QR code 
 
 Install [Tailscale](https://tailscale.com/download) on the daemon machine and your phone. Sign in to the same tailnet on both devices.
 
-### 1. Find the daemon machine's Tailscale IP
-
-Run this on the daemon machine:
-
-```bash
-tailscale ip -4
-```
-
-Copy the address it prints. The example below uses `100.101.102.103`.
-
-### 2. Configure the daemon
-
-Open `~/.otto/config.json` and set `daemon.listen` to the Tailscale IP:
-
-```json
-{
-  "$schema": "https://otto-code.me/schemas/otto.config.v1.json",
-  "version": 1,
-  "daemon": {
-    "listen": "100.101.102.103:6868"
-  }
-}
-```
-
-Keep the other settings already in the file. If it has a `daemon` object, add `listen` inside that object.
-
-To restrict access with a password, see [Password authentication](/docs/configuration#password-authentication).
-
-Restart the daemon:
-
-```bash
-otto daemon restart
-```
-
-If Otto Desktop manages the daemon, use **Settings → your host → Overview → Restart daemon**.
-
-### 3. Connect the phone app
-
-1. Connect Tailscale on your phone.
-2. Open Otto and go to **Settings → Add host → Direct connection**.
-3. Enter the Tailscale IP in **Host**.
-4. Enter `6868` in **Port**.
-5. Leave **Use SSL** off and select **Connect**.
+1. On a device already connected to the host, open **Settings → your host → Devices**. You can also use the phone step during setup.
+2. Turn on **Tailscale** and copy the address.
+3. In Otto on your phone, open **Settings → Add host → Direct connection**.
+4. Enter the IP in **Host** and the number after it in **Port**. Leave **Use SSL** off, then select **Connect**.
 
 If the host was already paired through the relay, Otto adds the direct connection to the same host.
 
@@ -125,4 +86,4 @@ If the host was already paired through the relay, Otto adds the direct connectio
 - **SSH connects but Otto is refused:** Run `otto daemon status` on the remote host. SSH transport does not start the daemon.
 - **Connection timed out:** Check that Tailscale is connected on both devices and that you used the daemon machine's Tailscale IP.
 - **Connection refused:** Run `otto daemon status` and confirm the daemon is running on the configured IP and port.
-- **Config change has no effect:** Run `otto reload`. `daemon.listen` is a startup setting, so restart when the command reports it.
+- **Config change has no effect:** Run `otto reload`. Restart if the command reports a change to the main listen address.

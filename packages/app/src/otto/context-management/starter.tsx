@@ -12,7 +12,7 @@ import { SettingsSection, SettingsSelect } from "@/components/settings";
 import { FormTextInput } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Bot } from "lucide-react-native";
+import Bot from "lucide-react-native/icons/bot";
 import { ReviewModelPicker } from "@/otto/knowledge/review-model-picker";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { ContextStarterModel, needsContextStarter } from "./starter-model";

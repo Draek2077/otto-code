@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Users } from "lucide-react-native";
+import Users from "lucide-react-native/icons/users";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { SelectField } from "@/components/ui/select-field";
@@ -24,8 +24,8 @@ export function SidebarTeamSwitcher() {
   return serverId ? (
     <TeamSelection
       serverId={serverId}
-      workspaceId={scope?.workspaceId}
-      projectId={workspace?.projectId}
+      workspaceId={scope?.workspaceId ?? undefined}
+      projectId={workspace?.projectId ?? undefined}
     />
   ) : null;
 }

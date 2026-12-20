@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { sheetSettlePollIntervals, waitForSettledPosition } from "./sheet-layout";
 
 /** A sheet tab's body, named after the tab it shows. */
 export function sheet(page: Page, label: string): Locator {
   return page.getByRole("dialog", { name: label });
 }
 
-/** A sheet tab's header, which carries its title, Close, and the Open as tab glyph. */
+/** A sheet tab's header, which carries its title, Back, Close, and the Open as tab glyph. */
 export function sheetHeader(page: Page, label: string): Locator {
   return page.getByTestId("sheet-tab-header").filter({ hasText: label });
 }
@@ -25,16 +26,20 @@ export async function expectSheetAtSnap(page: Page, label: string): Promise<void
   const header = sheetHeader(page, label);
   const body = sheet(page, label);
   await expect
-    .poll(async () => {
-      const [headerBox, bodyBox] = await Promise.all([header.boundingBox(), body.boundingBox()]);
-      if (!headerBox || !bodyBox) return null;
-      const top = Math.round(headerBox.y);
-      return {
-        dockedToBottom: Math.round(bodyBox.y + bodyBox.height) === viewportHeight,
-        topAtSnap: top >= snapTop && top <= snapTop + SHEET_INDICATOR_MAX_HEIGHT,
-      };
-    })
+    .poll(
+      async () => {
+        const [headerBox, bodyBox] = await Promise.all([header.boundingBox(), body.boundingBox()]);
+        if (!headerBox || !bodyBox) return null;
+        const top = Math.round(headerBox.y);
+        return {
+          dockedToBottom: Math.round(bodyBox.y + bodyBox.height) === viewportHeight,
+          topAtSnap: top >= snapTop && top <= snapTop + SHEET_INDICATOR_MAX_HEIGHT,
+        };
+      },
+      { intervals: sheetSettlePollIntervals() },
+    )
     .toEqual({ dockedToBottom: true, topAtSnap: true });
+  await waitForSettledPosition(header);
 }
 
 export async function expectOpenTabCount(page: Page, count: number): Promise<void> {
@@ -48,6 +53,12 @@ export async function closeSheet(page: Page, label: string): Promise<void> {
   await expect(sheet(page, label)).toHaveCount(0);
 }
 
+/** Steps a sheet opened from a list back to that list, in the same sheet. */
+export async function backToList(page: Page, label: string): Promise<void> {
+  await sheetHeader(page, label).getByRole("button", { name: "Back" }).click();
+  await expect(sheet(page, label)).toHaveCount(0);
+}
+
 export async function openSheetAsTab(page: Page, label: string): Promise<void> {
   await sheetHeader(page, label).getByRole("button", { name: "Open as tab" }).click();
   await expect(sheet(page, label)).toHaveCount(0);
@@ -58,6 +69,10 @@ export async function replaceSheetFileText(
   label: string,
   content: string,
 ): Promise<void> {
+  // Wait for the sheet to settle at its snap point before clicking the editor; clicking while it is
+  // still sliding up makes Playwright scroll the overflow-hidden sheet host and shift the handle
+  // over the backdrop.
+  await expectSheetAtSnap(page, label);
   const editor = sheet(page, label).getByTestId("file-source-editor").locator(".cm-content");
   await editor.click();
   await editor.press("ControlOrMeta+A");
@@ -73,6 +88,15 @@ export async function selectTabFromSwitcher(page: Page, label: string): Promise<
   const option = page.getByText(label, { exact: true }).filter({ visible: true }).last();
   await expect(option).toBeVisible();
   await option.click();
+  await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(0);
+}
+
+/** Each open sheet renders its own backdrop, so counting them counts the sheets. */
+export async function expectOneSheetOpen(page: Page): Promise<void> {
+  await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(1);
+}
+
+export async function expectNoSheetOpen(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(0);
 }
 
@@ -96,4 +120,16 @@ export async function expectDeclinedDiscardPrompt(
   });
   await close();
   expect(await prompt).toContain("discard the draft");
+}
+
+/** A seeded prompt the mock agent echoes, so the chat shows `target` as a tappable file link. */
+export function promptMentioning(target: string): string {
+  return [
+    "Generate a title and a git branch name for a coding agent from the user prompt and attachments.",
+    "Return JSON only with fields 'title' and 'branch'.",
+    "",
+    "<user-prompt>",
+    `Open \`${target}\` now`,
+    "</user-prompt>",
+  ].join("\n");
 }

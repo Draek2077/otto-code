@@ -6,7 +6,9 @@ const { metroResourcePolicy } = require("./otto/metro-resource-policy.cjs"); // 
 const projectRoot = __dirname;
 const appNodeModulesRoot = path.resolve(projectRoot, "node_modules");
 const appSrcRoot = path.resolve(projectRoot, "src");
+const isWatchdogBuild = process.env.PASEO_WATCHDOG_BUILD === "1";
 const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
+const isWebProfilingBuild = process.env.PASEO_WEB_PROFILING === "1";
 const fdroidModuleOverrides = {
   "expo-camera": path.resolve(appSrcRoot, "fdroid/expo-camera.tsx"),
   "expo-notifications": path.resolve(appSrcRoot, "fdroid/expo-notifications.ts"),
@@ -25,6 +27,41 @@ const resourcePolicy = metroResourcePolicy({
   blockList: config.resolver.blockList,
 }); // OTTO(metro-resources): generated output and runtime state never become watched source copies.
 config.maxWorkers = resourcePolicy.maxWorkers; // OTTO(metro-resources)
+if (!config.resolver.assetExts.includes("woff2")) {
+  config.resolver.assetExts.push("woff2");
+}
+// The suffix invalidates transform caches written before inline requires.
+config.cacheVersion = `${isWatchdogBuild ? "watchdog" : "standard"}-inline-requires`;
+
+if (isWebProfilingBuild) {
+  config.transformer.minifierConfig = {
+    ...config.transformer.minifierConfig,
+    keep_classnames: true,
+    keep_fnames: true,
+    mangle: {
+      ...(typeof config.transformer.minifierConfig?.mangle === "object"
+        ? config.transformer.minifierConfig.mangle
+        : {}),
+      keep_classnames: true,
+      keep_fnames: true,
+    },
+  };
+}
+
+// Inline requires: a named, default or namespace import becomes a `require` at each use, so a
+// module evaluates when the code that uses it first runs, not when the bundle loads. Cold start
+// then evaluates what the first screen renders instead of the whole app. A bare `import "x"`
+// stays eager and in source order; `index.ts` lists the startup side effects that way. A
+// module whose only purpose is an import-time side effect stops running once nothing
+// references it: start that work explicitly from `index.ts`.
+const getDefaultTransformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (...args) => {
+  const options = await getDefaultTransformOptions(...args);
+  return {
+    ...options,
+    transform: { ...options.transform, inlineRequires: true },
+  };
+};
 const defaultResolveRequest = config.resolver.resolveRequest ?? resolve;
 
 // Keep app exports deterministic across dev machines and CI. Metro's Watchman
@@ -97,6 +134,17 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     path.resolve(context.originModulePath) !== OTTO_ASYNC_STORAGE_MODULE
   ) {
     return defaultResolveRequest(context, OTTO_ASYNC_STORAGE_MODULE, platform);
+  }
+  if (
+    isWatchdogBuild &&
+    platform === "android" &&
+    /[/\\]Renderer[/\\]shims[/\\]/.test(context.originModulePath) &&
+    /implementations\/(ReactFabric|ReactNativeRenderer)-prod$/.test(moduleName)
+  ) {
+    return defaultResolveRequest(context, moduleName.replace(/-prod$/, "-profiling"), platform);
+  }
+  if (isWebProfilingBuild && platform === "web" && moduleName === "react-dom/client") {
+    return defaultResolveRequest(context, "react-dom/profiling", platform);
   }
   if (isFdroidBuild && platform === "android" && fdroidModuleOverrides[moduleName]) {
     return resolveWithCustomWebOverlay(context, fdroidModuleOverrides[moduleName], platform);

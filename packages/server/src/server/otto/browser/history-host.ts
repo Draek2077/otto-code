@@ -13,7 +13,7 @@ export class BrowserHistoryHost {
       home: string;
       hostId: string;
       workspaces: {
-        get(id: string): Promise<{ projectId: string; archivedAt: string | null } | null>;
+        get(id: string): Promise<{ projectId: string | null; archivedAt: string | null } | null>;
       };
     },
   ) {
@@ -22,7 +22,7 @@ export class BrowserHistoryHost {
   private async project(input: { hostId: string; workspaceId: string }): Promise<string> {
     if (input.hostId !== this.ports.hostId) throw new Error("Wrong browser history host.");
     const workspace = await this.ports.workspaces.get(input.workspaceId);
-    if (!workspace || workspace.archivedAt)
+    if (!workspace?.projectId || workspace.archivedAt)
       throw new Error("Browser history requires an active workspace.");
     return workspace.projectId;
   }

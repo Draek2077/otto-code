@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Shortcut } from "@/components/ui/shortcut";
-import { useShortcutKeys } from "@/hooks/use-shortcut-keys";
+import { useShortcutKeys } from "@/keyboard";
 export function EditorShortcutMenuItem({
   label,
   helpId,

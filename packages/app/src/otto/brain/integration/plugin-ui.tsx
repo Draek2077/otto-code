@@ -123,7 +123,7 @@ export function createBrainUiComponents({
     const width = resolveContentMaxWidth(preferences);
     const padding = props.brainTheme.spacing[4];
     useEffect(
-      () => screen.setPresentation(props.host.label, width, padding),
+      () => screen.setPresentation(props.host.label, width ?? null, padding),
       [props.host.label, width, padding],
     );
     return (

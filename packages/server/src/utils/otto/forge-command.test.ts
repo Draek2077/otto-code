@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -7,7 +8,9 @@ import { execForgeCommand } from "./forge-command.js";
 test("forge argv preserves multiline queries, quotes and shell metacharacters in a real child", async () => {
   const scratch = fileURLToPath(new URL("../../../../../.tmp/", import.meta.url));
   await mkdir(scratch, { recursive: true });
-  const directory = await mkdtemp(path.join(scratch, "forge arguments "));
+  const directory = await createTempDir(path.join(scratch, "forge arguments "), {
+    cleanup: "manual",
+  });
   try {
     const script = path.join(directory, "read arguments.mjs");
     await writeFile(script, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
@@ -22,6 +25,6 @@ test("forge argv preserves multiline queries, quotes and shell metacharacters in
     const result = await execForgeCommand("node", [script, ...args], { cwd: directory });
     expect(JSON.parse(result.stdout)).toEqual(args);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });

@@ -1,5 +1,6 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { AtlassianAccountService } from "./account.js";
@@ -16,12 +17,12 @@ afterEach(async () => {
     const relative = path.relative(parent, root);
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
       throw new Error("Unexpected fixture root");
-    await rm(root, { recursive: true });
+    await removeTempDir(root);
   }
 });
 async function fixture(legacy: unknown = {}) {
   await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(path.join(parent, "atlassian-account-"));
+  const root = await createTempDir(path.join(parent, "atlassian-account-"), { cleanup: "manual" });
   roots.push(root);
   const file = path.join(root, "registry.json");
   const secrets = new Map<string, string>();

@@ -1,3 +1,4 @@
+import { revealWorkspaceTab } from "./navigation";
 import type { OpenInSidePanePreferences } from "@/hooks/use-settings";
 import {
   collectAllTabs,
@@ -5,10 +6,11 @@ import {
   DEFAULT_PANE_ID,
   findPaneById,
   findPaneContainingTab,
+  selectSheetTab,
   useWorkspaceLayoutStore,
   type WorkspaceTabPlacement,
 } from "@/stores/workspace-layout-store";
-import { getPanelInstanceAttributes } from "@/panels/panel-instance-attributes";
+import { getWorkspacePanelAttributes } from "@/panels/panel-instance-attributes";
 import { workspaceTabTargetsEqual } from "@/workspace-tabs/identity";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 
@@ -16,7 +18,7 @@ export type OpenInSidePaneSource = keyof OpenInSidePanePreferences;
 export type WorkspaceTargetOpenLocation = "main" | "side";
 
 interface OpenWorkspaceTargetInput {
-  workspaceKey: string | null;
+  workspaceKey: string;
   target: WorkspaceTabTarget;
   parentTabId?: string | null;
 }
@@ -31,8 +33,6 @@ interface OpenWorkspaceTargetAtLocationInput extends OpenWorkspaceTargetInput {
 }
 
 interface OpenPreferredWorkspacePreviewInput extends OpenPreferredWorkspaceTargetInput {
-  serverId: string;
-  workspaceId: string;
   explorerSidebarPaneId: string | null;
   lastMainPaneId: string | null;
 }
@@ -64,8 +64,7 @@ function resolveMainPane(input: {
 }
 
 function canReplacePreview(input: {
-  serverId: string;
-  workspaceId: string;
+  workspaceKey: string;
   tabId: string;
   currentTarget: WorkspaceTabTarget;
   nextTarget: WorkspaceTabTarget;
@@ -76,11 +75,7 @@ function canReplacePreview(input: {
   return (
     input.nextTarget.kind === "file" &&
     input.currentTarget.kind === "file" &&
-    !getPanelInstanceAttributes({
-      serverId: input.serverId,
-      workspaceId: input.workspaceId,
-      tabId: input.tabId,
-    }).modified
+    !getWorkspacePanelAttributes(input.workspaceKey, input.tabId).modified
   );
 }
 
@@ -100,7 +95,6 @@ export function openPreferredWorkspaceTarget(
 export function openWorkspaceTargetAtLocation(
   input: OpenWorkspaceTargetAtLocationInput,
 ): string | null {
-  if (!input.workspaceKey) return null;
   const store = useWorkspaceLayoutStore.getState();
   const layout = store.layoutByWorkspace[input.workspaceKey];
   const targetAlreadyExists = Boolean(
@@ -117,20 +111,22 @@ export function openWorkspaceTargetAtLocation(
     const parentPane = findPaneContainingTab(layout.root, input.parentTabId);
     placement = parentPane ? { mode: "prefer", paneId: parentPane.id } : undefined;
   }
-  return store.openTab({
-    workspaceKey: input.workspaceKey,
-    target: input.target,
-    intent: "reveal",
-    placement,
-    parentTabId: input.parentTabId ?? undefined,
-  });
+  return revealWorkspaceTab(
+    input.workspaceKey,
+    store.openTab({
+      workspaceKey: input.workspaceKey,
+      target: input.target,
+      intent: "reveal",
+      placement,
+      parentTabId: input.parentTabId ?? undefined,
+    }),
+  );
 }
 
 /** Opens a tree selection while reusing an unmodified preview in its destination pane. */
 export function openPreferredWorkspacePreview(
   input: OpenPreferredWorkspacePreviewInput,
 ): string | null {
-  if (!input.workspaceKey) return null;
   const store = useWorkspaceLayoutStore.getState();
   const layout = store.layoutByWorkspace[input.workspaceKey];
   if (!layout) return null;
@@ -140,7 +136,7 @@ export function openPreferredWorkspacePreview(
   // The sheet is already a single replaceable slot, so it needs no preview tab.
   if (
     existing ||
-    store.opensInSheet({ workspaceKey: input.workspaceKey, target: input.target, intent: "reveal" })
+    selectSheetTab(store, { workspaceKey: input.workspaceKey, target: input.target }) !== null
   ) {
     return openPreferredWorkspaceTarget(input);
   }
@@ -163,22 +159,27 @@ export function openPreferredWorkspacePreview(
   if (
     activeTab &&
     canReplacePreview({
-      serverId: input.serverId,
-      workspaceId: input.workspaceId,
+      workspaceKey: input.workspaceKey,
       tabId: activeTab.tabId,
       currentTarget: activeTab.target,
       nextTarget: input.target,
     })
   ) {
-    return store.replaceTab(input.workspaceKey, activeTab.tabId, input.target);
+    return revealWorkspaceTab(
+      input.workspaceKey,
+      store.replaceTab(input.workspaceKey, activeTab.tabId, input.target),
+    );
   }
-  return store.openTab({
-    workspaceKey: input.workspaceKey,
-    target: input.target,
-    intent: "reveal",
-    placement: { mode: "pane", paneId: destinationPaneId },
-    parentTabId: input.parentTabId ?? activeTab?.tabId ?? undefined,
-  });
+  return revealWorkspaceTab(
+    input.workspaceKey,
+    store.openTab({
+      workspaceKey: input.workspaceKey,
+      target: input.target,
+      intent: "reveal",
+      placement: { mode: "pane", paneId: destinationPaneId },
+      parentTabId: input.parentTabId ?? activeTab?.tabId ?? undefined,
+    }),
+  );
 }
 
 /**
@@ -186,17 +187,19 @@ export function openPreferredWorkspacePreview(
  * the target opens like any other.
  */
 export function openWorkspaceTargetBeside(input: OpenWorkspaceTargetInput): string | null {
-  if (!input.workspaceKey) return null;
   if (!canOpenBeside()) {
     return openWorkspaceTargetAtLocation({ ...input, location: "main" });
   }
   const store = useWorkspaceLayoutStore.getState();
   const paneId = store.ensureSidePane(input.workspaceKey);
-  return store.openTab({
-    workspaceKey: input.workspaceKey,
-    target: input.target,
-    intent: "reveal",
-    placement: paneId ? { mode: "pane", paneId } : undefined,
-    parentTabId: input.parentTabId ?? undefined,
-  });
+  return revealWorkspaceTab(
+    input.workspaceKey,
+    store.openTab({
+      workspaceKey: input.workspaceKey,
+      target: input.target,
+      intent: "reveal",
+      placement: paneId ? { mode: "pane", paneId } : undefined,
+      parentTabId: input.parentTabId ?? undefined,
+    }),
+  );
 }

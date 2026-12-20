@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 env:
-  # OTTO(build): Paseo 0.12's generated validators exceed Node's default worker heap.
+  # OTTO(build): Generated protocol validators exceed Node's default worker heap.
   NODE_OPTIONS: --max-old-space-size=4096
   SOURCE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
   CHECKOUT_REF: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.checkout_ref || github.ref_name) || github.ref_name }}

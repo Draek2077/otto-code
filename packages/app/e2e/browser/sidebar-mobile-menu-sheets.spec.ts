@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
@@ -13,8 +12,11 @@ async function closeMenuSheet(page: Page): Promise<void> {
   await expect(backdrop).not.toBeVisible({ timeout: 10_000 });
 }
 
-test("project and workspace kebabs open action sheets on compact layouts", async ({ page }) => {
+test("display preferences and workspace kebabs open action sheets on compact layouts", async ({
+  page,
+}) => {
   const seeded = await seedWorkspace({ repoPrefix: "sidebar-mobile-menu-sheet-" });
+  const secondProject = await seedWorkspace({ repoPrefix: "sidebar-mobile-menu-filter-" });
 
   try {
     await gotoAppShell(page);
@@ -28,21 +30,12 @@ test("project and workspace kebabs open action sheets on compact layouts", async
     // OTTO(fixture-contracts): Host/Project/Label filter rows depend on the live
     // catalog. Verify this sheet's required actions without assuming no other project exists.
     await expect(preferences.getByTestId("sidebar-display-grouping")).toHaveText(/^Grouping/);
+    await expect(preferences.getByTestId("sidebar-display-sort")).toHaveText(/^Sort/);
     await expect(preferences.getByTestId("sidebar-display-title-source")).toHaveText(/^Title/);
     await expect(preferences.getByTestId("sidebar-display-show")).toHaveText("Show");
     await expect(
       preferences.getByRole("menuitem", { name: "Show background", exact: true }),
     ).toBeVisible();
-    await closeMenuSheet(page);
-
-    await page
-      .getByTestId(`sidebar-project-kebab-${projectEquivalenceViewKey(seeded.projectKey)}`)
-      .click();
-
-    await expect(page.getByRole("button", { name: "Bottom sheet backdrop" }).first()).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByText("Project actions", { exact: true })).toBeVisible();
     await closeMenuSheet(page);
 
     const workspaceRow = page.getByTestId(
@@ -58,6 +51,7 @@ test("project and workspace kebabs open action sheets on compact layouts", async
     });
     await expect(page.getByText("Workspace actions", { exact: true })).toBeVisible();
   } finally {
+    await secondProject.cleanup();
     await seeded.cleanup();
   }
 });

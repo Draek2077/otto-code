@@ -26,7 +26,7 @@ import {
 import { isMarkdownPath } from "../markdown/markdown-path";
 import { markdownImageInput } from "../markdown/image-input";
 import { overviewRuler, type EditorProblemColors } from "./overview";
-import type { EditorVisualTheme } from "@/file-pane/editor/extensions.web";
+import type { EditorVisualTheme } from "@/file-panels/source/editor/extensions.web";
 import { renderEditorHover } from "./hover";
 import { synchronizeEditorScroll } from "./scroll";
 

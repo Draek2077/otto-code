@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -13,7 +14,9 @@ async function fixture(
     agentId: string;
   }) => Promise<void>,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "otto-reviewed-archive-"));
+  const directory = await createTempDir(join(tmpdir(), "otto-reviewed-archive-"), {
+    cleanup: "manual",
+  });
   try {
     const home = join(directory, "records");
     await mkdir(home);
@@ -37,7 +40,7 @@ async function fixture(
     await storage.flush();
     await run({ directory: home, storage, transcript, agentId });
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 }
 

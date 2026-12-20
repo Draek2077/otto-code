@@ -1,3 +1,4 @@
+import { getStreamItemMessageId } from "@/types/stream";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { create } from "zustand";
 import type { StreamViewportHandle } from "@/agent-stream/strategy";
@@ -27,6 +28,7 @@ export function useChatSearchJump({
   head,
   viewportRef,
   reveal,
+  expandedTurnHostIds,
   onError,
 }: {
   serverId: string;
@@ -38,6 +40,7 @@ export function useChatSearchJump({
   head?: readonly StreamItem[];
   viewportRef: RefObject<StreamViewportHandle | null>;
   reveal(itemId: string): boolean;
+  expandedTurnHostIds: ReadonlySet<string>;
   onError(): void;
 }) {
   const target = useChatSearchJumpStore((state) =>
@@ -60,8 +63,9 @@ export function useChatSearchJump({
       row.timelineCursor?.epoch === target.epoch && row.timelineCursor.seq === target.seq;
     const item = items.find(matches) ?? head?.find(matches);
     if (item && viewportRef.current?.scrollToMessage) {
-      if (reveal(item.id)) return;
-      viewportRef.current.scrollToMessage(item.id);
+      const messageId = getStreamItemMessageId(item);
+      if (reveal(messageId)) return;
+      viewportRef.current.scrollToMessage(messageId);
       clear();
       requested.current = null;
       return;
@@ -90,6 +94,7 @@ export function useChatSearchJump({
     head,
     viewportRef,
     reveal,
+    expandedTurnHostIds,
     onError,
     settled,
   ]);

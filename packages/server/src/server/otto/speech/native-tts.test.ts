@@ -1,18 +1,19 @@
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import { afterEach, expect, it } from "vitest";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pino from "pino";
 import { SherpaOnnxTTS } from "../../speech/providers/local/sherpa/sherpa-tts.js";
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await removeTempDir(root);
 });
 
 async function fixture() {
   const scratch = path.resolve("../../.tmp/speech-fixtures");
   await mkdir(scratch, { recursive: true });
-  const modelDir = await mkdtemp(path.join(scratch, "native-tts-"));
+  const modelDir = await createTempDir(path.join(scratch, "native-tts-"), { cleanup: "manual" });
   roots.push(modelDir);
   for (const file of [
     "model.int8.onnx",
