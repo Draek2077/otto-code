@@ -909,7 +909,8 @@ function AppShell() {
           <AppContainer chromeEnabled={shouldShowAppChrome}>
             <WorkspaceRouteNavigationBridge />
             <RootStack />
-            <WorkspaceLifecyclePicker /> {/* OTTO(workspace-lifecycle) */}
+            {/* OTTO(workspace-lifecycle) */}
+            <WorkspaceLifecyclePicker />
           </AppContainer>
         </HorizontalScrollProvider>
       </MobilePanelsProvider>

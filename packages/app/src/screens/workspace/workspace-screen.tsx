@@ -611,7 +611,8 @@ function WorkspaceHeaderTitleBar({
           />
         </View>
       )}
-      <DevelopmentTag /> {/* OTTO(workspace-chrome) */}
+      {/* OTTO(workspace-chrome) */}
+      <DevelopmentTag />
       {actionsInBar ? null : (
         <View
           style={[

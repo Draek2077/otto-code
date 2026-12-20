@@ -69,6 +69,11 @@ const relayChanges = git(
 
 const seamCounts = new Map();
 const unmarked = [];
+const inlineJsxMarkers = [];
+// A space next to a JSX comment becomes a text child of a native View. Formatting
+// a long line can also turn the space into an explicit {" "} on the preceding line.
+const jsxMarkerSpace =
+  /(?:[>}][ \t]+|\{["'][ \t]+["']\}\s*)\{\/\*\s*OTTO\(|\{\/\*\s*OTTO\([^\n]*?\*\/\}[ \t]+[<{]/g;
 let markedLines = 0;
 for (const file of modified) {
   if (registry[file]) {
@@ -80,6 +85,11 @@ for (const file of modified) {
     text = readFileSync(path.join(root, file), "utf8");
   } catch {
     continue;
+  }
+  if (file.endsWith(".tsx")) {
+    for (const match of text.matchAll(jsxMarkerSpace)) {
+      inlineJsxMarkers.push(file + ":" + text.slice(0, match.index).split("\n").length);
+    }
   }
   const seams = [...text.matchAll(MARKER)].map((match) => match[1]);
   if (seams.length === 0) {
@@ -115,6 +125,11 @@ if (baseMismatch) {
   console.log(
     `\nOTTO_PASEO_BASE_VERSION is ${identityBase}, but paseo-base.json records ${base.version}.`,
   );
+  if (CHECK) process.exit(1);
+}
+if (inlineJsxMarkers.length > 0) {
+  console.log("Put OTTO JSX comments on their own line without a space child:");
+  for (const location of inlineJsxMarkers) console.log("  " + location);
   if (CHECK) process.exit(1);
 }
 if (unmarked.length > 0) {

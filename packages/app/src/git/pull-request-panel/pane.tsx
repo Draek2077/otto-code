@@ -1107,7 +1107,8 @@ function ThreadBlock({
             brandLabel={brandLabel}
             onAddToChat={onAddToChat}
           />
-          <OttoBitbucketThreadAction thread={thread} /> {/* OTTO(bitbucket) */}
+          {/* OTTO(bitbucket) */}
+          <OttoBitbucketThreadAction thread={thread} />
           {replies.length > 0 ? (
             <View style={styles.replyRail}>
               {replies.map((reply) => (

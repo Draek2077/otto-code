@@ -2562,7 +2562,8 @@ function ComposerContentImpl({
           onLayout={handleDockLayout}
         >
           <View style={inputAreaContentStyle}>
-            <AutonomousModeStatus mode={autonomous} /> {/* OTTO(autonomous) */}
+            {/* OTTO(autonomous) */}
+            <AutonomousModeStatus mode={autonomous} />
             {!isFullscreen && hasAgent && queuedMessages?.length ? (
               <ComposerQueue
                 key={JSON.stringify([serverId, agentId])}

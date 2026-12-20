@@ -875,7 +875,8 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
   const hasFeatures = featureItems.length > 0 || hasPluginItems;
   return (
     <>
-      <ComposerUsageSlot /> {/* OTTO(usage-button) */}
+      {/* OTTO(usage-button) */}
+      <ComposerUsageSlot />
       {canSelectModel ? (
         <View style={styles.modelControl}>
           <CombinedModelSelector

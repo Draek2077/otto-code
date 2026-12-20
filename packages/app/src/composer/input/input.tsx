@@ -2411,8 +2411,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             {!isFullscreen && (
               <View style={styles.rightButtonGroup}>
                 {beforeVoiceContent}
-                <WakeWordButton active={isActiveComposer && isCompact && mode.showVoice} />{" "}
                 {/* OTTO(wake-word) */}
+                <WakeWordButton active={isActiveComposer && isCompact && mode.showVoice} />
                 <VoiceButtonTooltip
                   visible={mode.showVoice}
                   onVoicePress={handleVoicePress}

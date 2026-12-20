@@ -20,11 +20,16 @@ export function HostPluginsPage({ serverId }: { serverId: string }) {
 export function HostPluginSettings({ serverId }: { serverId: string }) {
   return (
     <View testID="otto-host-plugin-settings">
-      <OttoProviderSettingsMenu serverId={serverId} /> {/* OTTO(provider-settings) */}
-      <BrainSettingsEntry serverId={serverId} /> {/* OTTO(brain-ui) */}
-      <IntegrationSettingsEntry serverId={serverId} /> {/* OTTO(integration) */}
-      <SpeechSettingsEntry serverId={serverId} /> {/* OTTO(speech) */}
-      <KnowledgeSettingsEntry serverId={serverId} /> {/* OTTO(knowledge) */}
+      {/* OTTO(provider-settings) */}
+      <OttoProviderSettingsMenu serverId={serverId} />
+      {/* OTTO(brain-ui) */}
+      <BrainSettingsEntry serverId={serverId} />
+      {/* OTTO(integration) */}
+      <IntegrationSettingsEntry serverId={serverId} />
+      {/* OTTO(speech) */}
+      <SpeechSettingsEntry serverId={serverId} />
+      {/* OTTO(knowledge) */}
+      <KnowledgeSettingsEntry serverId={serverId} />
       {/* OTTO(storage-settings) */}
       <StorageSettingsEntries serverId={serverId} />
     </View>

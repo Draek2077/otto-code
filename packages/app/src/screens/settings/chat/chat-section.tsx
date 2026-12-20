@@ -60,7 +60,8 @@ export function ChatSection() {
           />
           {/* OTTO(action-groups): retained preference, using the shared settings control. */}
           <ActionGroupingSetting />
-          <PromptSuggestionSetting /> {/* OTTO(prompt-suggestions) */}
+          {/* OTTO(prompt-suggestions) */}
+          <PromptSuggestionSetting />
           {settings.promptSuggestionsEnabled ? <AutonomousModeSettings /> : null}
           {/* OTTO(autonomous) */}
           {isNative ? null : (
