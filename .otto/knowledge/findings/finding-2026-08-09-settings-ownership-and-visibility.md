@@ -5,7 +5,7 @@ title: "Settings ownership and visibility catalog"
 status: "confirmed"
 tags: ["finding","settings-catalog"]
 created_at: "2026-08-16T22:16:11.514Z"
-updated_at: "2026-09-02T14:09:01.926Z"
+updated_at: "2026-12-20T14:44:15.381Z"
 ---
 # Settings ownership and visibility catalog
 
@@ -89,3 +89,7 @@ The exhaustive row-level details live in the generated inventory rather than bei
   summary: "Release-preparation reconciliation regenerated the live catalog from `outputs/settings-inventory/settings-index.md` and verified **433** unique Settings entries: **183 App** and **250 Host**. The catalog’s field-for-field inventory test passes. The audit corrected stale inventory summary and contents counts, repaired two source links that pointed beyond their files after code moved, and added permanent test guards for summary totals, every contents-table count, and source-link existence/line validity. Focused catalog tests (15/15), targeted lint, and App typecheck passed."
   source: "Release-preparation audit, 2026-09-02"
   affects: ["settings-opens-to-search-first-overview","settings-search-navigates-to-setting-row"]
+- time: "2026-12-20T14:44:15.381Z"
+  kind: "evidence"
+  summary: "On 2026-12-20 I compared the v0.9.35 host routes and Team editor with Otto main at 4992535f9 on Paseo 0.22.1 (81466668f). I used Chromium against the existing development bundle, a fresh browser context, the isolated E2E host and its six starter profiles. The Team editor was reachable from Tools & prompts, yet both “Teams” and “Agent teams” returned zero Settings results. “Agent profiles” returned one. Each of the old host URLs ending in /teams, /brain, /storage and /connectors displayed Daemon. Workflow storage appeared under Plugins in search. At 1550 × 930 the Plugins page showed ten Configure actions before the gallery, which reported zero installed plugins. The 520-pixel Team dialog left the sixth member and Create team outside its initial viewport. At 390 × 844 the sheet initially showed only one complete member row. The Profiles page at 1550 × 930 showed all six rows and a searchable roster, with Save and Cancel in the editor footer. The v0.9.35 Team editor had role labels, name or role search, and a color wheel, which are absent in the inspected form. These observations concern discoverability and layout. They establish neither data loss nor a chosen redesign."
+  source: "Local comparison of v0.9.35, Paseo 0.22.1 and Otto main with an isolated Playwright host"
