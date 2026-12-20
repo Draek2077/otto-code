@@ -1,14 +1,13 @@
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import { useCallback, useMemo, type ReactNode } from "react";
-import { Image, Text, View, type PressableStateCallbackType } from "react-native";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Image, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { createCardRowGeometry } from "@/components/ui/control-geometry";
 import { foregroundIconColorMapping, mutedIconColorMapping } from "@/components/ui/icon-color";
-import { PressHighlight } from "@/components/ui/press-highlight";
+import { PressRow } from "@/components/ui/press-row"; // OTTO(settings): keep actions outside the navigation button.
 import { ICON_SIZE } from "@/styles/theme";
 
 const ThemedChevron = withUnistyles(ChevronRight);
-type HoverState = PressableStateCallbackType & { hovered?: boolean };
 
 /** A plugin's icon, or its initial on a neutral tile when it has none. */
 export function PluginTile({
@@ -97,57 +96,61 @@ export function PluginRow({
   accessibilityLabel,
   testID,
 }: PluginRowProps) {
-  const rowStyle = useCallback(
-    ({ hovered }: HoverState) => [styles.row, hovered && styles.hovered],
-    [],
+  const [hovered, setHovered] = useState(false);
+  const enter = useCallback(() => setHovered(true), []);
+  const leave = useCallback(() => setHovered(false), []);
+  const rowStyle = useMemo(() => [styles.row, hovered && styles.hovered], [hovered]);
+  const chevron = useMemo(
+    () => (
+      <ThemedChevron
+        size={ICON_SIZE.sm}
+        uniProps={hovered ? foregroundIconColorMapping : mutedIconColorMapping}
+      />
+    ),
+    [hovered],
   );
   return (
-    <PressHighlight
+    <PressRow
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       onHoverIn={onPrepareOpen}
       onPressIn={onPrepareOpen}
+      onPointerEnter={enter}
+      onPointerLeave={leave}
       style={rowStyle}
       highlightStyle={styles.pressed}
       testID={testID}
+      contentStyle={styles.content}
+      actions={children}
+      trailingStyle={styles.chevron}
+      trailing={chevron}
     >
-      {({ hovered }: HoverState) => (
-        <>
-          <PluginTile name={name} icon={icon} />
-          <View style={styles.text}>
-            <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>
-                {name}
-              </Text>
-              {badge}
-            </View>
-            {description ? (
-              <Text style={styles.description} numberOfLines={1}>
-                {description}
-              </Text>
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error} numberOfLines={2}>
-                {error}
-              </Text>
-            ) : null}
-            {meta && !error ? (
-              <View style={styles.meta}>
-                <PluginMeta text={meta} authorAvatar={authorAvatar} />
-              </View>
-            ) : null}
+      <PluginTile name={name} icon={icon} />
+      <View style={styles.text}>
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {name}
+          </Text>
+          {badge}
+        </View>
+        {description ? (
+          <Text style={styles.description} numberOfLines={1}>
+            {description}
+          </Text>
+        ) : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error} numberOfLines={2}>
+            {error}
+          </Text>
+        ) : null}
+        {meta && !error ? (
+          <View style={styles.meta}>
+            <PluginMeta text={meta} authorAvatar={authorAvatar} />
           </View>
-          {children}
-          <View style={styles.chevron}>
-            <ThemedChevron
-              size={ICON_SIZE.sm}
-              uniProps={hovered ? foregroundIconColorMapping : mutedIconColorMapping}
-            />
-          </View>
-        </>
-      )}
-    </PressHighlight>
+        ) : null}
+      </View>
+    </PressRow>
   );
 }
 
@@ -157,6 +160,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[3],
   },
   hovered: { backgroundColor: theme.colors.surface2 },
+  content: { flex: 1, minWidth: 0, alignItems: "center", gap: theme.spacing[3] },
   pressed: { backgroundColor: theme.colors.surface3 },
   tile: {
     width: theme.spacing[8],
