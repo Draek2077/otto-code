@@ -2983,7 +2983,11 @@ export const ko: TranslationResources = {
       projects: "프로젝트",
       connections: "연결",
       agents: "에이전트",
-      tools: "도구 및 프롬프트",
+      tools: "도구", // OTTO(settings): separate host destinations.
+      teams: "팀",
+      connectors: "커넥터",
+      brain: "Brain",
+      storage: "저장소",
       agentProfiles: "에이전트 프로필",
       metadata: "메타데이터",
       voice: "음성",

@@ -10,7 +10,15 @@ import { OttoCodeSettings } from "@/otto/editor/settings/page"; // OTTO(editor)
 import { VisualizerAttribution } from "@/otto/visualizer/attribution"; // OTTO(visualizer)
 import { VisualizerSettings } from "@/otto/visualizer/bridge";
 import { ZoomRecorderSettings } from "@/otto/zoom-recorder/settings"; // OTTO(zoom-recorder)
-import { HostPluginsPage } from "@/screens/settings/plugins-page"; // OTTO(settings)
+import { HostSettingsForm, HostSettingsLinks } from "@/otto/settings/host-settings"; // OTTO(settings)
+import { screenForSection } from "@/otto/settings/host-screens";
+import { TeamsPage } from "@/otto/agent-profiles/teams-section";
+import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
+import Users from "lucide-react-native/icons/users";
+import Bot from "lucide-react-native/icons/bot";
+import Brain from "lucide-react-native/icons/brain";
+import Plug from "lucide-react-native/icons/plug";
+import Tags from "lucide-react-native/icons/tags";
 import Code2 from "lucide-react-native/icons/code-xml";
 import Globe from "lucide-react-native/icons/globe";
 import Puzzle from "lucide-react-native/icons/puzzle";
@@ -46,7 +54,6 @@ import Keyboard from "lucide-react-native/icons/keyboard";
 import Info from "lucide-react-native/icons/info";
 import Bell from "lucide-react-native/icons/bell";
 import Plus from "lucide-react-native/icons/plus";
-import FolderOpen from "lucide-react-native/icons/folder-open";
 import FolderGit2 from "lucide-react-native/icons/folder-git-2";
 import SquareTerminal from "lucide-react-native/icons/square-terminal";
 import Smartphone from "lucide-react-native/icons/smartphone";
@@ -138,6 +145,7 @@ import { retryLanguage } from "@/i18n/provider";
 import { PairDeviceHeaderAction } from "@/devices";
 import {
   HostDevicesPage,
+  HostAgentsPage,
   HostToolsPage,
   HostAgentProfilesPage,
   HostDaemonPage,
@@ -152,7 +160,12 @@ import {
   usePluginExecutionApprovalBypass,
   usePluginExecutionBypassDisableUnsaved,
 } from "@/plugins/execution-approval";
-import { PluginGalleryMenu, PluginPage, type PluginPageSubject } from "@/plugins/gallery";
+import {
+  PluginGalleryPage,
+  PluginGalleryMenu,
+  PluginPage,
+  type PluginPageSubject,
+} from "@/plugins/gallery";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
@@ -284,27 +297,50 @@ interface HostSectionItem {
 }
 
 const HOST_SECTION_ITEMS: HostSectionItem[] = [
-  { id: "providers", labelKey: "settings.hostSections.providers", icon: Boxes },
-  { id: "agent-profiles", labelKey: "settings.hostSections.agentProfiles", icon: Layers },
-  { id: "tools", labelKey: "settings.hostSections.tools", icon: Sparkles },
-  { id: "projects", labelKey: "settings.projects", icon: FolderOpen },
-  { id: "workspaces", labelKey: "settings.hostSections.workspaces", icon: FolderGit2 },
-  { id: "voice", labelKey: "settings.hostSections.voice", icon: Mic },
-  {
-    id: "usage",
-    labelKey: "settings.hostSections.usage",
-    icon: builtinSidebarNavIcon("usage"),
-  },
-  { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
-  { id: "code", labelKey: "settings.hostSections.code", icon: Code2 }, // OTTO(editor)
-  { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
-  { id: "devices", labelKey: "devices.title", icon: Smartphone },
-  { id: "mcp-server", labelKey: "mcpServer.title", icon: Cable },
   { id: "daemon", labelKey: "settings.hostSections.daemon", icon: Server },
+  { id: "projects", labelKey: "settings.hostSections.projects", icon: FolderGit2 },
+  { id: "devices", labelKey: "devices.title", icon: Smartphone },
+  { id: "agents", labelKey: "settings.hostSections.agents", icon: Bot },
+  { id: "agent-profiles", labelKey: "settings.hostSections.agentProfiles", icon: Layers },
+  { id: "teams", labelKey: "settings.hostSections.teams", icon: Users },
+  { id: "tools", labelKey: "settings.hostSections.tools", icon: Sparkles },
+  { id: "voice", labelKey: "settings.hostSections.voice", icon: Mic },
+  { id: "metadata", labelKey: "settings.hostSections.metadata", icon: Tags },
+  { id: "workspaces", labelKey: "settings.hostSections.workspaces", icon: FolderGit2 },
+  { id: "providers", labelKey: "settings.hostSections.providers", icon: Boxes },
+  { id: "usage", labelKey: "settings.hostSections.usage", icon: builtinSidebarNavIcon("usage") },
+  { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
+  { id: "connectors", labelKey: "settings.hostSections.connectors", icon: Plug },
+  { id: "code", labelKey: "settings.hostSections.code", icon: Code2 },
+  { id: "brain", labelKey: "settings.hostSections.brain", icon: Brain },
+  { id: "mcp-server", labelKey: "mcpServer.title", icon: Cable },
+  { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
 ];
 
-function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>): ReactNode {
+function renderHostSettingsContent(
+  view: Extract<SettingsView, { kind: "host" }>,
+  search: SettingsSearchState,
+): ReactNode {
+  const links = (
+    <HostSettingsLinks serverId={view.serverId} section={view.section} screens={search.screens} />
+  );
   switch (view.section) {
+    case "teams":
+    case "brain":
+    case "connectors":
+      // These sections own their entire page.
+      return null;
+    case "agents":
+      return (
+        <>
+          <HostAgentsPage serverId={view.serverId} />
+          {links}
+        </>
+      );
+    case "metadata":
+      return <MetadataGenerationPage serverId={view.serverId} />;
+    case "storage":
+      return null; // A legacy link to attachment management, separate from project defaults.
     case "providers":
       return <HostProvidersPage serverId={view.serverId} />;
     case "agent-profiles":
@@ -315,7 +351,12 @@ function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>
     case "projects":
       return <ProjectsScreen serverId={view.serverId} />;
     case "workspaces":
-      return <HostWorkspacesPage serverId={view.serverId} />;
+      return (
+        <>
+          <HostWorkspacesPage serverId={view.serverId} />
+          {links}
+        </>
+      );
     case "voice":
       return <HostVoicePage serverId={view.serverId} />;
     case "usage":
@@ -325,7 +366,7 @@ function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>
     case "code":
       return <OttoCodeSettings serverId={view.serverId} />;
     case "plugins":
-      return <HostPluginsPage serverId={view.serverId} />;
+      return <PluginGalleryPage serverId={view.serverId} />;
     case "devices":
       return <HostDevicesPage serverId={view.serverId} />;
     case "mcp-server":
@@ -1260,9 +1301,8 @@ function SettingsSidebar({
   const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
-  const supportsMcpServer = useHostFeature(activeHostServerId, "mcpServer");
-  const hostItems = HOST_SECTION_ITEMS.filter(
-    (item) => item.id !== "mcp-server" || supportsMcpServer,
+  const hostItems = HOST_SECTION_ITEMS.filter((item) =>
+    search.availableSections.some((section) => section.id === item.id),
   );
   const items = SIDEBAR_SECTION_ITEMS.filter((item) =>
     isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent),
@@ -1507,12 +1547,58 @@ function SettingsDetailPane({
   onRegisterBeforeLeave: (guard: SettingsBeforeLeaveGuard | null) => void;
   content: React.ReactNode;
 }) {
+  const teams =
+    view.kind === "host" &&
+    view.section === "teams" &&
+    search.availableSections.some((item) => item.id === "teams");
   const isStandaloneAgentProfilesView = view.kind === "host" && view.section === "agent-profiles";
   const pageTitle =
     !isCompactLayout &&
-    (view.kind === "project" || view.kind === "provider" || view.kind === "clientHost")
+    (view.kind === "project" ||
+      view.kind === "provider" ||
+      view.kind === "clientHost" ||
+      (view.kind === "host" &&
+        search.screens.some(
+          (screen) =>
+            !screen.root && screen.section === view.section && screen.screenId === view.feature,
+        )))
       ? undefined
       : detailTitle;
+
+  let body: ReactNode;
+  if (teams) {
+    body = (
+      <TeamsPage
+        key={view.serverId}
+        serverId={view.serverId}
+        onRegisterBeforeLeave={onRegisterBeforeLeave}
+        onBack={onBack}
+      />
+    );
+  } else if (isStandaloneAgentProfilesView) {
+    body = (
+      <HostAgentProfilesPage
+        serverId={view.serverId}
+        onBack={isCompactLayout ? onBack : undefined}
+        onRegisterBeforeLeave={onRegisterBeforeLeave}
+      />
+    );
+  } else {
+    body = (
+      <SettingsPage
+        item={search.target}
+        // Detail pages draw their own title on desktop, naming the list they came from.
+        title={pageTitle}
+        onBack={isCompactLayout ? onBack : undefined}
+        actions={detailActions}
+        width={detailWidth}
+        titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
+        testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
+      >
+        {content}
+      </SettingsPage>
+    );
+  }
 
   return (
     <WindowChromeRegion corners={isCompactLayout ? "both" : "top-right"}>
@@ -1520,26 +1606,7 @@ function SettingsDetailPane({
         style={isCompactLayout ? desktopStyles.compactContentPane : desktopStyles.contentPane}
         testID={isCompactLayout ? undefined : "settings-detail-pane"}
       >
-        {isStandaloneAgentProfilesView ? (
-          <HostAgentProfilesPage
-            serverId={view.serverId}
-            onBack={isCompactLayout ? onBack : undefined}
-            onRegisterBeforeLeave={onRegisterBeforeLeave}
-          />
-        ) : (
-          <SettingsPage
-            item={search.target}
-            // A project or provider page draws its own title on desktop, naming the list it came from.
-            title={pageTitle}
-            onBack={isCompactLayout ? onBack : undefined}
-            actions={detailActions}
-            width={detailWidth}
-            titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
-            testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
-          >
-            {content}
-          </SettingsPage>
-        )}
+        {body}
       </View>
     </WindowChromeRegion>
   );
@@ -1703,7 +1770,8 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
       if (
         view.kind === "host" &&
         view.serverId === activeHostServerId &&
-        view.section === section
+        view.section === section &&
+        !view.feature
       ) {
         return;
       }
@@ -1789,10 +1857,12 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
       return { serverId: view.serverId, subject: { kind: "listing", listingId: view.listingId } };
     return null;
   }, [view]);
+  const form = view.kind === "host" ? screenForSection(view.section, view.feature) : undefined;
   const detailTitle = ((): string | undefined => {
     // The plugin page heads itself with the plugin's name and icon.
     if (pluginPage) return undefined;
     if (view.kind === "host") {
+      if (view.section === "storage") return t("settings.hostSections.storage");
       const item = HOST_SECTION_ITEMS.find((s) => s.id === view.section);
       return item ? t(item.labelKey) : undefined;
     }
@@ -1831,6 +1901,45 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
     [handlePlaybackTest, isPlaybackTestRunning, playbackTestResult, voiceAudioEngine],
   );
 
+  function renderHostDetail(hostView: Extract<SettingsView, { kind: "host" }>) {
+    if (hostView.section === "storage") {
+      return (
+        <SettingsCard>
+          <SettingsRow
+            label="Attachment storage is unavailable"
+            hint="This version of Otto cannot manage saved chat images. Project storage settings are in Workspaces."
+          />
+        </SettingsCard>
+      );
+    }
+    if (
+      !search.availableSections.some((item) => item.id === hostView.section) ||
+      (hostView.feature && !form) ||
+      (form && !search.screens.includes(form))
+    ) {
+      return (
+        <SettingsCard>
+          <SettingsRow
+            label="Unavailable on this host"
+            hint="Check the connection and whether this feature is enabled."
+          />
+        </SettingsCard>
+      );
+    }
+    if (form) {
+      const parent = HOST_SECTION_ITEMS.find((item) => item.id === hostView.section);
+      return (
+        <HostSettingsForm
+          serverId={hostView.serverId}
+          screen={form}
+          parentTitle={parent ? t(parent.labelKey) : ""}
+          onBack={handleBackFromDetail}
+        />
+      );
+    }
+    return renderHostSettingsContent(hostView, search);
+  }
+
   const content: ReactNode = (() => {
     if (pluginPage)
       return (
@@ -1851,7 +1960,7 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
       );
     }
     if (view.kind === "host") {
-      return renderHostSettingsContent(view);
+      return renderHostDetail(view);
     }
     if (view.kind === "project") {
       return (

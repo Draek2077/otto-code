@@ -20,6 +20,7 @@ import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
 
 interface SettingsIdentity {
+  standalone?: boolean; // OTTO(settings): native host pages provide their own navigation.
   serverId: string;
   pluginId: string;
   screenId: string;
@@ -81,6 +82,7 @@ function SettingsTabs({ plugin, screenId }: { plugin: InstalledPlugin; screenId:
 }
 
 function SettingsContent({
+  standalone,
   serverId,
   pluginId,
   screenId,
@@ -134,7 +136,7 @@ function SettingsContent({
   return (
     <PluginInstallationProvider plugin={plugin}>
       <View>
-        <SettingsTabs plugin={plugin} screenId={screen.id} />
+        {standalone ? null : <SettingsTabs plugin={plugin} screenId={screen.id} />}
         <SurfaceErrorBoundary
           installation={plugin}
           Surface={Component}

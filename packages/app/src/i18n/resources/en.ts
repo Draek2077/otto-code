@@ -2987,7 +2987,11 @@ export const en = {
       projects: "Projects",
       connections: "Connections",
       agents: "Agents",
-      tools: "Tools & prompts",
+      tools: "Tools", // OTTO(settings): instructions belong to Agents.
+      teams: "Teams",
+      connectors: "Connectors",
+      brain: "Brain",
+      storage: "Storage",
       agentProfiles: "Agent profiles",
       metadata: "Metadata",
       voice: "Voice",

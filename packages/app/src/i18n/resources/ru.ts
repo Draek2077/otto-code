@@ -3010,7 +3010,11 @@ export const ru: TranslationResources = {
       projects: "Проекты",
       connections: "Подключения",
       agents: "Агенты",
-      tools: "Инструменты и промпты",
+      tools: "Инструменты", // OTTO(settings): separate host destinations.
+      teams: "Команды",
+      connectors: "Коннекторы",
+      brain: "Brain",
+      storage: "Хранилище",
       agentProfiles: "Профили агентов",
       metadata: "Метаданные",
       voice: "Голос",

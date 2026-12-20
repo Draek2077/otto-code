@@ -133,8 +133,8 @@ for (const compact of [false, true]) {
         await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
-      await page.getByTestId("settings-host-section-plugins").click();
-      await page.getByRole("button", { name: "Configure Speech", exact: true }).click();
+      await page.getByTestId("settings-host-section-agents").click();
+      await page.getByTestId("settings-feature-speech").getByRole("button").click();
       await expect(
         page.getByRole("switch", { name: "Enable Hey Otto", exact: true }),
       ).toBeDisabled();
@@ -266,8 +266,8 @@ for (const compact of [false, true]) {
         await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
-      await page.getByTestId("settings-host-section-plugins").click();
-      await page.getByRole("button", { name: "Configure Speech", exact: true }).click();
+      await page.getByTestId("settings-host-section-agents").click();
+      await page.getByTestId("settings-feature-speech").getByRole("button").click();
       await page.getByText("Agent voice cues", { exact: true }).click();
       await page.getByRole("switch", { name: "Spoken activity cues", exact: true }).click();
       await expect(

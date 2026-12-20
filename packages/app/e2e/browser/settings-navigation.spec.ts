@@ -206,7 +206,6 @@ test.describe("Settings sidebar scroll position", () => {
 
       await openSettingsSection(page, "about");
       await expectAboutContent(page);
-      await expectDiagnosticsContent(page);
       await expectSettingsSidebarScrollOffset(page, appScrollTop);
 
       // Playwright scrolls a clipped button into view before clicking it, which would move the
@@ -314,6 +313,9 @@ test.describe("Settings sidebar navigation", () => {
     await openSettingsSection(page, "about");
     await expectSettingsHeader(page, "About");
     await expectAboutContent(page);
+    // OTTO(settings): diagnostics and About have separate pages.
+    await openSettingsSection(page, "diagnostics");
+    await expectSettingsHeader(page, "Diagnostics");
     await expectDiagnosticsContent(page);
 
     await openSettingsSection(page, "general");
@@ -789,8 +791,8 @@ test.describe("Settings — compact master-detail", () => {
     await expectCompactSettingsList(page);
 
     await test.step("open app details and return to the list", async () => {
-      await openSettingsSection(page, "about");
-      await expectAppRoute(page, buildSettingsSectionRoute("about"));
+      await openSettingsSection(page, "diagnostics");
+      await expectAppRoute(page, buildSettingsSectionRoute("diagnostics"));
       await expectDiagnosticsContent(page);
       await expectSettingsSidebarHidden(page);
       await expectSettingsBackButton(page);

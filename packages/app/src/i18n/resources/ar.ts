@@ -2975,7 +2975,11 @@ export const ar: TranslationResources = {
       projects: "المشاريع",
       connections: "اتصالات",
       agents: "Agents",
-      tools: "الأدوات والتعليمات",
+      tools: "الأدوات", // OTTO(settings): separate host destinations.
+      teams: "الفِرق",
+      connectors: "الموصلات",
+      brain: "Brain",
+      storage: "التخزين",
       agentProfiles: "ملفات الوكيل",
       metadata: "البيانات الوصفية",
       voice: "الصوت",

@@ -25,7 +25,6 @@ export function OttoProviderConfigurationAction({
   }, [serverId, onOpen]);
   if (
     provider !== "openai-compatible" ||
-    hasModels ||
     !plugin?.settingsScreens.some((screen) => screen.id === "connection")
   )
     return null;
@@ -36,27 +35,7 @@ export function OttoProviderConfigurationAction({
         hint="Set the API URL, API key and models on this host."
       >
         <Button variant="outline" size="sm" onPress={open}>
-          Configure endpoint
-        </Button>
-      </SettingsRow>
-    </SettingsCard>
-  );
-}
-
-// OTTO(provider-settings): built-ins are intentionally absent from Paseo's installed-plugin list.
-export function OttoProviderSettingsMenu({ serverId }: { serverId: string }) {
-  const pluginId = "otto-openai-compatible-provider";
-  const plugin = useInstalledPlugin(serverId, pluginId);
-  const open = useCallback(
-    () => router.push(buildPluginSettingsRoute(serverId, pluginId, "connection")),
-    [serverId],
-  );
-  if (!plugin?.settingsScreens.some((screen) => screen.id === "connection")) return null;
-  return (
-    <SettingsCard>
-      <SettingsRow label="OpenAI Compatible Provider" hint="Host endpoints, models and API keys.">
-        <Button variant="outline" size="sm" onPress={open}>
-          Configure Otto provider
+          {hasModels ? "Manage connections" : "Configure endpoint"}
         </Button>
       </SettingsRow>
     </SettingsCard>

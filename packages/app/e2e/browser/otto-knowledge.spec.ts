@@ -50,12 +50,12 @@ async function proveHostDefaults(input: {
       await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
     }
     // Settings remembers its last section. Follow the real control without
-    // requiring an unrelated General landing route before choosing Plugins.
+    // requiring an unrelated General landing route before choosing Workspaces.
     const settingsButton = page.locator('[data-testid="sidebar-settings"]:visible').first();
     await expect(settingsButton).toBeVisible();
     await settingsButton.click();
-    await page.getByTestId("settings-host-section-plugins").click();
-    await page.getByRole("button", { name: "Configure Knowledge", exact: true }).click();
+    await page.getByTestId("settings-host-section-workspaces").click();
+    await page.getByTestId("settings-feature-knowledge").getByRole("button").click();
     const form = page.getByTestId("knowledge-host-defaults");
     // Host defaults must be usable without guessing or first selecting a project.
     await expect(form).toBeVisible();

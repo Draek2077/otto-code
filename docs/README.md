@@ -13,6 +13,7 @@ decisions, and measured findings live in Otto Knowledge.
 | [otto-zoom-recorder.md](otto-zoom-recorder.md)             | Desktop-local Zoom capture, transcription, and packaging                                                                         |
 | [agent-stream-performance.md](agent-stream-performance.md) | Streaming cost, cached transcript presentation and expandable Otto action groups                                                 |
 | [otto-agents.md](otto-agents.md)                           | Working rules for Otto additions to the Paseo base                                                                               |
+| [otto-settings.md](otto-settings.md)                       | Otto feature locations, Settings ownership, search and host availability                                                         |
 | [otto-agent-profiles.md](otto-agent-profiles.md)           | Profiles, Teams, Workflow role binding, and spoken identity                                                                      |
 | [otto-identity.md](otto-identity.md)                       | Branding boundary, environment mapping, and marked seams                                                                         |
 | [otto-continuity.md](otto-continuity.md)                   | Existing data, app storage, and relay migration                                                                                  |

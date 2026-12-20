@@ -26,8 +26,8 @@ for (const compact of [false, true]) {
         await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
-      await page.getByTestId("settings-host-section-plugins").click();
-      await page.getByRole("button", { name: "Configure Bitbucket", exact: true }).click();
+      await page.getByTestId("settings-host-section-workspaces").click();
+      await page.getByTestId("settings-feature-bitbucket").getByRole("button").click();
       const name = page.getByRole("textbox", { name: "Connection name", exact: true });
       await expect(name).toBeVisible();
       await page.getByRole("button", { name: "Save connection", exact: true }).click();

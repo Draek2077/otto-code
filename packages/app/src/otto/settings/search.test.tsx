@@ -4,7 +4,6 @@ import { AccessibilityInfo, UIManager } from "react-native";
 import { SearchTarget, SettingsLabel } from "./search-target";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import PluginSettingsRoute from "@/app/settings/hosts/[serverId]/plugins/[pluginId]/[screenId]";
 import { SettingsRow, SettingsCollapsibleRow } from "@/components/settings";
 import { matchingSettings, settingsCatalog } from "./search-catalog";
 import { SettingsPage } from "./search";
@@ -170,20 +169,28 @@ vi.mock("@/components/settings/headings/settings-info-tip", () => ({
 vi.mock("@/screens/settings/host-page", () => ({
   HostWorkspacesPage: () => <SettingsRow label="Automatic Git fetch" />,
 }));
-vi.mock("@/screens/settings/plugins-page", () => ({}));
+vi.mock("@/otto/agent-profiles/teams-section", () => ({
+  TeamsPage: () => <span>Team roster</span>,
+}));
 vi.mock("@/screens/settings/metadata-generation-page", () => ({}));
 vi.mock("@/screens/projects-screen", () => ({}));
 vi.mock("@/screens/project-settings-screen", () => ({}));
 vi.mock("@/plugins/gallery", () => ({
   PluginGalleryMenu: () => null,
-  PluginPage: ({
+  PluginPage: () => null,
+  PluginGalleryPage: () => <span>Plugin gallery</span>,
+}));
+vi.mock("@/plugins/settings", () => ({
+  PluginSettingsContent: ({
     serverId,
-    subject,
-  }: React.ComponentProps<typeof import("@/plugins/gallery").PluginPage>) =>
-    serverId === "test" &&
-    subject.kind === "installed" &&
-    subject.pluginId === "otto-speech" &&
-    subject.screenId === "speech" ? (
+    pluginId,
+    screenId,
+  }: {
+    serverId: string;
+    pluginId: string;
+    screenId: string;
+  }) =>
+    serverId === "test" && pluginId === "otto-speech" && screenId === "speech" ? (
       <SettingsCollapsibleRow label="Live voice recognition" testID="advanced">
         <SettingsRow label="Turn detection" />
       </SettingsCollapsibleRow>
@@ -391,17 +398,17 @@ it("scopes a compact plugin hit to the selected host and reveals its collapsed t
   fireEvent.click(results().getByText("Turn detection"));
   const route = f.push.mock.calls[0][0];
   expect(route).toEqual({
-    pathname: "/settings/hosts/[serverId]/plugins/[pluginId]/[screenId]",
+    pathname: "/settings/hosts/[serverId]/[hostSection]",
     params: {
       serverId: "test",
-      pluginId: "otto-speech",
-      screenId: "speech",
+      hostSection: "agents",
+      feature: "speech",
       setting: expect.stringContaining("turn"),
     },
   });
   expect(f.replace).not.toHaveBeenCalled();
   f.params = route.params;
-  view.rerender(<PluginSettingsRoute />);
+  view.rerender(<SettingsHostRoute />);
   expect(
     within(screen.getByTestId("advanced-toggle")).getByRole("button").getAttribute("aria-expanded"),
   ).toBe("true");
@@ -477,8 +484,8 @@ it("keeps unsupported results out, retains accurate storage descriptions and upd
     expect.objectContaining({
       params: expect.objectContaining({
         serverId: "test",
-        pluginId: "otto-artifacts",
-        screenId: "artifacts",
+        hostSection: "workspaces",
+        feature: "artifacts",
       }),
     }),
   );
@@ -526,7 +533,10 @@ it("keeps quoted terms together, scopes Brain HTTPS, and indexes only the live p
     serverId: "test",
     plugins: [plugin("otto-brain", "brain", "Brain")],
     features: new Set(["pluginSettings", "ottoBrain"]),
-    sections: [{ id: "plugins", labelKey: "settings.hostSections.plugins" }],
+    sections: [
+      { id: "plugins", labelKey: "settings.hostSections.plugins" },
+      { id: "brain", labelKey: "settings.hostSections.brain" },
+    ],
     visualizer: true,
     suggestions: true,
     vim: false,
@@ -608,7 +618,7 @@ it("waits for a late storage row and does not focus a second project override wi
     serverId: "test",
     plugins: [plugin("otto-artifacts", "artifacts", "Artifacts")],
     features: new Set(["pluginSettings", "ottoArtifacts"]),
-    sections: [{ id: "plugins", labelKey: "settings.hostSections.plugins" }],
+    sections: [{ id: "workspaces", labelKey: "settings.hostSections.workspaces" }],
     visualizer: true,
     suggestions: true,
     vim: false,
@@ -638,7 +648,18 @@ it("waits for a late storage row and does not focus a second project override wi
 
 it("indexes each desktop and host category once with resolved titles and descriptions", () => {
   f.desktop = true;
-  f.features.add("mcpServer");
+  f.features = new Set([
+    "mcpServer",
+    "ottoAgentTeams",
+    "pluginSettings",
+    "ottoBrain",
+    "ottoKnowledge",
+  ]);
+  f.plugins = [
+    plugin("otto-brain", "brain", "Brain"),
+    plugin("otto-project-knowledge", "knowledge", "Knowledge"),
+    plugin("otto-integrations", "connectors", "Connectors"),
+  ];
   render(<SettingsSectionRoute />);
   const categories = new Set<string>();
   for (const scope of ["desktop", "app", "host"]) {
@@ -656,7 +677,13 @@ it("indexes each desktop and host category once with resolved titles and descrip
       if (id.startsWith(prefix)) categories.add(id.slice(prefix.length));
     }
   }
-  expect(categories).toEqual(new Set([...SETTINGS_SECTION_SLUGS, ...HOST_SECTION_SLUGS]));
+  // An old Storage bookmark explains the missing image controls. It is not an available category.
+  expect(categories).toEqual(
+    new Set([
+      ...SETTINGS_SECTION_SLUGS,
+      ...HOST_SECTION_SLUGS.filter((section) => section !== "storage"),
+    ]),
+  );
 });
 
 it("drops stale matches when host scope changes with an active query", () => {
@@ -745,9 +772,35 @@ it("resolves release vocabulary to today's owners, including the registered Bitb
     expect.objectContaining({
       params: expect.objectContaining({
         serverId: "test",
-        pluginId: "otto-integrations",
-        screenId: "bitbucket",
+        hostSection: "workspaces",
+        feature: "bitbucket",
       }),
     }),
   );
+});
+
+it("keeps built-ins and third-party settings in their own categories as registrations change", () => {
+  f.plugins = [
+    plugin("otto-brain", "brain", "Brain"),
+    plugin("otto-integrations", "connectors", "Connectors"),
+    plugin("sample", "brain", "Sample controls"),
+  ];
+  f.features = new Set(["pluginSettings", "ottoBrain", "ottoAgentTeams"]);
+  const view = render(<SettingsSectionRoute />);
+  expect(screen.getByTestId("settings-host-section-brain")).toBeTruthy();
+  expect(screen.getByTestId("settings-host-section-connectors")).toBeTruthy();
+  search("agent teams");
+  fireEvent.click(results().getByText("Teams"));
+  expect(f.replace).toHaveBeenLastCalledWith("/settings/hosts/test/teams");
+  search("sample controls");
+  expect(results().getByText("Host · Test host · Plugins")).toBeTruthy();
+  search("use https");
+  expect(results().getByText("Host · Test host · Brain")).toBeTruthy();
+  f.plugins = [];
+  view.rerender(<SettingsSectionRoute />);
+  expect(results().getByText("No settings found")).toBeTruthy();
+  search("");
+  expect(screen.queryByTestId("settings-host-section-brain")).toBeNull();
+  expect(screen.queryByTestId("settings-host-section-connectors")).toBeNull();
+  expect(screen.getByTestId("settings-host-section-teams")).toBeTruthy();
 });

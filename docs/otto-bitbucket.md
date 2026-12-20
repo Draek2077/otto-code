@@ -8,7 +8,7 @@ Bitbucket Data Center has a different API and is not registered as Cloud.
 
 ## Account ownership
 
-Host Settings > Plugins > Configure Bitbucket opens named connections. Project
+Host Settings > Workspaces > Bitbucket connections opens named connections. Project
 Settings selects a project override; an unset override inherits the host default.
 Without a named selection, the host's shared Atlassian account supplies the API
 identity. An unavailable or removed selected connection refuses access instead

@@ -33,8 +33,7 @@ for (const compact of [false, true]) {
         await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
-      await page.getByTestId("settings-host-section-plugins").click();
-      await page.getByRole("button", { name: "Configure Connectors", exact: true }).click();
+      await page.getByTestId("settings-host-section-connectors").click();
       await page.getByRole("button", { name: "Add connector", exact: true }).click();
       await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(30);
       const search = page.getByRole("textbox", { name: "Search connectors", exact: true });

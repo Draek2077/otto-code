@@ -2962,7 +2962,11 @@ export const ptBR: TranslationResources = {
       projects: "Projetos",
       connections: "Conexões",
       agents: "Agentes",
-      tools: "Ferramentas e instruções",
+      tools: "Ferramentas", // OTTO(settings): separate host destinations.
+      teams: "Equipes",
+      connectors: "Conectores",
+      brain: "Brain",
+      storage: "Armazenamento",
       agentProfiles: "Perfis de agente",
       metadata: "Metadados",
       voice: "Voz",

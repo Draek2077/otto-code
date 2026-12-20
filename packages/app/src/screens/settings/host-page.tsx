@@ -1,4 +1,3 @@
-import { TeamsSection } from "@/otto/agent-profiles/teams-section"; // OTTO(agent-teams)
 import { OttoTerminalSettings } from "@/otto/terminal/settings"; // OTTO(terminal)
 import { OttoGitFetchSettings } from "@/otto/workspace-git/settings"; // OTTO(git-fetch)
 import ArrowDown from "lucide-react-native/icons/arrow-down";
@@ -54,7 +53,7 @@ import {
 import { ProviderList } from "@/provider-settings";
 import { openProviderSettings } from "@/navigation/settings-navigation";
 import { HostUsageSection } from "@/usage";
-import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
+// OTTO(settings): Metadata is a separate host section.
 import { useSessionStore } from "@/stores/session-store";
 import { settingsStyles } from "@/styles/settings";
 import type { HostProfile } from "@/types/host-connection";
@@ -282,6 +281,19 @@ export function HostDevicesPage({ serverId }: { serverId: string }) {
   );
 }
 
+export function HostAgentsPage({ serverId }: { serverId: string }) {
+  const { t } = useTranslation();
+  const connected = useHostRuntimeIsConnected(serverId);
+  if (!connected) return <HostConnectionError serverId={serverId} />;
+  return (
+    <SettingsSection title={t("settings.host.tools.instructionsTitle")}>
+      <SettingsCard>
+        <AppendSystemPromptRow serverId={serverId} />
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
 export function HostToolsPage({ serverId }: { serverId: string }) {
   const { t } = useTranslation();
   const host = useHostProfile(serverId);
@@ -294,25 +306,17 @@ export function HostToolsPage({ serverId }: { serverId: string }) {
   return (
     <View>
       {isConnected ? (
-        <>
-          <SettingsSection title={t("settings.host.tools.instructionsTitle")}>
-            <SettingsCard>
-              <AppendSystemPromptRow serverId={serverId} />
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection title={t("settings.host.tools.toolsTitle")}>
-            <SettingsCard testID="host-page-inject-mcp-card">
-              <HostAgentToolsRow serverId={serverId} />
-            </SettingsCard>
-          </SettingsSection>
-        </>
+        <SettingsSection title={t("settings.host.tools.toolsTitle")}>
+          <SettingsCard testID="host-page-inject-mcp-card">
+            <HostAgentToolsRow serverId={serverId} />
+          </SettingsCard>
+        </SettingsSection>
       ) : (
         <View style={[settingsStyles.card, styles.emptyCard]}>
           <Text style={styles.emptyText}>{t("settings.host.agents.unavailable")}</Text>
         </View>
       )}
       <AgentSkillsSection serverId={serverId} />
-      <TeamsSection serverId={serverId} />
     </View>
   );
 }
@@ -363,13 +367,10 @@ export function HostWorkspacesPage({ serverId }: { serverId: string }) {
     <View>
       <HostConnectionError serverId={serverId} />
       {isConnected ? (
-        <>
-          <SettingsSection title={t("settings.hostSections.workspaces")}>
-            <AutoArchiveMergedWorkspacesCard serverId={serverId} />
-            <OttoGitFetchSettings serverId={serverId} />
-          </SettingsSection>
-          <MetadataGenerationPage serverId={serverId} />
-        </>
+        <SettingsSection title={t("settings.hostSections.workspaces")}>
+          <AutoArchiveMergedWorkspacesCard serverId={serverId} />
+          <OttoGitFetchSettings serverId={serverId} />
+        </SettingsSection>
       ) : (
         <View style={[settingsStyles.card, styles.emptyCard]}>
           <Text style={styles.emptyText}>{t("settings.host.workspaces.unavailable")}</Text>

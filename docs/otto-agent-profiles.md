@@ -1,6 +1,6 @@
 # Profiles and Teams
 
-In Host settings, **Agents** holds the Profile roster and Teams for that host. A Profile has a stable id, a human name, a provider, and optional model, permission mode, thinking option and provider features. Its identity includes roles, two chat spinner colors, a prompt, a spoken voice, and lines for joining, working, waiting for teammates and finishing.
+In Host settings, **Agent profiles** manages individual Profiles. **Teams** lists the host's Teams. Select a Team or choose **New team** to edit its name, color, prompt and ordered membership. The editor opens beside the roster when space allows and takes the full pane on smaller screens. Filter members by name or role, then use the arrows to change priority. A Profile has a stable id, a human name, a provider, and optional model, permission mode, thinking option and provider features. Its identity includes roles, two chat spinner colors, a prompt, a spoken voice, and lines for joining, working, waiting for teammates and finishing.
 
 A fresh host offers Atlas, Sage, Vera, Pixel, Dash and Sprocket in **The Otto Crew**. Select the Team in the sidebar to activate it. **Restore missing** in Host settings adds missing starter records by id and preserves edits to existing members. An explicitly empty roster stays empty across restarts.
 

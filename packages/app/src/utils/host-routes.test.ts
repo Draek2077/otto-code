@@ -265,9 +265,11 @@ describe("host settings section slugs", () => {
 
   it("maps old host settings sections to their new names", () => {
     expect(normalizeHostSectionSlug("pair-device")).toBe("devices");
-    expect(normalizeHostSectionSlug("agents")).toBe("tools");
+    expect(normalizeHostSectionSlug("agents")).toBe("agents");
     expect(normalizeHostSectionSlug("orchestration")).toBe("tools");
-    expect(normalizeHostSectionSlug("metadata")).toBe("workspaces");
+    expect(normalizeHostSectionSlug("metadata")).toBe("metadata");
+    for (const slug of ["teams", "brain", "storage", "connectors"])
+      expect(normalizeHostSectionSlug(slug)).toBe(slug);
     expect(normalizeHostSectionSlug("host")).toBe("daemon");
   });
 });
@@ -282,14 +284,20 @@ describe("settings section slugs", () => {
     expect(buildClientHostSettingsRoute("host a")).toBe("/settings/device-hosts/host%20a");
   });
 
-  it("maps legacy app settings sections to their consolidated sections", () => {
-    expect(normalizeSettingsSectionSlug("terminal")).toBe("chat");
-    expect(normalizeSettingsSectionSlug("browser")).toBe("chat");
-    expect(normalizeSettingsSectionSlug("editor")).toBe("chat");
+  // OTTO(settings): restored sections must survive old links and bookmarks.
+  it("keeps dedicated Otto settings addressable while mapping the old Files route", () => {
+    for (const section of [
+      "terminal",
+      "browser",
+      "editor",
+      "integrations",
+      "permissions",
+      "diagnostics",
+    ]) {
+      expect(normalizeSettingsSectionSlug(section)).toBe(section);
+    }
     expect(normalizeSettingsSectionSlug("files")).toBe("chat");
-    expect(normalizeSettingsSectionSlug("integrations")).toBe("general");
-    expect(normalizeSettingsSectionSlug("permissions")).toBe("notifications");
-    expect(normalizeSettingsSectionSlug("diagnostics")).toBe("about");
+    expect(normalizeSettingsSectionSlug("layout")).toBe("chat");
   });
 
   it("no longer treats daemon as a valid app-level settings section", () => {

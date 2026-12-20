@@ -14,8 +14,12 @@ import {
   type HostSectionSlug,
   type SettingsSectionSlug,
 } from "@/utils/host-routes";
-import { ottoPluginSettingsTitle } from "../plugin-settings-identity";
-import { storageEntries } from "./storage-entries";
+import {
+  hostScreen,
+  registeredHostScreens,
+  screenForSection,
+  sectionAvailable,
+} from "./host-screens";
 
 type Section = SettingsSectionSlug | HostSectionSlug;
 export interface SearchSection {
@@ -71,9 +75,11 @@ export function settingsCatalog({
   sidebar = [],
   shortcuts = [],
 }: Options) {
+  const visible = registeredHostScreens(serverId, plugins, features);
   const rows: SettingResult[] = [];
   const categories = new Map<Section, SettingResult>();
   for (const { id: section, labelKey, desktopOnly } of sections) {
+    if (!sectionAvailable(section, visible, features)) continue;
     const title = t(labelKey);
     let scope: SettingResult["scope"] = "Host";
     if (isSettingsSectionSlug(section)) scope = desktopOnly ? "Desktop" : "App";
@@ -84,7 +90,7 @@ export function settingsCatalog({
       title,
       category: title,
       description: "",
-      keywords: section,
+      keywords: section === "teams" ? "agent teams team builder members roster" : section,
     };
     categories.set(section, category);
     rows.push(category);
@@ -129,7 +135,7 @@ export function settingsCatalog({
         "open-" + source,
         t(`settings.layout.openInSidePane.sources.${source}.label`),
         t("settings.layout.openInSidePane.title"),
-        "side pane main panel explorer " + source,
+        "layout side pane main panel explorer " + source,
         { scope: "Desktop" },
       );
     }
@@ -459,7 +465,7 @@ export function settingsCatalog({
       );
     for (const key of ["enableTools", "systemPrompt"])
       row(
-        "tools",
+        key === "systemPrompt" ? "agents" : "tools",
         "agents-" + key,
         t("settings.host.orchestration." + key + ".title"),
         t("settings.host.orchestration." + key + ".hint"),
@@ -478,7 +484,7 @@ export function settingsCatalog({
       "Track agent activity in host terminals.",
     );
     row(
-      "workspaces",
+      "metadata",
       "metadata-selection",
       t("settings.metadataGeneration.selection"),
       t("settings.metadataGeneration.description"),
@@ -510,18 +516,26 @@ export function settingsCatalog({
     }
   }
   addHostRows();
-  const pluginGroup = categories.get("plugins");
-  if (!serverId || !pluginGroup || !features.has("pluginSettings")) return rows;
-  for (const installation of plugins) {
-    if (installation.serverId !== serverId) continue;
-    for (const screen of installation.settingsScreens) {
-      const pluginId = installation.id,
-        screenId = screen.id;
-      const plugin = { serverId, pluginId, screenId };
-      addPluginSettings(rows, pluginGroup, plugin, screen.title, features);
+  addRegisteredScreens();
+  return rows;
+
+  function addRegisteredScreens() {
+    const pluginGroup = categories.get("plugins");
+    if (!serverId || !features.has("pluginSettings")) return;
+    for (const installation of plugins) {
+      if (installation.serverId !== serverId) continue;
+      for (const screen of installation.settingsScreens) {
+        const pluginId = installation.id,
+          screenId = screen.id;
+        const plugin = { serverId, pluginId, screenId };
+        const owner = hostScreen(pluginId, screenId);
+        if (owner && !visible.includes(owner)) continue;
+        const group = owner ? categories.get(owner.section) : pluginGroup;
+        if (!group) continue;
+        addPluginSettings(rows, group, plugin, screen.title);
+      }
     }
   }
-  return rows;
 }
 
 function addPluginSettings(
@@ -529,33 +543,22 @@ function addPluginSettings(
   pluginGroup: SettingResult,
   plugin: NonNullable<SettingResult["plugin"]>,
   screenTitle: string,
-  features: Options["features"],
 ) {
   const { serverId, pluginId, screenId } = plugin;
-  const storage = storageEntries.find(
-    (entry) => pluginId === "otto-" + entry.id && screenId === entry.id,
-  );
-  if (storage && !features.has(storage.feature)) return;
+  const owner = hostScreen(pluginId, screenId);
   const id = "plugin-settings:" + JSON.stringify([serverId, pluginId, screenId]);
-  const title = ottoPluginSettingsTitle(pluginId, screenId) ?? screenTitle;
+  const title = owner?.title ?? screenTitle;
   const entry = {
     ...pluginGroup,
     plugin,
     id,
     title,
-    description: storage?.hint ?? pluginId,
-    keywords: pluginId + " " + screenTitle,
+    description: owner?.hint ?? pluginId,
+    keywords: owner ? screenTitle : pluginId + " " + screenTitle,
   };
-  if (storage) {
-    rows.push({ ...entry, title: storage.label, label: storageLabels[storage.id] });
-  } else if (pluginId === "otto-project-knowledge" && screenId === "knowledge") {
-    if (features.has("ottoKnowledge"))
-      rows.push({
-        ...entry,
-        description: "Choose a project to manage Knowledge storage and maintenance.",
-      });
+  if (owner && Object.hasOwn(storageLabels, screenId)) {
+    rows.push({ ...entry, label: storageLabels[screenId as keyof typeof storageLabels] });
   } else if (pluginId === "otto-speech" && screenId === "speech") {
-    if (!features.has("ottoSpeech")) return;
     rows.push({
       ...entry,
       description: "Speech recognition, text to speech, voices and playback.",
@@ -588,8 +591,7 @@ function addPluginSettings(
       });
     }
   } else if (pluginId === "otto-brain" && screenId === "brain") {
-    if (!features.has("ottoBrain")) return;
-    rows.push({ ...entry, description: "Brain connection, model defaults and security." });
+    // The section is the Brain screen. Only index its individual controls here.
     for (const [label, reveal] of [
       ["Use HTTPS", "Advanced saved Remote Brain connection"],
       ["Remote Brain hostname", "Advanced saved Remote Brain connection"],
@@ -606,7 +608,7 @@ function addPluginSettings(
         description: "Available on supported Brain owners.",
       });
     }
-  } else rows.push(entry);
+  } else if (!owner?.root) rows.push(entry);
 }
 
 const storageLabels = {
@@ -641,8 +643,7 @@ export function settingDestination(item: SettingResult, serverId: string | null)
   if (item.plugin) {
     const { serverId: owner, pluginId, screenId } = item.plugin;
     if (owner !== serverId) return null;
-    const route = buildPluginSettingsRoute(owner, pluginId, screenId);
-    return { ...route, params: { ...route.params, setting: item.id } };
+    return buildPluginSettingsRoute(owner, pluginId, screenId, item.id);
   }
   if (item.section === "hosts" && item.id.startsWith("host-")) {
     if (!serverId) return null;
@@ -666,6 +667,14 @@ export function settingTarget(
   return rows.find((row) => {
     if (!row.label || row.id !== setting || row.unavailable) return false;
     if (view.kind === "clientHost") return row.section === "hosts" && row.id.startsWith("host-");
+    if (row.plugin && view.kind === "host") {
+      const owner = screenForSection(view.section, view.feature);
+      return (
+        row.plugin.serverId === view.serverId &&
+        owner?.pluginId === row.plugin.pluginId &&
+        owner.screenId === row.plugin.screenId
+      );
+    }
     if (row.plugin)
       return (
         view.kind === "plugin" &&

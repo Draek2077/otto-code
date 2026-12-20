@@ -2,7 +2,7 @@
 
 `otto-integrations` contributes the host's **Atlassian account**, **Bitbucket
 connections** and **Connectors** settings pages.
-The entry appears under the existing host Plugins settings page. Paseo's
+The two account pages are in **Settings > Host > Workspaces** under **Git providers**. **Connectors** has its own host section. Paseo's
 `PageLayout` owns its scroll area, gutters and centered content frame. Registered
 screen titles own the page heading; internal plugin identifiers are not headings.
 

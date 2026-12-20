@@ -15,8 +15,8 @@ async function openAccount(page: Page, compact: boolean) {
     await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
     await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
   } else await openSettings(page);
-  await page.getByTestId("settings-host-section-plugins").click();
-  await page.getByRole("button", { name: "Configure Atlassian", exact: true }).click();
+  await page.getByTestId("settings-host-section-workspaces").click();
+  await page.getByTestId("settings-feature-atlassian").getByRole("button").click();
   await expect(page.getByRole("textbox", { name: "Account email", exact: true })).toBeVisible();
 }
 for (const compact of [false, true]) {

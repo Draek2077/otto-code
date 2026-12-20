@@ -245,7 +245,7 @@ to the focused Schedule command unit tests; execution has its own controlled-pro
 
 <!-- OTTO(workflows): real daemon and provider tool-loop journeys preserve the ordinary chat boundary. -->
 
-Profiles and Teams: `e2e/browser/otto-agent-teams.spec.ts` checks the sidebar Team picker's insets on wide and compact layouts and its desktop popup width with a long Team name. It switches the active Team, checks Chatter membership, verifies the open chat keeps its assigned Profile, and detaches it on an explicit bare-model pick. A second live-chat journey switches between different mock models, checks that the existing message survives and reads back the device preference. The host settings journey restores a missing starter member and saves all four voice cues.
+Profiles and Teams: `e2e/browser/otto-agent-teams.spec.ts` checks the sidebar Team picker's insets on wide and compact layouts and its desktop popup width with a long Team name. It switches the active Team, checks Chatter membership, verifies the open chat keeps its assigned Profile, and detaches it on an explicit bare-model pick. A second live-chat journey switches between different mock models, checks that the existing message survives and reads back the device preference. The host settings journey restores a missing starter member and saves all four voice cues. The Teams editor journey filters by role, reorders members, reopens the saved Team, checks the compact footer, reads back the host roster and discards an unsaved edit.
 
 Workflows: `e2e/browser/otto-workflows.spec.ts` covers wide/compact library creation,
 the original graph canvas, saved edits, CAS conflicts and explicit reload. Its

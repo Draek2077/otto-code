@@ -3040,7 +3040,11 @@ export const fr: TranslationResources = {
       projects: "Projets",
       connections: "Connexions",
       agents: "Agents",
-      tools: "Outils et instructions",
+      tools: "Outils", // OTTO(settings): separate host destinations.
+      teams: "Équipes",
+      connectors: "Connecteurs",
+      brain: "Brain",
+      storage: "Stockage",
       agentProfiles: "Profils d’agent",
       metadata: "Métadonnées",
       voice: "Voix",

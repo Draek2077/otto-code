@@ -71,11 +71,11 @@ it("opens the selected host's endpoint editor after dismissing the provider shee
   act(() => container.querySelector("button")!.click());
   expect(events).toEqual(["close", "navigate"]);
   expect(push).toHaveBeenCalledWith({
-    pathname: "/settings/hosts/[serverId]/plugins/[pluginId]/[screenId]",
+    pathname: "/settings/hosts/[serverId]/[hostSection]",
     params: {
       serverId: "selected-host",
-      pluginId: "otto-openai-compatible-provider",
-      screenId: "connection",
+      hostSection: "providers",
+      feature: "connection",
     },
   });
 });
@@ -112,7 +112,7 @@ it("does not offer another host's settings when the target host lacks the editor
   expect(container.textContent).toBe("");
 });
 
-it("hides setup once the endpoint has discovered models", () => {
+it("keeps connections editable from the same provider after discovery", () => {
   act(() =>
     root.render(
       <OttoProviderConfigurationAction
@@ -123,7 +123,14 @@ it("hides setup once the endpoint has discovered models", () => {
       />,
     ),
   );
-  expect(container.textContent).toBe("");
+  expect(container.textContent).toContain("Manage connections");
+  expect(container.textContent).not.toContain("Configure endpoint");
+  act(() => container.querySelector("button")!.click());
+  expect(push).toHaveBeenCalledWith(
+    expect.objectContaining({
+      params: { serverId: "selected-host", hostSection: "providers", feature: "connection" },
+    }),
+  );
 });
 
 it("uses the friendly provider name even before its host snapshot arrives", () => {

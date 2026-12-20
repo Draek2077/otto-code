@@ -2946,7 +2946,11 @@ export const ja: TranslationResources = {
       projects: "プロジェクト",
       connections: "接続",
       agents: "エージェント",
-      tools: "ツールとプロンプト",
+      tools: "ツール", // OTTO(settings): separate host destinations.
+      teams: "チーム",
+      connectors: "コネクター",
+      brain: "Brain",
+      storage: "ストレージ",
       agentProfiles: "エージェントプロファイル",
       metadata: "メタデータ",
       voice: "音声",

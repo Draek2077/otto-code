@@ -5,7 +5,7 @@ title: "Settings ownership and visibility catalog"
 status: "confirmed"
 tags: ["finding","settings-catalog"]
 created_at: "2026-08-16T22:16:11.514Z"
-updated_at: "2026-12-20T14:44:15.381Z"
+updated_at: "2026-12-20T15:31:11.140Z"
 ---
 # Settings ownership and visibility catalog
 
@@ -93,3 +93,7 @@ The exhaustive row-level details live in the generated inventory rather than bei
   kind: "evidence"
   summary: "On 2026-12-20 I compared the v0.9.35 host routes and Team editor with Otto main at 4992535f9 on Paseo 0.22.1 (81466668f). I used Chromium against the existing development bundle, a fresh browser context, the isolated E2E host and its six starter profiles. The Team editor was reachable from Tools & prompts, yet both “Teams” and “Agent teams” returned zero Settings results. “Agent profiles” returned one. Each of the old host URLs ending in /teams, /brain, /storage and /connectors displayed Daemon. Workflow storage appeared under Plugins in search. At 1550 × 930 the Plugins page showed ten Configure actions before the gallery, which reported zero installed plugins. The 520-pixel Team dialog left the sixth member and Create team outside its initial viewport. At 390 × 844 the sheet initially showed only one complete member row. The Profiles page at 1550 × 930 showed all six rows and a searchable roster, with Save and Cancel in the editor footer. The v0.9.35 Team editor had role labels, name or role search, and a color wheel, which are absent in the inspected form. These observations concern discoverability and layout. They establish neither data loss nor a chosen redesign."
   source: "Local comparison of v0.9.35, Paseo 0.22.1 and Otto main with an isolated Playwright host"
+- time: "2026-12-20T15:31:11.140Z"
+  kind: "evidence"
+  summary: "Philippe specified that Otto 0.9.35 governs task placement and behavior, while Paseo 0.22 supplies the UI patterns. A plugin can enable a feature without becoming its configuration page. The revised Settings registry assigns ten bundled host forms to Agents, Providers, Workspaces, Brain and Connectors. Separate host sections expose Teams and Metadata. The new Team editor browser regression passed at 1550 × 930 and 390 × 844 with synthetic data. It filtered profiles by role, changed member priority, reopened the Team, saved a compact edit, verified the daemon's member order and discarded a draft. The gallery no longer prepends the ten Configure actions. The old Storage section managed chat images. Its statistics and cleanup API is absent from this host, so the bookmark explains the limitation. This evidence covers navigation and selected interactions. It does not establish full 0.9.35 parity or upgrade safety."
+  source: "Otto 0.9.35 comparison, main at 8a3455065 plus local Settings changes, focused tests and isolated Playwright host"

@@ -2979,7 +2979,11 @@ export const es: TranslationResources = {
       projects: "Proyectos",
       connections: "Conexiones",
       agents: "Agents",
-      tools: "Herramientas e instrucciones",
+      tools: "Herramientas", // OTTO(settings): separate host destinations.
+      teams: "Equipos",
+      connectors: "Conectores",
+      brain: "Brain",
+      storage: "Almacenamiento",
       agentProfiles: "Perfiles de agente",
       metadata: "Metadatos",
       voice: "Voz",

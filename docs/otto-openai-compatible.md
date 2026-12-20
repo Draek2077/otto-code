@@ -22,13 +22,7 @@ update needs the updated client and a refreshed dev daemon to load the new bundl
 
 ## Host configuration
 
-Open the **OpenAI Compatible API** provider and choose **Configure endpoint** to set up a
-fresh host. The setup card hides once the endpoint has discovered models. The action
-closes the model sheet and opens that host's connection settings on desktop and mobile.
-To manage existing connections, open
-**Settings > Host > Plugins > Configure Otto provider** for the target host. An
-Otto-owned entry exposes the bundled provider alongside Paseo's installed plugins. The
-command center also offers **OpenAI Compatible API settings** when a host workspace is
+Open **Settings > Host > Providers > OpenAI Compatible API**. Choose **Configure endpoint** on a fresh host or **Manage connections** once the provider has discovered models. Both open the same connection editor. The command center also offers **OpenAI Compatible API settings** when a host workspace is
 active. A fresh setup opens **Add connection** with **API URL**, **API key** and
 one **Save connection** action. Include the API prefix in the URL, such as
 `http://localhost:1234/v1`. The key is optional for an unkeyed local server.

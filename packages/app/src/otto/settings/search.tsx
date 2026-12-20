@@ -19,6 +19,7 @@ import type { HostFeatureName } from "@/runtime/host-features";
 import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { visualizerEnabled } from "../visualizer/preferences";
+import { registeredHostScreens, sectionAvailable } from "./host-screens";
 import {
   matchingSettings,
   settingsCatalog,
@@ -53,12 +54,16 @@ export function useSettingsSearch({
   const bindings = useKeybindings();
   const pluginSections = usePluginShortcutSections(useInstalledPlugins());
   const { promptSuggestionsEnabled: suggestions, vimKeybindings: vim } = settings;
-  const rows = useMemo(() => {
+  const catalog = useMemo(() => {
     const features = new Set<HostFeatureName>();
     for (const [name, value] of Object.entries(flags ?? {})) {
       if (value === true) features.add(name as HostFeatureName);
     }
-    return settingsCatalog({
+    const screens = registeredHostScreens(serverId, plugins, features);
+    const availableSections = sections.filter((item) =>
+      sectionAvailable(item.id, screens, features),
+    );
+    const rows = settingsCatalog({
       t,
       sidebar: sidebarPlaces(arrangement).flatMap((place) => place.entries.map(({ item }) => item)),
       shortcuts: buildShortcutSections({
@@ -76,6 +81,7 @@ export function useSettingsSearch({
       suggestions,
       vim,
     });
+    return { rows, screens, availableSections };
   }, [
     t,
     arrangement,
@@ -90,12 +96,12 @@ export function useSettingsSearch({
     suggestions,
     vim,
   ]);
-  const target = settingTarget(rows, view, setting);
+  const target = settingTarget(catalog.rows, view, setting);
   const autoFocus =
     !setting &&
     !addHost &&
     (view.kind === "root" || (view.kind === "section" && view.section === "general"));
-  return { rows, target, serverId, autoFocus };
+  return { ...catalog, target, serverId, autoFocus };
 }
 export type SettingsSearchState = ReturnType<typeof useSettingsSearch>;
 

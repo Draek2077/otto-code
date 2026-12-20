@@ -504,13 +504,8 @@ export const SETTINGS_SECTION_SLUGS = [
 export type SettingsSectionSlug = (typeof SETTINGS_SECTION_SLUGS)[number];
 
 const LEGACY_SETTINGS_SECTION_SLUGS: Record<string, SettingsSectionSlug> = {
-  terminal: "chat",
-  browser: "chat",
-  editor: "chat",
   files: "chat",
-  integrations: "general",
-  permissions: "notifications",
-  diagnostics: "about",
+  layout: "chat", // OTTO(settings): pane destinations live under Chat & panes.
 };
 
 export function isSettingsSectionSlug(value: string): value is SettingsSectionSlug {
@@ -525,6 +520,13 @@ export function normalizeSettingsSectionSlug(value: string): SettingsSectionSlug
 }
 
 export const HOST_SECTION_SLUGS = [
+  // OTTO(settings): keep the 0.9 host destinations addressable across upgrades.
+  "agents",
+  "teams",
+  "brain",
+  "connectors",
+  "storage",
+  "metadata",
   "providers",
   "agent-profiles",
   "tools",
@@ -544,9 +546,7 @@ export type HostSectionSlug = (typeof HOST_SECTION_SLUGS)[number];
 
 const LEGACY_HOST_SECTION_SLUGS: Record<string, HostSectionSlug> = {
   "pair-device": "devices",
-  agents: "tools",
   orchestration: "tools",
-  metadata: "workspaces",
   host: "daemon",
 };
 

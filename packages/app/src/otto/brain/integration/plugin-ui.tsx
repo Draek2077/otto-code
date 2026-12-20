@@ -1,6 +1,7 @@
 /** App-owned graphics and operational surfaces behind the narrow built-in plugin bridge. */
-import { lazy, useCallback, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useReducedMotion } from "react-native-reanimated";
 import type {
@@ -63,6 +64,7 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     borderRadius: theme.borderRadius.full,
   },
+  spinner: { color: theme.colors.accent },
   navigationHighlight: { backgroundColor: theme.colors.interactionHighlight },
   tooltip: { color: theme.colors.foreground, fontSize: theme.fontSize.base },
 }));
@@ -137,11 +139,18 @@ export function createBrainUiComponents({
   function Settings(props: PluginSurfaceProps) {
     const visible = useAppVisible();
     const retained = useRetainedPanelActive();
+    const spinnerColor = styles.spinner.color;
+    const loading = useMemo(
+      () => <LoadingSpinner size="large" color={spinnerColor} />,
+      [spinnerColor],
+    );
     useEffect(() => settings.setHostLabel(props.host.label), [props.host.label]);
     return (
       <Available serverId={props.host.id}>
         {/* Canonical Settings PageLayout owns the scroll, 720px frame and gutters. */}
-        <SettingsScreen port={settings} active={visible && retained} />
+        <Suspense fallback={loading}>
+          <SettingsScreen port={settings} active={visible && retained} />
+        </Suspense>
       </Available>
     );
   }

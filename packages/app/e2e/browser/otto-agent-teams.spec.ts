@@ -1,4 +1,6 @@
 import { test, expect } from "../support/fixtures";
+import { getServerId } from "../support/helpers/server-id";
+import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
 import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import {
   agentProfileRow,
@@ -69,6 +71,61 @@ interface RosterClient {
   patchDaemonConfig(p: MutableDaemonConfigPatch): Promise<unknown>;
   close(): Promise<void>;
 }
+test("Team settings preserve ordered members across wide and compact edits", async ({ page }) => {
+  const client = await connectDaemonClient<RosterClient>({ clientIdPrefix: "otto-team-editor" });
+  const { config } = await client.getDaemonConfig();
+  const original = config.agentTeams?.teams ?? [];
+  const profileId = (name: string) => config.agentProfiles?.find((item) => item.name === name)?.id;
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  try {
+    await page.setViewportSize({ width: 1550, height: 930 });
+    await page.goto(buildSettingsHostSectionRoute(getServerId(), "teams"));
+    await button("New team").click();
+    const editor = page.getByTestId("team-editor");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("team-search")).toBeInViewport();
+    await editor.getByTestId("team-name").fill("Review crew");
+    const filter = editor.getByTestId("team-member-search");
+    await filter.fill("advisor");
+    await expect(editor.getByRole("switch", { name: "Atlas" })).toHaveCount(0);
+    await expect(editor.getByRole("switch", { name: "Sage" })).toBeVisible();
+    await filter.fill("");
+    for (const name of ["Atlas", "Sage"])
+      await editor.getByRole("switch", { name, exact: true }).click();
+    await button("Move Sage up").click();
+    await expect(button("Create team")).toBeInViewport();
+    await button("Create team").click();
+    await button("Review crew, 2").click();
+    await expect(editor.getByRole("switch").first()).toHaveAttribute("aria-label", "Sage");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(button("Save changes")).toBeInViewport();
+    await expect(page.getByTestId("team-search")).toHaveCount(0);
+    await editor.getByTestId("team-name").fill("Revised crew");
+    await button("Save changes").click();
+    await expect(button("Revised crew, 2")).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (await client.getDaemonConfig()).config.agentTeams?.teams?.find(
+            (team) => team.name === "Revised crew",
+          )?.memberIds,
+      )
+      .toEqual([profileId("Sage"), profileId("Atlas")]);
+    await button("Revised crew, 2").click();
+    await editor.getByTestId("team-name").fill("Discard this");
+    const dialog = page.waitForEvent("dialog").then(async (prompt) => {
+      await prompt.accept();
+      return prompt.message();
+    });
+    await button("Cancel").click();
+    expect(await dialog).toContain("Discard team changes?");
+    await expect(button("Revised crew, 2")).toBeVisible();
+  } finally {
+    await client.patchDaemonConfig({ agentTeams: { teams: original } });
+    await client.close();
+  }
+});
+
 for (const width of [1280, 390]) {
   test(`Team switch scopes the picker and keeps the current chat at ${width}px`, async ({
     page,
@@ -192,12 +249,17 @@ test("Host settings restore a missing Crew member and persist four editable voic
       agentProfiles: [...original.filter((item) => item.name !== "Vera"), p],
     });
     await openAgentProfileSettings(page);
+    await page.getByTestId("settings-host-section-teams").click();
     await page.getByRole("button", { name: "Restore missing", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Restore missing", exact: true })).toHaveCount(0);
+    await page.getByTestId("settings-host-section-agent-profiles").click();
     await expect(agentProfileRow(page, "Vera")).toBeVisible();
-    await agentProfileRow(page, p.name)
-      .getByRole("button", { name: "Edit profile", exact: true })
-      .click();
-    const editor = page.getByTestId("agent-profile-edit-modal");
+    await agentProfileRow(page, p.name).hover();
+    await page.getByTestId("agent-profile-menu-" + p.id).click();
+    await page.getByTestId("agent-profile-edit-" + p.id).click();
+    const editor = page
+      .getByTestId("agent-profile-drawer")
+      .or(page.getByTestId("agent-profile-edit-modal"));
     await expect(
       editor.getByRole("button", { name: "Generate prompt", exact: true }),
     ).toBeVisible();
@@ -213,7 +275,7 @@ test("Host settings restore a missing Crew member and persist four editable voic
     };
     for (const [moment, lines] of Object.entries(cues))
       await editor.getByTestId(`profile-cue-${moment}`).fill(lines[0]);
-    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await editor.getByTestId("agent-profile-save-button").click();
     await expect
       .poll(
         async () =>

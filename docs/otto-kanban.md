@@ -69,7 +69,7 @@ A configured GitHub target without an ID discovers boards linked to that project
 repository. A single result is usable; multiple results require an explicit target
 in Project Settings. An absent project target returns an unconfigured state without
 calling the provider. Jira pointers use the selected daemon's shared Atlassian
-account, configured under host Plugins settings. An absent account or Jira site
+account, configured in **Settings > Host > Workspaces > Atlassian account**. An absent account or Jira site
 produces an actionable error; no project credential store is introduced.
 
 The normalized board preserves item IDs, issue/PR/draft kinds, titles, descriptions,

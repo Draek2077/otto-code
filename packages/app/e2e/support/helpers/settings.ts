@@ -61,6 +61,7 @@ const SECTION_LABELS = {
   shortcuts: "Shortcuts",
   notifications: "Notifications",
   about: "About",
+  diagnostics: "Diagnostics", // OTTO(settings): the device diagnostics page has its own route.
 } as const;
 
 export type SettingsSection = keyof typeof SECTION_LABELS;
@@ -791,7 +792,7 @@ export async function expectRetiredSidebarSectionsAbsent(page: Page): Promise<vo
   await expect(sidebar.getByRole("button", { name: "General", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "Hosts", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "About", exact: true })).toBeVisible();
-  await expect(sidebar.getByRole("button", { name: "Diagnostics", exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Diagnostics", exact: true })).toBeVisible();
 
   // Host group rows are daemon-scoped flat top-level sections.
   await expect(sidebar.getByTestId("settings-host-section-providers")).toBeVisible();
@@ -802,10 +803,10 @@ export async function expectRetiredSidebarSectionsAbsent(page: Page): Promise<vo
   await expect(sidebar.getByTestId("settings-host-section-usage")).toBeVisible();
   await expect(sidebar.getByTestId("settings-host-section-daemon")).toBeVisible();
 
+  await expect(sidebar.getByTestId("settings-host-section-agents")).toBeVisible();
+  await expect(sidebar.getByTestId("settings-host-section-metadata")).toBeVisible();
   // Retired host rows and old per-host entry rows are absent.
   await expect(sidebar.getByTestId("settings-host-section-connections")).toHaveCount(0);
-  await expect(sidebar.getByTestId("settings-host-section-agents")).toHaveCount(0);
-  await expect(sidebar.getByTestId("settings-host-section-metadata")).toHaveCount(0);
   await expect(sidebar.locator('[data-testid^="settings-host-entry-"]')).toHaveCount(0);
 }
 

@@ -73,7 +73,6 @@ export async function openBrainSettings(page: Page, compact: boolean) {
     await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
     await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
   } else await openSettings(page);
-  await page.getByTestId("settings-host-section-plugins").click();
-  await page.getByRole("button", { name: "Configure Brain", exact: true }).click();
+  await page.getByTestId("settings-host-section-brain").click();
   await expect(page.getByRole("switch", { name: "Enable Brain", exact: true })).toBeVisible();
 }

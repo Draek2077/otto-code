@@ -98,9 +98,15 @@ only use local param fallback during cold mount (`/` or empty pathname), or a
 hidden workspace can overwrite the remembered workspace before Settings or
 Schedules returns.
 
-Plugin settings use the distinct `settings/hosts/[serverId]/plugins/[pluginId]/[screenId]` leaf;
+Third-party plugin settings use the distinct `settings/hosts/[serverId]/plugins/[pluginId]/[screenId]` leaf.
 Back returns to that host's Plugins page. Its screen tabs change `screenId` with `router.setParams`,
 so switching tabs adds no stack entries.
+
+Otto's bundled settings use the owning host section. A child form uses the
+`feature` parameter on that section. The shared route builder, Settings search
+and old plugin screen links resolve the same plugin and screen pair. Brain
+and Connectors are entire sections. Back from a child form returns to its
+parent section. The host registry and capability checks also apply to deep links.
 
 Settings detail routes are separate siblings on purpose. Keep
 `settings/[section]`, the host routes, the projects index, and project detail as

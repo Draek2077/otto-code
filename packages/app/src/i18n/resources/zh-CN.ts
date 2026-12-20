@@ -2887,7 +2887,11 @@ export const zhCN: TranslationResources = {
       projects: "项目",
       connections: "连接",
       agents: "Agents",
-      tools: "工具与提示词",
+      tools: "工具", // OTTO(settings): separate host destinations.
+      teams: "团队",
+      connectors: "连接器",
+      brain: "Brain",
+      storage: "存储",
       agentProfiles: "智能体配置文件",
       metadata: "元数据",
       voice: "语音",

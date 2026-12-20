@@ -10,12 +10,21 @@ import {
 } from "@/utils/host-routes";
 
 export default function SettingsHostSectionRoute() {
-  const params = useLocalSearchParams<{ serverId?: string; hostSection?: string }>();
+  const params = useLocalSearchParams<{
+    serverId?: string;
+    hostSection?: string;
+    feature?: string;
+  }>();
   const serverId = typeof params.serverId === "string" ? params.serverId.trim() : "";
   const rawSection = typeof params.hostSection === "string" ? params.hostSection : "";
   const normalized = normalizeHostSectionSlug(rawSection);
   const section = normalized ?? "daemon";
-  const view = useMemo(() => ({ kind: "host" as const, serverId, section }), [serverId, section]);
+  // OTTO(settings): a detail stays in its owning host category.
+  const feature = typeof params.feature === "string" ? params.feature : undefined;
+  const view = useMemo(
+    () => ({ kind: "host" as const, serverId, section, feature }),
+    [serverId, section, feature],
+  );
 
   if (rawSection === "connections" && serverId) {
     return <Redirect href={buildClientHostSettingsRoute(serverId)} />;

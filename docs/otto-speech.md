@@ -2,8 +2,7 @@
 
 Otto extends Paseo's existing speech service, audio engine and dictation flow.
 It does not create another recording engine, speech daemon or browser connection.
-The bundled `otto-speech` plugin contributes **Configure Speech** in the selected
-host's Plugins settings. The app-owned screen uses the ordinary Settings cards,
+The bundled `otto-speech` plugin adds **Speech** to **Settings > Host > Agents**. The app-owned screen uses the ordinary Settings cards,
 rows, inputs and expanders. Preferences autosave; text edits are debounced and
 serialized. Reload appears only to recover a blocked write.
 

@@ -7,7 +7,9 @@ import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
 import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
 import { i18n } from "@/i18n/i18next";
 import { subscriptionFixture } from "@/runtime/subscription-fixture";
-import { HostPluginSettings } from "@/screens/settings/plugins-page";
+import { HostSettingsLinks } from "./host-settings";
+import { registeredHostScreens } from "./host-screens";
+import type { HostFeatureName } from "@/runtime/host-features";
 import { PluginSettingsContent } from "@/plugins/settings";
 import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
 
@@ -26,7 +28,10 @@ vi.mock("@/plugins/client-state/api", () => ({
   getPluginClientApi: (plugin: { paseo: object }) => ({ paseo: plugin.paseo }),
 }));
 vi.mock("@/plugins/gallery", () => ({ PluginGalleryPage: () => null }));
-vi.mock("expo-router", () => ({ router: { push: fixture.push } }));
+vi.mock("expo-router", () => ({
+  router: { push: fixture.push },
+  useRouter: () => ({ push: fixture.push, replace: fixture.push }),
+}));
 vi.mock("@/plugins/registry", () => ({
   useInstalledPlugins: () => [...fixture.plugins.values()],
   useInstalledPlugin: (host: string, id: string) =>
@@ -95,6 +100,7 @@ beforeEach(() => {
   fixture.retained = true;
   fixture.connected = true;
   fixture.features = new Set([
+    "ottoKnowledge",
     "pluginManagement",
     "pluginSettings",
     "pluginSourceInstallation",
@@ -131,7 +137,11 @@ beforeEach(() => {
       invoke: (method: string, input: unknown) => fixture.invoke(pluginId, method, input),
     });
   }
-  fixture.plugins.set("otto-project-knowledge", { settingsScreens: [{ id: "knowledge" }] });
+  fixture.plugins.set("otto-project-knowledge", {
+    serverId: "selected",
+    id: "otto-project-knowledge",
+    settingsScreens: [{ id: "knowledge" }],
+  });
 });
 afterEach(() => {
   cleanup();
@@ -143,7 +153,15 @@ afterAll(() => vi.unstubAllGlobals());
 function page(host = "selected") {
   return (
     <QueryClientProvider client={cache()}>
-      <HostPluginSettings serverId={host} />
+      <HostSettingsLinks
+        serverId={host}
+        section="workspaces"
+        screens={registeredHostScreens(
+          host,
+          Array.from(fixture.plugins.values()) as Parameters<typeof registeredHostScreens>[1],
+          fixture.features as Set<HostFeatureName>,
+        )}
+      />
     </QueryClientProvider>
   );
 }
@@ -159,13 +177,12 @@ function route(id: string) {
 
 test("built-in storage settings are reachable without any user-installed plugins", async () => {
   render(page());
-  await screen.findByTestId("otto-host-plugin-settings");
-  expect(screen.getByText("Configure Knowledge")).toBeTruthy();
+  expect(screen.getByText("Knowledge")).toBeTruthy();
   expect(screen.getByText(/project overrides for new artifacts/)).toBeTruthy();
   expect(screen.getByText(/project overrides for new workflow documents/)).toBeTruthy();
   expect(screen.getByText(/new schedules.*Project Settings/)).toBeTruthy();
-  for (const { name, id } of storage) {
-    fireEvent.click(screen.getByRole("button", { name: "Configure " + name }));
+  for (const { id } of storage) {
+    fireEvent.click(screen.getByTestId("settings-feature-" + id).querySelector("button")!);
     expect(fixture.push).toHaveBeenLastCalledWith(
       buildPluginSettingsRoute("selected", "otto-" + id, id),
     );
@@ -189,19 +206,17 @@ test("storage links require the selected host's feature and registered screen", 
   fixture.features.delete("ottoArtifacts");
   fixture.plugins.set("otto-workflows", { settingsScreens: [{ id: "other" }] });
   const view = render(page());
-  await screen.findByTestId("otto-host-plugin-settings");
-  expect(screen.queryByText("Configure Artifacts")).toBeNull();
-  expect(screen.queryByText("Configure Workflows")).toBeNull();
-  expect(screen.getByText("Configure Schedules")).toBeTruthy();
+  expect(screen.queryByText("Artifacts storage")).toBeNull();
+  expect(screen.queryByText("Workflow storage")).toBeNull();
+  expect(screen.getByText("Schedules storage")).toBeTruthy();
 
   fixture.features.delete("pluginSettings");
   view.rerender(page());
-  expect(screen.queryByText("Configure Schedules")).toBeNull();
+  expect(screen.queryByText("Schedules storage")).toBeNull();
 
   fixture.features.add("pluginSettings");
   view.rerender(page("other-host"));
-  await screen.findByTestId("otto-host-plugin-settings");
-  expect(screen.queryByText("Configure Schedules")).toBeNull();
+  expect(screen.queryByText("Schedules storage")).toBeNull();
   expect(fixture.invoke).not.toHaveBeenCalled();
 });
 

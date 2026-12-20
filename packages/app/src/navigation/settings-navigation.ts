@@ -1,4 +1,5 @@
 import { router, type Href } from "expo-router";
+import { screenForSection } from "@/otto/settings/host-screens"; // OTTO(settings)
 import { navigateToLastWorkspace } from "@/stores/navigation-active-workspace-store";
 import {
   buildClientHostSettingsRoute,
@@ -67,7 +68,7 @@ export type SettingsView =
   | { kind: "root" }
   | { kind: "section"; section: SettingsSectionSlug }
   | { kind: "clientHost"; serverId: string }
-  | { kind: "host"; serverId: string; section: HostSectionSlug }
+  | { kind: "host"; serverId: string; section: HostSectionSlug; feature?: string } // OTTO(settings)
   | { kind: "project"; serverId: string; projectId: string }
   | { kind: "provider"; serverId: string; providerId: string };
 
@@ -109,6 +110,13 @@ const DEFAULT_RETURN_FROM_SETTINGS_DEPS: ReturnFromSettingsDeps = {
 
 function resolveSettingsParentRoute(view: Exclude<SettingsView, { kind: "root" }>): Href {
   switch (view.kind) {
+    case "host": {
+      const screen = screenForSection(view.section, view.feature);
+      if (screen?.providerId) return buildProviderSettingsRoute(view.serverId, screen.providerId);
+      return view.feature
+        ? buildSettingsHostSectionRoute(view.serverId, view.section)
+        : buildSettingsRoute();
+    }
     case "clientHost":
       return buildSettingsSectionRoute("hosts");
     case "plugin":
