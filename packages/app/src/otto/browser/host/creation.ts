@@ -31,12 +31,13 @@ export function useBrowserCreation(serverId: string, workspaceId: string, focuse
     };
   }, [focused, serverId, workspaceId]);
   const create = useCallback(
-    async (url = "https://example.com") => {
+    async (url?: string) => {
+      // A native tab starts blank so the user can choose a profile before navigating.
       if (getIsElectron()) return createWorkspaceBrowser({ initialUrl: url });
       const token = owner.current;
       if (!token || !client) return null;
       try {
-        const result = await createHostedTab(client, serverId, url);
+        const result = await createHostedTab(client, serverId, url ?? "https://example.com");
         return owner.current === token ? result : null;
       } catch {
         if (owner.current === token)

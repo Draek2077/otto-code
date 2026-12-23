@@ -82,7 +82,8 @@ export async function runProfileJourney({
   restart,
 }) {
   const picker = () => page.locator('[data-testid="browser-profile-picker"]:visible');
-  const address = () => page.getByRole("textbox", { name: "Browser URL" });
+  // OTTO(browser-history): suggestions give the address field a combobox role.
+  const address = () => page.getByLabel("Browser URL", { exact: true }).filter({ visible: true });
   const tab = (id) => page.getByTestId(`workspace-tab-browser_${id}`);
   const focus = async (id) => {
     await tab(id).click();
@@ -309,6 +310,12 @@ export async function runProfileJourney({
     await expect(page.getByText("Browser data cleared", { exact: true })).toBeVisible();
 
     // Remove Customer -> closes its tabs and removes its partition directory from disk.
+    // OTTO(storage): prove the directory exists before checking removal to catch a stale prefix.
+    const customerDirExists = () =>
+      inspect(
+        `const fs = process.mainModule.require('node:fs'); const path = process.mainModule.require('node:path'); const { app } = process.mainModule.require('electron'); return fs.existsSync(path.join(app.getPath('userData'), 'Partitions', 'otto-profile-customer'));`,
+      );
+    expect(await customerDirExists()).toBe(true);
     await inspect(`const {dialog} = process.mainModule.require('electron'); const show = dialog.showMessageBox; dialog.showMessageBox = async (owner, options) => {
       dialog.showMessageBox = show;
       return { response: options.buttons.indexOf('Remove'), checkboxChecked: false };
@@ -318,10 +325,7 @@ export async function runProfileJourney({
     await expect(removeAction).toBeInViewport();
     await removeAction.click();
     await expect(page.getByTestId("settings-browser-profile-row-customer")).toHaveCount(0);
-    const customerDirExists = await inspect(
-      `const fs = process.mainModule.require('node:fs'); const path = process.mainModule.require('node:path'); const { app } = process.mainModule.require('electron'); return fs.existsSync(path.join(app.getPath('userData'), 'Partitions', 'paseo-profile-customer'));`,
-    );
-    expect(customerDirExists).toBe(false);
+    expect(await customerDirExists()).toBe(false);
 
     // Back in workspace: Alice's tab still shows updated name and stays signed in.
     await page.getByTestId("settings-back-to-workspace").click();

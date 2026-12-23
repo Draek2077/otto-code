@@ -6,6 +6,7 @@ import {
 import { useBrowserStore, type BrowserViewport } from "@/desktop/browser/store";
 import { i18n } from "@/i18n/i18next";
 import { WEB_SURFACE_PLANE } from "@/lib/web-surface-plane";
+import { PASEO_BROWSER_DEFAULT_PARTITION } from "./profiles"; // OTTO(storage): reuse the native profile default.
 
 const RESIDENT_BROWSER_HOST_ID = "paseo-browser-resident-webviews";
 const BROWSER_ID_ATTRIBUTE = "data-paseo-browser-id";
@@ -370,7 +371,8 @@ export function prepareBrowserWebview(
   },
 ): void {
   const browser = getBrowserBridge(input.profileHost);
-  const targetPartition = input.partition ?? browser.profilePartition ?? "persist:paseo-browser";
+  const targetPartition =
+    input.partition ?? browser.profilePartition ?? PASEO_BROWSER_DEFAULT_PARTITION;
   webview.setAttribute(BROWSER_ID_ATTRIBUTE, input.browserId);
   webview.setAttribute("partition", targetPartition);
   webview.setAttribute("allowpopups", "true");
@@ -419,7 +421,8 @@ export function ensureResidentBrowserWebview(input: {
   }
 
   const browser = getBrowserBridge(input.profileHost);
-  const desiredPartition = input.partition ?? browser.profilePartition ?? "persist:paseo-browser";
+  const desiredPartition =
+    input.partition ?? browser.profilePartition ?? PASEO_BROWSER_DEFAULT_PARTITION;
 
   const resident = residentWebviewsByBrowserId.get(browserId) ?? null;
   if (resident?.isConnected) {

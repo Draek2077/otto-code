@@ -1,3 +1,4 @@
+// OTTO(storage): exercise the partitions accepted by the Otto desktop host.
 import { expect, test } from "vitest";
 import {
   DEFAULT_BROWSER_PROFILE_SLUG,
@@ -9,11 +10,12 @@ import {
 } from "./profiles";
 
 test("maps default and named slugs synchronously to persistent partitions", () => {
+  expect(PASEO_BROWSER_DEFAULT_PARTITION).toBe("persist:otto-browser");
   expect(getBrowserProfilePartition(DEFAULT_BROWSER_PROFILE_SLUG)).toBe(
     PASEO_BROWSER_DEFAULT_PARTITION,
   );
-  expect(getBrowserProfilePartition("work")).toBe("persist:paseo-profile-work");
-  expect(getBrowserProfilePartition("staging-admin")).toBe("persist:paseo-profile-staging-admin");
+  expect(getBrowserProfilePartition("work")).toBe("persist:otto-profile-work");
+  expect(getBrowserProfilePartition("staging-admin")).toBe("persist:otto-profile-staging-admin");
   expect(getBrowserProfilePartition("Invalid Slug")).toBe(PASEO_BROWSER_DEFAULT_PARTITION);
   expect(isNamedBrowserProfileSlug("work")).toBe(true);
   expect(isNamedBrowserProfileSlug("default")).toBe(false);

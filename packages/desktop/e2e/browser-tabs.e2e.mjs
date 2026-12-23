@@ -1237,8 +1237,16 @@ async function runRegression({
   await originalDeck.getByTestId("workspace-new-tab-button").filter({ visible: true }).click();
   await page.getByTestId("workspace-new-tab-menu-browser").click();
   // The resident guest belongs to the window's parking host, outside the deck DOM.
-  const nativeGuest = page.locator("webview[data-paseo-browser-id]");
-  await nativeGuest.waitFor({ state: "attached", timeout: timeoutMs });
+  const nativeGuest = page.locator(
+    '[data-paseo-browser-surface][aria-hidden="false"] webview[data-paseo-browser-id]',
+  );
+  await expect(nativeGuest).toHaveAttribute("data-registered-partition", "persist:otto-browser", {
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByLabel("Browser URL", { exact: true }).filter({ visible: true }),
+  ).toHaveValue("");
+  expect(await nativeGuest.evaluate((view) => view.getURL())).toBe("about:blank");
   const browserId = await nativeGuest.getAttribute("data-paseo-browser-id");
   assert(typeof browserId === "string" && browserId.length > 0, "No native browser was created");
   await waitForListedBrowser(client, browserId, originalWorkspaceId);

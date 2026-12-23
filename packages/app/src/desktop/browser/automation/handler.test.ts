@@ -1,3 +1,4 @@
+// OTTO(storage): exercise the partitions accepted by the Otto desktop host.
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { SessionInboundMessage, SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import { createJSONStorage, type StateStorage } from "zustand/middleware";
@@ -682,7 +683,7 @@ describe("mountBrowserAutomationHandler", () => {
         preparedServers.push(serverId);
         return {
           ok: true,
-          partition: "persist:paseo-browser-host-0123456789abcdef",
+          partition: "persist:otto-browser-host-0123456789abcdef",
           isRemoteHost: true,
         };
       },
@@ -700,7 +701,7 @@ describe("mountBrowserAutomationHandler", () => {
         serverId: "remote-1",
         workspaceId: "wks_workspace_a",
         url: "http://localhost:5173",
-        partition: "persist:paseo-browser-host-0123456789abcdef",
+        partition: "persist:otto-browser-host-0123456789abcdef",
       },
     ]);
   });
