@@ -75,6 +75,7 @@ export async function verifyAttachedDaemonControls({ repo, root, env, home, port
     await page.getByRole("button", { name: "Settings", exact: true }).click({ timeout: 90_000 });
     await page.getByRole("button", { name: "Enable built-in daemon", exact: true }).click();
     await page.waitForURL(`**/settings/hosts/${instance.serverId}/daemon**`);
+    const daemonSettings = page.url();
     // OTTO(plugin-review): setup precedes plugin review on this empty, disposable host.
     // Daemon management needs no client plugins. Verify the host before declining the batch.
     const setup = page.getByTestId("onboarding-modal").getByRole("dialog");
@@ -87,7 +88,12 @@ export async function verifyAttachedDaemonControls({ repo, root, env, home, port
     );
     await page.getByTestId("plugin-execution-approval-block-listed").click();
     await expect(page.getByTestId("plugin-execution-approval")).toHaveCount(0);
-    await expect(page.getByText("Attached to an existing daemon", { exact: true })).toBeVisible();
+    // Finishing setup opens the workspace. Return to the verified host's controls
+    // after the onboarding and review decisions have been saved.
+    await page.goto(daemonSettings);
+    await expect(page.getByText("Attached to an existing daemon", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(
       page.getByText("Removes localhost from this device and stops the built-in daemon", {
         exact: true,
