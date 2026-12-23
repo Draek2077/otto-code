@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -108,7 +108,7 @@ function record(id: string, projectId = "first") {
     revision: "a".repeat(64),
     schedule: {
       id,
-      name: id,
+      name: projectId + "/" + id,
       prompt: "Prompt " + projectId + "/" + id,
       target: { type: "agent", agentId: "00000000-0000-4000-8000-000000000001" },
       cadence: { type: "every", everyMs: 60000 },
@@ -218,8 +218,11 @@ function fixture(initial = [record("one")]) {
   };
 }
 async function select(id: string, project = "first") {
-  const card = await screen.findByTestId("otto-schedule-" + id);
-  fireEvent.click(within(card).getByRole("button", { name: /^Open schedule / }));
+  // The previous project can have both the same count and the same schedule ID.
+  const open = await screen.findByRole("button", {
+    name: "Open schedule " + project + "/" + id,
+  });
+  fireEvent.click(open);
   await screen.findByText("Prompt " + project + "/" + id);
 }
 async function remove() {

@@ -253,6 +253,12 @@ async function waitForDesktopStatus(page) {
 
 // OTTO(plugins): prepare only the two test hosts on the first launch.
 async function prepareBrowserFixture(page, localServerId) {
+  // OTTO(plugins): preload exposes the daemon before Electron's initial
+  // loadURL resolves. Reloading then aborts startup and closes the window.
+  await page.waitForLoadState("load", { timeout: desktopStartupTimeoutMs });
+  await expect(page.getByTestId("plugin-execution-approval")).toBeVisible({
+    timeout: desktopStartupTimeoutMs,
+  });
   await page.evaluate(
     ({ serverId, builtins }) => {
       // Match the browser fixtures. The directory plugin still requires its
