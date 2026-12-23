@@ -2563,7 +2563,24 @@ describe("WorkspaceGitService checkout observation", () => {
       runGitCommand,
       runGitFetch,
     });
-    const subscriptions = worktrees.map((cwd) => service.registerWorkspace({ cwd }, vi.fn()));
+    // OTTO(test): the first attached checkout owns fetch. Establish its successor
+    // before the remaining asynchronous filesystem observations race to attach.
+    const subscribe = (cwd: string) => service.registerWorkspace({ cwd }, vi.fn());
+    const first = subscribe(worktrees[0]!);
+    await vi.waitFor(() => {
+      expect(runGitFetch).toHaveBeenCalledTimes(1);
+    });
+    expect(runGitFetch).toHaveBeenCalledWith(
+      worktrees[0],
+      expect.anything(),
+      expect.anything(),
+      expect.any(Object),
+    );
+    const second = subscribe(worktrees[1]!);
+    await vi.waitFor(() => {
+      expect(service.getMetrics().repositoryWorkspaceLinkCount).toBe(2);
+    });
+    const subscriptions = [first, second, ...worktrees.slice(2).map(subscribe)];
 
     await vi.waitFor(() => {
       expect(service.getMetrics().workspaceObservationSetupInFlightCount).toBe(0);
