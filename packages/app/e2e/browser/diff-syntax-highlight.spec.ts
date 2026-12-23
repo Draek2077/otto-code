@@ -8,7 +8,7 @@ import {
 } from "../support/helpers/file-explorer";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
-const APP_SETTINGS_KEY = "@paseo:app-settings";
+const APP_SETTINGS_KEY = "@otto:app-settings"; // OTTO(storage)
 
 const DIFF_FIXTURE = [
   "Here is a diff block:",
@@ -84,7 +84,10 @@ test.describe("diff and patch syntax highlighting", () => {
     test(`highlights diff and patch fences in chat (${theme} theme)`, async ({ page }) => {
       await page.addInitScript(
         ({ key, mode }) => {
-          localStorage.setItem(key, JSON.stringify({ theme: mode }));
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), theme: mode }),
+          );
         },
         { key: APP_SETTINGS_KEY, mode: theme },
       );
@@ -157,7 +160,10 @@ test.describe("diff and patch syntax highlighting", () => {
   test("highlights a .diff file in the Files viewer", async ({ page, withWorkspace }) => {
     await page.addInitScript(
       ({ key }) => {
-        localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), theme: "dark" }),
+        );
       },
       { key: APP_SETTINGS_KEY },
     );
@@ -198,7 +204,10 @@ test.describe("diff and patch syntax highlighting", () => {
   }) => {
     await page.addInitScript(
       ({ key }) => {
-        localStorage.setItem(key, JSON.stringify({ theme: "light" }));
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), theme: "light" }),
+        );
       },
       { key: APP_SETTINGS_KEY },
     );

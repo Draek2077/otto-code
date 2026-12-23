@@ -61,6 +61,9 @@ test.use({
         omp: { enabled: false },
         antigravity: { enabled: false },
         hoplite: { enabled: false },
+        // OTTO(providers): bundled providers also contribute picker columns.
+        "openai-compatible": { enabled: false },
+        "otto-brain": { enabled: false },
       },
     },
   },

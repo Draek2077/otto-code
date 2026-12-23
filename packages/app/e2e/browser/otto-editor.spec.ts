@@ -18,18 +18,6 @@ function editorDialog(page: Page, testId: string, compact: boolean) {
     : page.getByTestId(testId);
 }
 
-async function openEditorExplorer(page: Page, compact: boolean) {
-  if (!compact) return openFileExplorer(page);
-  const files = page.getByTestId("explorer-tab-files").filter({ visible: true });
-  if (!(await files.isVisible()))
-    await page.getByTestId("workspace-explorer-toggle").first().click();
-  await expect(files).toBeVisible();
-  await files.click();
-  await expect(
-    page.getByTestId("file-explorer-tree-scroll").filter({ visible: true }),
-  ).toBeVisible();
-}
-
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
 
 const RefineCompletion = z.object({
@@ -177,7 +165,7 @@ test("saved 0.9 search notes survive editing and reload on their own branch", as
   const search = page.getByTestId("editor-project-search").filter({ visible: true });
   async function reopen() {
     await page.reload();
-    await openEditorExplorer(page, false);
+    await openFileExplorer(page);
     await page.getByTestId("files-search-contents").click();
     await search
       .getByRole("textbox", { name: "Find in workspace", exact: true })
@@ -236,7 +224,7 @@ for (const compact of [false, true]) {
     // Seed the file route through the shared desktop setup helper, then use the
     // compact Explorer overlay and editor controls throughout the mobile journey.
     if (compact) await page.setViewportSize({ width: 390, height: 844 });
-    await openEditorExplorer(page, compact);
+    await openFileExplorer(page);
     await page.getByTestId("files-search-contents").click();
     const initialSearch = page.getByTestId("editor-project-search");
     await initialSearch
@@ -311,7 +299,7 @@ for (const compact of [false, true]) {
         .filter({ visible: true }),
     ).toHaveValue(/Instruction: Extract a small helper/);
     expect(await readFile(file, "utf8")).toBe(source);
-    await openEditorExplorer(page, compact);
+    await openFileExplorer(page);
     await openFileFromExplorer(page, "editor.ts");
     await page.getByTestId("editor-code-menu").click();
     await page.getByRole("menuitem", { name: "Search and replace in files", exact: true }).click();
@@ -326,7 +314,7 @@ for (const compact of [false, true]) {
     await review.getByTestId("editor-review-close").click();
     await search.getByRole("button", { name: "Close", exact: true }).click();
     expect(await readFile(file, "utf8")).toBe(source);
-    await openEditorExplorer(page, compact);
+    await openFileExplorer(page);
     await openFileFromExplorer(page, "guide.md");
     await page.getByTestId("file-mode-source").filter({ visible: true }).click();
     const guide = page.getByTestId("workspace-file-pane").filter({

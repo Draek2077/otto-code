@@ -1,16 +1,22 @@
 import type { KeybindingInput } from "@/keyboard";
 import { EDITOR_SHORTCUT_BINDINGS, EDITOR_SHORTCUT_COMMANDS } from "./definitions";
 
+// Markdown owns its formatting keys. Share other editor commands (including
+// F12 for definitions) without registering two handlers for the same chord.
+const formattingKeys = new Set<string>(
+  EDITOR_SHORTCUT_BINDINGS.filter((binding) => binding.when.focusScope === "markdown-editor").map(
+    (binding) => binding.combo,
+  ),
+);
 // Keep the original binding IDs so saved overrides also reach native CodeMirror.
 export const editorKeybindings: KeybindingInput[] = EDITOR_SHORTCUT_BINDINGS.map((binding) => ({
   id: binding.id,
   actionId: `otto/${binding.action}`,
   combo: binding.combo,
   when: {
-    focusScope:
-      binding.when.focusScope === "markdown-editor"
-        ? "markdown-editor"
-        : ["code-editor", "markdown-editor"],
+    focusScope: formattingKeys.has(binding.combo)
+      ? binding.when.focusScope
+      : ["code-editor", "markdown-editor"],
     commandCenter: false,
   },
 }));

@@ -1,3 +1,5 @@
+import { getIndicatorSteps } from "@/components/indicator-motion/steps";
+
 // Released Otto 0.9.35 geometry and timing. No chat/session state lives here.
 export const SPINNER_PERIOD_MS = 5600;
 export const WOBBLE_PERIOD_MS = 1400;
@@ -36,30 +38,33 @@ export function motionKeyframes(kind: MotionKind): {
   timing: KeyframeAnimationOptions;
 } {
   if (kind === "halo") {
-    const frames = Array.from({ length: 21 }, (_, index) => {
-      const frame = motionFrame(kind, (index * PULSE_PERIOD_MS) / 40);
-      return { offset: index / 20, opacity: frame.opacity, transform: `scale(${frame.scaleX})` };
+    const steps = getIndicatorSteps(PULSE_PERIOD_MS);
+    const frames = Array.from({ length: steps + 1 }, (_, index) => {
+      const offset = index / steps;
+      const frame = motionFrame(kind, offset * PULSE_PERIOD_MS);
+      return {
+        offset,
+        opacity: frame.opacity,
+        transform: "scale(" + frame.scaleX + ")",
+        easing: "step-end",
+      };
     });
-    return {
-      frames,
-      timing: { duration: PULSE_PERIOD_MS / 2, direction: "alternate", iterations: Infinity },
-    };
+    return { frames, timing: { duration: PULSE_PERIOD_MS, iterations: Infinity } };
   }
-  if (kind === "wobble")
+  if (kind === "wobble") {
+    const steps = getIndicatorSteps(WOBBLE_PERIOD_MS);
     return {
-      frames: [0, 0.25, 0.5, 0.75, 1].map((offset) => {
+      frames: Array.from({ length: steps + 1 }, (_, index) => {
+        const offset = index / steps;
         const frame = motionFrame(kind, offset * WOBBLE_PERIOD_MS);
-        return {
-          offset,
-          transform: `scale(${frame.scaleX}, ${frame.scaleY})`,
-          easing: "ease-in-out",
-        };
+        return { offset, transform: `scale(${frame.scaleX}, ${frame.scaleY})`, easing: "step-end" };
       }),
       timing: { duration: WOBBLE_PERIOD_MS, iterations: Infinity },
     };
+  }
   return {
     frames: [
-      { transform: "rotate(0deg)" },
+      { transform: "rotate(0deg)", easing: "steps(" + getIndicatorSteps(SPINNER_PERIOD_MS) + ")" },
       { transform: `rotate(${kind === "spin-a" ? 720 : 1080}deg)` },
     ],
     timing: { duration: SPINNER_PERIOD_MS, iterations: Infinity },

@@ -26,6 +26,7 @@ import {
 } from "../support/helpers/command-center-agent-controls";
 import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { unassignedRoster } from "../support/helpers/otto-provider-roster";
 import {
   assertNewWorkspaceSidebarAndHeader,
   connectNewWorkspaceDaemonClient,
@@ -61,6 +62,9 @@ async function seedMockDraftPreferences(page: import("@playwright/test").Page): 
     { preferencesKey: CREATE_AGENT_PREFERENCES_KEY },
   );
 }
+
+// OTTO(profiles): a starter Chatter takes precedence over the seeded mock draft.
+test.use({ e2eDaemonConfig: { daemon: unassignedRoster } });
 
 test.describe("Command Center agent controls", () => {
   test.describe.configure({ timeout: 180_000 });

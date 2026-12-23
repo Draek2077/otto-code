@@ -18,9 +18,8 @@ import {
 import { readVerticalGap, waitForSettledPosition } from "../support/helpers/sheet-layout";
 
 const test = base.extend<{ skills: AgentSkillsSandbox }>({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependency discovery.
-  skills: async ({}, provide) => {
-    const sandbox = await startAgentSkillsSandbox();
+  skills: async ({ page }, provide) => {
+    const sandbox = await startAgentSkillsSandbox(page); // OTTO(plugins)
     try {
       await provide(sandbox);
     } finally {

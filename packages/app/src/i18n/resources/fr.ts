@@ -2096,8 +2096,8 @@ export const fr: TranslationResources = {
           title: "Emportez vos agents partout",
           description:
             "L'application mobile native complète vous permet de contrôler n'importe quel ordinateur Otto depuis votre téléphone",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "Application web",
         },
       },
     },

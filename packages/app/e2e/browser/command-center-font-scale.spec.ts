@@ -41,7 +41,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 async function setInterfaceSize(page: Page, size: number) {
   await page.evaluate((value) => {
-    const key = "@paseo:app-settings";
+    const key = "@otto:app-settings"; // OTTO(storage): update the active settings after first load.
     const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
     localStorage.setItem(key, JSON.stringify({ ...settings, uiBaseFontSize: value }));
   }, size);

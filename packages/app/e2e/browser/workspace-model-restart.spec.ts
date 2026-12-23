@@ -1,3 +1,4 @@
+import { seedFixturePlugins } from "../support/helpers/otto-fixture-plugins"; // OTTO(plugins)
 // OTTO(storage): browser fixtures seed the physical Otto storage keys.
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
@@ -234,7 +235,7 @@ async function startRestartDaemon(input: {
   origin: string;
 }): Promise<StartedDaemon> {
   const port = await getAvailablePort();
-  if (port === 6767 || String(port) === process.env.E2E_DAEMON_PORT) {
+  if ([6767, 6768, 6868, 6788].includes(port) || String(port) === process.env.E2E_DAEMON_PORT) {
     return startRestartDaemon(input);
   }
 
@@ -243,6 +244,12 @@ async function startRestartDaemon(input: {
     cwd: serverDir,
     env: withDisabledE2ESpeechEnv({
       ...process.env,
+      OTTO_HOME: input.paseoHome,
+      OTTO_SERVER_ID: SERVER_ID,
+      OTTO_LISTEN: `127.0.0.1:${port}`,
+      OTTO_CORS_ORIGINS: input.origin,
+      OTTO_RELAY_ENABLED: "0",
+      OTTO_NODE_ENV: "development",
       PASEO_HOME: input.paseoHome,
       PASEO_SERVER_ID: SERVER_ID,
       PASEO_LISTEN: `127.0.0.1:${port}`,
@@ -303,8 +310,8 @@ function loadAppVersion(): string {
 }
 
 async function seedBrowserForDaemon(page: Page, input: { serverId: string; port: number }) {
-  await page.route(/:(6767)\b/, (route) => route.abort());
-  await page.routeWebSocket(/:(6767)\b/, async (ws) => {
+  await page.route(/:(?:6767|6768|6868|6788)\b/, (route) => route.abort());
+  await page.routeWebSocket(/:(?:6767|6768|6868|6788)\b/, async (ws) => {
     await ws.close({ code: 1008, reason: "Blocked connection to localhost:6767 during e2e." });
   });
   await page.route(
@@ -319,6 +326,7 @@ async function seedBrowserForDaemon(page: Page, input: { serverId: string; port:
     { times: 1 },
   );
   await page.goto("/");
+  await seedFixturePlugins(page, [input.serverId]);
 
   const host = buildSeededHost({
     serverId: input.serverId,

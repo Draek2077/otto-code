@@ -2054,8 +2054,8 @@ export const ko: TranslationResources = {
           title: "어디서나 에이전트와 함께",
           description:
             "모든 기능을 갖춘 네이티브 모바일 앱으로 휴대폰에서 어떤 Otto 컴퓨터든 제어할 수 있습니다",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "웹 앱",
         },
       },
     },

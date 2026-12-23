@@ -1,3 +1,4 @@
+// OTTO(speech): activate the accessible disclosure button.
 import { test, expect } from "../support/helpers/otto-provider-settings";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { getServerId } from "../support/helpers/server-id";
@@ -268,7 +269,7 @@ for (const compact of [false, true]) {
       } else await openSettings(page);
       await page.getByTestId("settings-host-section-agents").click();
       await page.getByTestId("settings-feature-speech").getByRole("button").click();
-      await page.getByText("Agent voice cues", { exact: true }).click();
+      await page.getByRole("button", { name: "Agent voice cues", exact: true }).click();
       await page.getByRole("switch", { name: "Spoken activity cues", exact: true }).click();
       await expect(
         page.getByRole("switch", { name: "Spoken activity cues", exact: true }),

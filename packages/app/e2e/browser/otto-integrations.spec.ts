@@ -1,3 +1,4 @@
+// OTTO(settings): verify the current account page heading action.
 import { test, expect, type Page } from "../support/fixtures";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import {
@@ -43,7 +44,7 @@ for (const compact of [false, true]) {
       await openAccount(page, compact);
       if (!compact)
         await expect(
-          page.getByTestId("page-title").filter({ hasText: /^Atlassian account$/ }),
+          page.getByRole("button", { name: "About Atlassian account", exact: true }),
         ).toBeVisible();
       await page
         .getByRole("textbox", { name: "Account email", exact: true })

@@ -242,10 +242,9 @@ export function DiffViewer({
     </ScrollView>
   );
 
-  // Capped tool details own vertical scrolling outside the diff.
-  if (!fillAvailableHeight) return horizontalScroll;
-
-  const content = (
+  // OTTO(structural-diff): capped tool details own vertical scrolling, but
+  // their review controls and structural fallback message still belong here.
+  const content = fillAvailableHeight ? (
     <SectionScrollView
       style={outerScrollStyle}
       contentContainerStyle={webVerticalContentStyle}
@@ -254,6 +253,8 @@ export function DiffViewer({
     >
       {horizontalScroll}
     </SectionScrollView>
+  ) : (
+    horizontalScroll
   );
 
   if (!structuralSource) return content;

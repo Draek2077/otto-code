@@ -13,21 +13,12 @@ function buildWorkspaceUrl(workspaceId: string): string {
   return buildHostWorkspaceRoute(getServerId(), workspaceId);
 }
 
-export async function getTerminalBufferText(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const term = (
-      window as Window & {
-        __paseoTerminal?: {
-          buffer: {
-            active: {
-              length: number;
-              getLine: (i: number) => { translateToString: (trim: boolean) => string } | null;
-            };
-          };
-          onWriteParsed: (cb: () => void) => { dispose: () => void };
-        };
-      }
-    ).__paseoTerminal;
+export async function getTerminalBufferText(
+  page: Page,
+  options: { joinWrappedLines?: boolean } = {},
+): Promise<string> {
+  return page.evaluate((joinWrappedLines) => {
+    const term = (window as Window & { __paseoTerminal?: Terminal }).__paseoTerminal;
     if (!term) {
       return "";
     }
@@ -35,12 +26,15 @@ export async function getTerminalBufferText(page: Page): Promise<string> {
     const lines: string[] = [];
     for (let i = 0; i < buf.length; i++) {
       const line = buf.getLine(i);
-      if (line) {
-        lines.push(line.translateToString(true));
-      }
+      if (!line) continue;
+      // OTTO(terminal): a narrower pane wraps records across rows. Preserve hard line breaks.
+      const continues = joinWrappedLines && buf.getLine(i + 1)?.isWrapped;
+      const text = line.translateToString(!continues);
+      if (joinWrappedLines && line.isWrapped && lines.length > 0) lines[lines.length - 1] += text;
+      else lines.push(text);
     }
     return lines.join("\n");
-  });
+  }, options.joinWrappedLines ?? false);
 }
 
 export async function waitForTerminalContent(

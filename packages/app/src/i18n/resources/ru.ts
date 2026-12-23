@@ -2072,8 +2072,8 @@ export const ru: TranslationResources = {
           title: "Агенты всегда под рукой",
           description:
             "Полнофункциональное нативное мобильное приложение позволяет управлять любым компьютером с Otto с телефона",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "Веб-приложение",
         },
       },
     },

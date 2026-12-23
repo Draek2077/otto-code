@@ -427,7 +427,8 @@ export function OttoSchedulesEntry({ Legacy }: { Legacy: ComponentType }) {
     () => hosts.filter((host) => availability.get(host.serverId) === true),
     [hosts, availability],
   );
-  if (!enabled.length && hosts.some((host) => availability.get(host.serverId) === null))
+  // A connecting secondary host must not block the native UI on a ready older host.
+  if (hosts.length && hosts.every((host) => availability.get(host.serverId) === null))
     return (
       <View style={styles.page}>
         <MenuHeader title="Schedules" />

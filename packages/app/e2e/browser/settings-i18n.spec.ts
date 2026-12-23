@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
+import { test as nativeScheduleTest } from "../support/helpers/native-schedules"; // OTTO(schedules)
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { seedWorkspace } from "../support/helpers/seed-client";
+import { waitForOttoSurface } from "../support/helpers/otto-surfaces";
 import {
   clickSettingsBackToWorkspace,
   openHostSection,
@@ -73,6 +75,8 @@ test("Settings language selector translates the sidebar Workspaces header to Fre
 
     await gotoAppShell(page);
     await expect(workspacesTitle).toHaveText("Espaces de travail", { timeout: 30_000 });
+    // OTTO(sidebar): wait for the bundled rows above Workspaces before targeting its hover action.
+    await waitForOttoSurface(page, "plugin-sidebar-otto-project-knowledge-knowledge");
     const displayPreferences = page.getByLabel("Préférences d’affichage", { exact: true });
     await expect(displayPreferences).toBeVisible();
     await displayPreferences.hover();
@@ -82,23 +86,24 @@ test("Settings language selector translates the sidebar Workspaces header to Fre
   }
 });
 
-test.describe("Korean schedule creation", () => {
-  test.use({ locale: "ko-KR", timezoneId: "Asia/Seoul" });
+nativeScheduleTest.describe("Korean schedule creation on legacy hosts", () => {
+  nativeScheduleTest.use({ locale: "ko-KR", timezoneId: "Asia/Seoul" });
 
-  test("shows the selected cadence in Korean and preserves the cron expression", async ({
-    page,
-  }) => {
-    await gotoAppShell(page);
-    await page.getByTestId("sidebar-schedules").click();
-    const create = page.getByTestId("schedules-empty-new");
-    await expect(create).toHaveText("새 예약");
-    await create.click();
-    await page.getByTestId("schedule-cadence-preset-trigger").click();
-    await page.getByText("평일 오전 9시", { exact: true }).click();
-    await expect(page.getByTestId("cadence-cron-expression")).toHaveValue("0 9 * * 1-5");
-    await expect(page.getByText("평일 09:00 (Asia/Seoul)", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("schedule-form-submit")).toHaveText("예약 만들기");
-  });
+  nativeScheduleTest(
+    "shows the selected cadence in Korean and preserves the cron expression",
+    async ({ page }) => {
+      await gotoAppShell(page);
+      await page.getByTestId("sidebar-schedules").click();
+      const create = page.getByTestId("schedules-empty-new");
+      await expect(create).toHaveText("새 예약");
+      await create.click();
+      await page.getByTestId("schedule-cadence-preset-trigger").click();
+      await page.getByText("평일 오전 9시", { exact: true }).click();
+      await expect(page.getByTestId("cadence-cron-expression")).toHaveValue("0 9 * * 1-5");
+      await expect(page.getByText("평일 09:00 (Asia/Seoul)", { exact: true })).toBeVisible();
+      await expect(page.getByTestId("schedule-form-submit")).toHaveText("예약 만들기");
+    },
+  );
 });
 
 async function selectRussian(page: Page): Promise<void> {

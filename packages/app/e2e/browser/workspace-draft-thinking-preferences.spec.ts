@@ -180,14 +180,20 @@ test.describe("Workspace draft thinking preferences", () => {
 
       await openNewAgentTab(page);
       await expectModeSelected(page, "Approval test");
-      await chooseDraftControl(page, "alternate model", "Model › Mode alternate › Alternate model");
+      await chooseDraftControl(
+        page,
+        "alternate model",
+        "Mode alternate › Alternate model",
+        "Switch model",
+      );
 
       await openNewAgentTab(page);
       await reloadWithPersistedPreferences(page);
       await chooseDraftControl(
         page,
         "five minute stream",
-        "Model › Mock Load Test › Five minute stream",
+        "Mock Load Test › Five minute stream",
+        "Switch model",
       );
 
       await expectModeSelected(page, "Approval test");

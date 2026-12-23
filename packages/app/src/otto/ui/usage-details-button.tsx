@@ -1,10 +1,13 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useActionHandler, useActionRegistry, useActionScopeStore } from "@/actions";
+import { toolbarSlot } from "@/components/ui/control-geometry";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  useDropdownMenuClose,
   type DropdownMenuTriggerProps,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -52,6 +55,26 @@ export function UsageDetailsButton({
   );
 }
 
+// Run only relative tab navigation beneath this menu, keeping the normal
+// focus trap, Escape handling and shortcut restrictions for all other actions.
+function UsageTabNavigation() {
+  const actions = useActionRegistry();
+  const scopes = useActionScopeStore();
+  const close = useDropdownMenuClose();
+  const menu = "paseo/menu";
+  useActionHandler(
+    ["paseo/workspace.tab.previous", "paseo/workspace.tab.next"],
+    ({ actionId }) => {
+      if (!actions.dispatch(actionId, { beneath: menu })) return { handled: false };
+      close();
+    },
+    // Forwarding only makes sense inside the covering menu. Without it,
+    // dispatching the same action could resolve to this handler again.
+    { enabled: () => scopes.getActiveScopes().includes(menu) },
+  );
+  return null;
+}
+
 export function UsageDetailsPopup({ children }: { children: ReactNode }) {
   return (
     <DropdownMenuContent
@@ -65,6 +88,7 @@ export function UsageDetailsPopup({ children }: { children: ReactNode }) {
       testID="context-window-popup"
     >
       <View style={styles.content} testID="context-window-details">
+        <UsageTabNavigation />
         {children}
       </View>
     </DropdownMenuContent>
@@ -72,8 +96,7 @@ export function UsageDetailsPopup({ children }: { children: ReactNode }) {
 }
 const styles = StyleSheet.create((theme) => ({
   button: {
-    width: 28,
-    height: 28,
+    ...toolbarSlot(),
     flexShrink: 0,
     borderRadius: theme.borderRadius.full,
     alignItems: "center",

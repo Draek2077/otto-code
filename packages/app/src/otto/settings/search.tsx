@@ -117,15 +117,13 @@ export function SettingsPage({
   );
 }
 
-function resultStyle({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) {
-  return [styles.result, Boolean(hovered) && styles.hovered, pressed && styles.pressed];
-}
-
 function Result({
+  wide,
   row,
   select,
   offline,
 }: {
+  wide: boolean;
   row: SettingResult;
   select(row: SettingResult): void;
   offline: boolean;
@@ -135,6 +133,15 @@ function Result({
   const disabled = Boolean(row.unavailable || (offline && needsHost));
   const press = useCallback(() => select(row), [row, select]);
   const state = useMemo(() => ({ disabled }), [disabled]);
+  const resultStyle = useCallback(
+    ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
+      styles.result,
+      !wide && styles.compactResult,
+      !disabled && Boolean(hovered) && styles.hovered,
+      !disabled && pressed && styles.pressed,
+    ],
+    [wide, disabled],
+  );
   const hint = [row.description, row.unavailable, offline ? "Host disconnected" : null]
     .filter(Boolean)
     .join(" ");
@@ -149,7 +156,7 @@ function Result({
       testID={"settings-search-result-" + row.id}
       disabled={disabled}
       onPress={press}
-      style={disabled ? styles.result : resultStyle}
+      style={resultStyle}
       highlightStyle={styles.pressed}
     >
       <Text style={[styles.title, disabled && styles.unavailable]}>{row.title}</Text>
@@ -234,6 +241,7 @@ export function SettingsSearchMenu({
             {items.map((item) => (
               <Result
                 key={item.id}
+                wide={wide}
                 row={item}
                 offline={(item.scope === "Host" || !!item.plugin) && !!serverId && !connected}
                 select={select}
@@ -293,8 +301,9 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
+  compactResult: { minHeight: 44 },
   result: {
-    minHeight: { xs: 44, md: 36 },
+    minHeight: 36,
     justifyContent: "center",
     padding: theme.spacing[2],
     borderRadius: theme.borderRadius.md,

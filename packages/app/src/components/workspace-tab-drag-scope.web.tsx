@@ -120,12 +120,21 @@ function computeTabOverDropPreview(input: {
 function computePaneOverDropPreview(input: {
   overData: SplitPaneDropData;
   rects: DragMoveRects;
+  event: Pick<DragMoveEvent, "activatorEvent" | "delta">;
 }): SplitDropZoneHover | null {
-  const { overData, rects } = input;
-  const centerX = rects.translatedRect.left + rects.translatedRect.width / 2;
-  const centerY = rects.translatedRect.top + rects.translatedRect.height / 2;
-  const relativeX = centerX - rects.overRect.left;
-  const relativeY = centerY - rects.overRect.top;
+  const { overData, rects, event } = input;
+  // OTTO(workspace-tabs): the drag ghost is capped at 200px even for a wide
+  // vertical rail. Match pointerWithin's target instead of the ghost's center.
+  const { activatorEvent, delta } = event;
+  const point =
+    activatorEvent instanceof MouseEvent
+      ? { x: activatorEvent.clientX + delta.x, y: activatorEvent.clientY + delta.y }
+      : {
+          x: rects.translatedRect.left + rects.translatedRect.width / 2,
+          y: rects.translatedRect.top + rects.translatedRect.height / 2,
+        };
+  const relativeX = point.x - rects.overRect.left;
+  const relativeY = point.y - rects.overRect.top;
   if (
     Number.isNaN(relativeX) ||
     Number.isNaN(relativeY) ||
@@ -238,7 +247,7 @@ export function WorkspaceTabDragScope({
   }, []);
 
   const updateDropPreview = useCallback(
-    (event: Pick<DragMoveEvent, "active" | "over"> | Pick<DragOverEvent, "active" | "over">) => {
+    (event: DragMoveEvent | DragOverEvent) => {
       const activeData = asWorkspaceTabDragData(event.active.data.current);
       const overData = asDragOverData(event.over?.data.current);
 
@@ -300,7 +309,7 @@ export function WorkspaceTabDragScope({
         return;
       }
 
-      const preview = computePaneOverDropPreview({ overData, rects });
+      const preview = computePaneOverDropPreview({ overData, rects, event });
       setDropPreview((current) =>
         current?.paneId === preview?.paneId && current?.position === preview?.position
           ? current

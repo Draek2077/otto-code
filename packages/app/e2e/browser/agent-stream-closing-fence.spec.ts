@@ -267,8 +267,13 @@ test("shows the complete reasoning after a streamed turn finishes", async ({ pag
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem(
-      "@paseo:app-settings",
-      JSON.stringify({ toolCallDetailLevel: "detailed", autoExpandReasoning: true }),
+      "@otto:app-settings",
+      // OTTO(chat-actions): inspect each thought instead of the action summary.
+      JSON.stringify({
+        chatDisplay: "full",
+        groupConsecutiveActions: false,
+        autoExpandReasoning: true,
+      }),
     );
   });
   const reasoning =
@@ -426,8 +431,12 @@ test("manually expands complete reasoning after leaving output following", async
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem(
-      "@paseo:app-settings",
-      JSON.stringify({ chatDisplay: "full", autoExpandReasoning: false }),
+      "@otto:app-settings",
+      JSON.stringify({
+        chatDisplay: "full",
+        groupConsecutiveActions: false,
+        autoExpandReasoning: false,
+      }),
     );
   });
   const agent = await seedMockAgentWorkspace({

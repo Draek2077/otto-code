@@ -1,3 +1,4 @@
+// OTTO(terminal): seed the persisted Otto settings.
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import {
@@ -73,7 +74,7 @@ test.describe("retained terminal tab streams", () => {
       page,
     }) => {
       await page.addInitScript(() => {
-        const key = "@paseo:app-settings";
+        const key = "@otto:app-settings";
         const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
         localStorage.setItem(key, JSON.stringify({ ...settings, terminalScrollbackLines: 10000 }));
       });

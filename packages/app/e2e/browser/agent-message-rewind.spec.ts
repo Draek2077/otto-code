@@ -19,7 +19,6 @@ import {
   closeWorkspaceAgentTab,
   fetchAgentArchivedAt,
   primeAdditionalPage,
-  resetSeededPageState,
 } from "../support/helpers/archive-tab";
 
 async function completeSubmittedTurn(
@@ -61,8 +60,9 @@ async function openAgentOnAnotherClient(
   page: Page,
   agent: Awaited<ReturnType<typeof seedMockAgentWorkspace>>,
 ): Promise<void> {
+  // OTTO(test-host): both tabs share storage. Keep the first client's host
+  // decisions and drafts intact while opening the same chat on the second.
   await primeAdditionalPage(page);
-  await resetSeededPageState(page);
   await openAgentRoute(page, agent);
   await expectComposerVisible(page);
 }

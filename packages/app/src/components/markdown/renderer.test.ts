@@ -880,7 +880,7 @@ it.each([
     expect(style.math).toMatchObject({
       color: theme.colors.foreground,
       backgroundColor: "transparent",
-      padding: 8,
+      padding: 0,
       marginTop: 0,
       marginBottom: 16,
       textAlign: "center",
@@ -900,7 +900,7 @@ it("uses muted text colour for math when compact and muted", () => {
   expect(style.math).toMatchObject({
     color: darkTheme.colors.foregroundMuted,
     backgroundColor: "transparent",
-    padding: 8,
+    padding: 0,
     marginTop: 0,
     marginBottom: 12,
     textAlign: "center",

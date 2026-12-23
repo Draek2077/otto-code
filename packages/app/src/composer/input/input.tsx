@@ -2688,11 +2688,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
   trailingDisc: {
     marginLeft: bySizing({ touch: theme.spacing[1.5], pointer: 0 }),
   },
-  // Touch-sized the plus is all thin arms, so beside the picker's glyph the same gap reads wider.
-  // Its highlight can overlap the picker's: only one control is ever pressed.
+  // OTTO(usage-button): the row owns spacing. A negative touch margin overlaps
+  // the adjacent usage button's hit target on compact layouts.
   attachButton: {
     ...toolbarSlot(),
-    marginRight: bySizing({ touch: -2, pointer: 0 }),
     borderRadius: theme.borderRadius.full,
     alignItems: "center",
     justifyContent: "center",

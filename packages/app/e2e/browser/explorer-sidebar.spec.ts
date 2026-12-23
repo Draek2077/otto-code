@@ -371,11 +371,15 @@ test("updates populated code and diff appearance without losing the editor insta
     await writeFile(`${workspace.repoPath}/appearance.ts`, source);
     await page.addInitScript(() => {
       localStorage.setItem(
-        "@paseo:app-settings",
-        JSON.stringify({ codeFontSize: 13, theme: "light" }),
+        "@otto:app-settings", // OTTO(storage)
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}"),
+          codeFontSize: 13,
+          theme: "light",
+        }),
       );
       localStorage.setItem(
-        "@paseo:changes-preferences",
+        "@otto:changes-preferences",
         JSON.stringify({ inlineDiff: true, layout: "unified" }),
       );
     });

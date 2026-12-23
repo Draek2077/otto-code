@@ -2,23 +2,23 @@ import { expect, type Page } from "@playwright/test";
 import { gotoAppShell, openSettings } from "./app";
 
 /**
- * Poses as the desktop app so Settings shows its update controls. The bridge
- * keeps the desktop settings in memory and answers the Nightly confirmation
- * with `confirmNightly`.
+ * OTTO(updates): poses as the desktop app so Settings shows its update controls. The bridge
+ * keeps the desktop settings in memory and answers the Beta confirmation
+ * with `confirmBeta`.
  */
 export async function openDesktopUpdateSettings(
   page: Page,
   {
-    confirmNightly = true,
+    confirmBeta = true,
     releaseChannel = "stable",
-  }: { confirmNightly?: boolean; releaseChannel?: string } = {},
+  }: { confirmBeta?: boolean; releaseChannel?: string } = {},
 ): Promise<void> {
   const serverId = process.env.E2E_SERVER_ID;
   if (!serverId) {
     throw new Error("E2E_SERVER_ID is not set");
   }
   await page.addInitScript(
-    (input: { serverId: string; confirmNightly: boolean; releaseChannel: string }) => {
+    (input: { serverId: string; confirmBeta: boolean; releaseChannel: string }) => {
       const state = {
         settings: {
           releaseChannel: input.releaseChannel,
@@ -61,14 +61,14 @@ export async function openDesktopUpdateSettings(
         dialog: {
           ask: async (message: string) => {
             state.questions.push(message);
-            return input.confirmNightly;
+            return input.confirmBeta;
           },
         },
         getPendingOpenProject: async () => null,
         events: { on: async () => () => undefined },
       };
     },
-    { serverId, confirmNightly, releaseChannel },
+    { serverId, confirmBeta, releaseChannel },
   );
   await gotoAppShell(page);
   await openSettings(page);
@@ -82,11 +82,11 @@ export function releaseChannelRow(page: Page) {
   return page.getByTestId("settings-release-channel");
 }
 
-export async function chooseReleaseChannel(page: Page, label: "Stable" | "Nightly") {
+export async function chooseReleaseChannel(page: Page, label: "Stable" | "Beta") {
   await releaseChannelRow(page).getByRole("button", { name: label, exact: true }).click();
 }
 
-export async function nightlyQuestions(page: Page): Promise<string[]> {
+export async function betaQuestions(page: Page): Promise<string[]> {
   return page.evaluate(
     () =>
       (window as unknown as { __desktopUpdates: { questions: string[] } }).__desktopUpdates

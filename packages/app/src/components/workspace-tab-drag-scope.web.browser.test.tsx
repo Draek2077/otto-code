@@ -1,7 +1,9 @@
 import React, { act } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SplitDropZone } from "./split-drop-zone";
+import { useWorkspaceTabDrag } from "./workspace-tab-drag-context";
 import {
   clearResidentBrowserWebviewsForTests,
   presentBrowserWebview,
@@ -10,6 +12,14 @@ import { WorkspaceTabDragScope } from "./workspace-tab-drag-scope.web";
 import { workspaceRef } from "@/workspace/ref";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+vi.mock("@/screens/workspace/workspace-tab-presentation", () => ({
+  WorkspaceTabPresentationResolver: ({
+    children,
+  }: {
+    children: (tab: { label: string }) => React.ReactNode;
+  }) => children({ label: "Tab" }),
+  WorkspaceTabIcon: () => null,
+}));
 
 const TAB_DRAG_DATA = { kind: "workspace-tab", paneId: "pane-a", tabId: "tab-a" };
 const NO_TABS: never[] = [];
@@ -74,10 +84,10 @@ function presentBrowser(): HTMLElement {
   return webview.parentElement;
 }
 
-function pointer(target: EventTarget, type: string, x: number) {
+function pointer(target: EventTarget, type: string, x: number, y = 5) {
   act(() => {
     target.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, clientX: x, clientY: 5 }),
+      new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, clientX: x, clientY: y }),
     );
   });
 }
@@ -88,6 +98,63 @@ function startDrag() {
   pointer(tab, "pointerdown", 5);
   pointer(document, "pointermove", 40);
 }
+
+// OTTO(workspace-tabs): the vertical rail sits to the left of its split target.
+const paneStyle = { position: "fixed", left: 330, top: 0, width: 400, height: 300 } as const;
+function PaneBody() {
+  const { activeDragTabId, dropPreview } = useWorkspaceTabDrag();
+  return (
+    <div style={paneStyle}>
+      <SplitDropZone paneId="pane-a" active={Boolean(activeDragTabId)} preview={dropPreview} />
+    </div>
+  );
+}
+
+it("previews and splits a single tab on the left edge beside its vertical rail", async () => {
+  const onSplitPane = vi.fn();
+  act(() => {
+    root?.render(
+      <WorkspaceTabDragScope
+        layout={null}
+        explorerSidebarPaneId={null}
+        allowCrossPane
+        workspace={workspaceRef("server-a", "workspace-a")}
+        uiTabs={[{ tabId: "tab-a", target: { kind: "agent", agentId: "agent-a" }, createdAt: 0 }]}
+        onMoveTabToPane={noop}
+        onReorderTabsInPane={noop}
+        onSplitPane={onSplitPane}
+      >
+        <DraggableTab />
+        <PaneBody />
+      </WorkspaceTabDragScope>,
+    );
+  });
+  const tab = container?.querySelector<HTMLElement>('[data-testid="tab"]');
+  if (!tab) throw new Error("Expected a draggable tab");
+  Object.assign(tab.style, {
+    position: "fixed",
+    top: "0px",
+    left: "4px",
+    width: "326px",
+    height: "32px",
+  });
+  pointer(tab, "pointerdown", 167);
+  pointer(document, "pointermove", 180);
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  pointer(document, "pointermove", 325, 120);
+  pointer(document, "pointermove", 345, 125);
+  pointer(document, "pointermove", 355, 130);
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-testid="split-drop-preview"]')).not.toBeNull(),
+  );
+  pointer(document, "pointerup", 355, 130);
+  expect(onSplitPane).toHaveBeenCalledWith({
+    tabId: "tab-a",
+    targetPaneId: "pane-a",
+    position: "left",
+  });
+});
 
 describe("workspace tab drag over browser surfaces", () => {
   it("keeps the pointer until the tab is dropped", () => {

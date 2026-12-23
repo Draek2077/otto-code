@@ -95,6 +95,20 @@ async function expectPlaceCards(page: Page, places: string[]) {
   }
 }
 
+// OTTO(sidebar): stock installs have bundled header actions and Brain in More.
+// Wait for the contributions before checking ordering or the number of arrows.
+async function expectPhonePlaces(page: Page) {
+  await expectPlaceCards(page, ["plugins", "more"]);
+  await expect(
+    placeCard(page, "plugins").getByTestId(
+      "sidebar-nav-item-plugin:otto-project-knowledge:knowledge",
+    ),
+  ).toBeVisible();
+  await expect(
+    placeCard(page, "more").getByTestId("sidebar-nav-item-plugin:otto-brain:brain"),
+  ).toBeVisible();
+}
+
 /** A workspace on a phone has no tab bar, so wait for the menu button instead. */
 async function gotoWorkspace(page: Page, workspaceId: string) {
   await page.goto(buildHostWorkspaceRoute(getServerId(), workspaceId));
@@ -139,15 +153,17 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     await page.setViewportSize(PHONE);
     await page.addInitScript(() => {
       localStorage.setItem(
-        "@paseo:app-settings",
+        "@otto:app-settings",
         JSON.stringify({
+          ...JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}"),
           sidebarNavItems: [{ key: "schedules", visible: false }],
           sidebarFooterItems: [{ key: "usage", visible: false }],
         }),
       );
     });
     await openSidebarSettings(page);
-    await expectPlaceCards(page, []);
+    await expectPhonePlaces(page);
+    await expect(placeCard(page, "more").getByTestId(/^sidebar-nav-move-/)).toHaveCount(0);
     await qaScreenshot(page, "phone-stock-settings");
 
     await openPhoneSidebar(page, workspaceId);
@@ -160,23 +176,24 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
 
     await page.setViewportSize(DESKTOP);
     await openSidebarSettings(page);
-    await expectPlaceCards(page, ["footer"]);
+    await expectPlaceCards(page, ["header", "footer"]);
     await qaScreenshot(page, "desktop-stock-settings");
 
     // Crossing the width class switches the page with the sidebar, without a reload.
     await page.setViewportSize(PHONE);
-    await expectPlaceCards(page, []);
+    await expectPhonePlaces(page);
   });
 
-  test("one header plugin adds a Plugins card", async ({ page }) => {
+  test("one header plugin joins the bundled shortcuts on the Plugins card", async ({ page }) => {
     cleanups.push(await installPlugins([INBOX]));
     await page.setViewportSize(PHONE);
     await gotoWorkspace(page, workspaceId);
     await approveClientPluginsInUi(page, [INBOX]);
     await openSidebarSettings(page);
-    await expectPlaceCards(page, ["plugins"]);
-    // One pill has nothing to reorder, so its row has no arrows.
-    await expect(placeCard(page, "plugins").getByTestId(/^sidebar-nav-move-/)).toHaveCount(0);
+    await expectPhonePlaces(page);
+    const row = placeCard(page, "plugins").getByTestId(`sidebar-nav-item-plugin:${INBOX}:inbox`);
+    await expect(row).toBeVisible();
+    await expect(row.getByTestId(/^sidebar-nav-move-/)).toHaveCount(2);
     await qaScreenshot(page, "phone-one-plugin-settings");
     await openPhoneSidebar(page, workspaceId);
     await expect(pill(page, INBOX, "inbox")).toBeVisible();
@@ -191,26 +208,27 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     await gotoWorkspace(page, workspaceId);
     await approveClientPluginsInUi(page, [INBOX, DEPLOYS]);
     await openSidebarSettings(page);
-    await expectPlaceCards(page, ["plugins", "more"]);
+    await expectPhonePlaces(page);
     const plugins = placeCard(page, "plugins");
     const inboxKey = `plugin:${INBOX}:inbox`;
     const deploysKey = `plugin:${DEPLOYS}:deploys`;
-    const firstKey = (await plugins
-      .getByTestId(/^sidebar-nav-item-/)
-      .first()
-      .getAttribute("data-testid"))!.replace("sidebar-nav-item-", "");
+    const fixtures = plugins.getByTestId(/^sidebar-nav-item-plugin:places-(inbox|deploys):/);
+    await expect(fixtures).toHaveCount(2);
+    const firstKey = (await fixtures.first().getAttribute("data-testid"))!.replace(
+      "sidebar-nav-item-",
+      "",
+    );
     const secondKey = firstKey === inboxKey ? deploysKey : inboxKey;
-    await expect(plugins.getByTestId(`sidebar-nav-move-up-${firstKey}`)).toBeDisabled();
+    await expect(plugins.getByTestId(/^sidebar-nav-move-up-/).first()).toBeDisabled();
+    await expect(plugins.getByTestId(`sidebar-nav-move-up-${secondKey}`)).toBeEnabled();
     const more = placeCard(page, "more");
     await expect(more.getByTestId(`sidebar-nav-item-plugin:${DEPLOYS}:linear`)).toBeVisible();
-    await expect(more.getByTestId(/^sidebar-nav-move-/)).toHaveCount(0);
+    await expect(more.getByTestId(/^sidebar-nav-move-/)).toHaveCount(4);
+    await expect(more.getByTestId(/^sidebar-nav-move-down-/).last()).toBeDisabled();
     await qaScreenshot(page, "phone-two-plus-one-settings");
 
     await plugins.getByTestId(`sidebar-nav-move-up-${secondKey}`).click();
-    await expect(plugins.getByTestId(/^sidebar-nav-item-/).first()).toHaveAttribute(
-      "data-testid",
-      `sidebar-nav-item-${secondKey}`,
-    );
+    await expect(fixtures.first()).toHaveAttribute("data-testid", `sidebar-nav-item-${secondKey}`);
     await qaScreenshot(page, "phone-two-plus-one-settings-moved");
 
     await openPhoneSidebar(page, workspaceId);

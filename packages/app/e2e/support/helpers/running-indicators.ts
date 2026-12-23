@@ -1,20 +1,12 @@
-import { writeFile } from "node:fs/promises";
+// OTTO(chat): exercise the same visible activity indicators as the shipped app.
 import { expect, type Locator, type Page } from "@playwright/test";
-import {
-  SYNCED_LOADER_DOT_COUNT,
-  getSyncedLoaderDotOpacity,
-} from "../../../src/components/synced-loader/state";
 import { expectComposerVisible } from "./composer";
 import { openAgentRoute, seedMockAgentWorkspace, type MockAgentWorkspace } from "./mock-agent";
 
 const HELD_TOOL_CALL_PROMPT = "Hold a running shell tool call for 600000ms.";
 
 export function workingLoader(page: Page): Locator {
-  return page.getByTestId("synced-loader").filter({ visible: true });
-}
-
-function loaderDots(page: Page): Locator {
-  return page.getByTestId("synced-loader-dot").filter({ visible: true });
+  return page.getByTestId("turn-working-spinner").filter({ visible: true });
 }
 
 export function statusRings(page: Page): Locator {
@@ -26,7 +18,7 @@ export function runningToolCall(page: Page): Locator {
 }
 
 /**
- * Opens an agent whose turn is one running tool call and nothing else: the six-dot loader, the
+ * Opens an agent whose turn is one running tool call and nothing else: the two-orbit working spinner, the
  * tool-call label shimmer and the status rings are all on screen, and nothing streams.
  */
 export async function openQuietRunningTurn(page: Page): Promise<MockAgentWorkspace> {
@@ -85,45 +77,52 @@ export async function openIdleChatBesideRunningAgent(page: Page): Promise<{
   }
 }
 
-/** Every angle the first visible status ring's quarter is seen at over the window, in degrees. */
-export async function recordRingAngles(page: Page, windowMs: number): Promise<number[]> {
-  return statusRings(page)
-    .first()
-    .evaluate(
-      (ring, sampleWindowMs) =>
-        new Promise<number[]>((resolve, reject) => {
-          const turning = document
-            .getAnimations()
-            .map((animation) => animation.effect)
-            .filter((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect)
-            .find((effect) => effect.target && ring.contains(effect.target));
-          const quarter = turning?.target;
-          if (!quarter) {
-            reject(new Error("The status ring is not turning"));
+/** Every angle the first visible status ring's slower orbit is seen at over the window, in degrees. */
+export async function recordRingAngles(
+  page: Page,
+  windowMs: number,
+  indicator = statusRings(page),
+): Promise<number[]> {
+  return indicator.first().evaluate(
+    (ring, sampleWindowMs) =>
+      new Promise<number[]>((resolve, reject) => {
+        const turning = document
+          .getAnimations()
+          .map((animation) => animation.effect)
+          .filter((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect)
+          .find(
+            (effect) =>
+              effect.target &&
+              ring.contains(effect.target) &&
+              effect.getKeyframes().some((frame) => frame.transform === "rotate(720deg)"),
+          );
+        const orbit = turning?.target;
+        if (!orbit) {
+          reject(new Error("The status ring is not turning"));
+          return;
+        }
+        const angles = new Set<number>();
+        const startedAt = performance.now();
+        const sample = () => {
+          const { a, b } = new DOMMatrixReadOnly(getComputedStyle(orbit).transform);
+          const degrees = (Math.atan2(b, a) * 180) / Math.PI;
+          angles.add(Math.round(((degrees + 360) % 360) * 100) / 100);
+          if (performance.now() - startedAt >= sampleWindowMs) {
+            resolve([...angles].sort((first, second) => first - second));
             return;
           }
-          const angles = new Set<number>();
-          const startedAt = performance.now();
-          const sample = () => {
-            const { a, b } = new DOMMatrixReadOnly(getComputedStyle(quarter).transform);
-            const degrees = (Math.atan2(b, a) * 180) / Math.PI;
-            angles.add(Math.round(((degrees + 360) % 360) * 100) / 100);
-            if (performance.now() - startedAt >= sampleWindowMs) {
-              resolve([...angles].sort((first, second) => first - second));
-              return;
-            }
-            requestAnimationFrame(sample);
-          };
-          sample();
-        }),
-      windowMs,
-    );
+          requestAnimationFrame(sample);
+        };
+        sample();
+      }),
+    windowMs,
+  );
 }
 
 export interface IndicatorTurnovers {
   /** Frames sampled, one per animation frame. */
   frames: number;
-  /** The frames on which the ring's quarter moved. */
+  /** The frames on which the ring's orbit moved. */
   ring: number[];
   /** The frames on which the tool-call shimmer's band moved. */
   shimmer: number[];
@@ -149,10 +148,16 @@ export async function recordIndicatorTurnovers(
             .getAnimations()
             .map((animation) => animation.effect)
             .filter((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect)
-            .find((effect) => effect.target && root?.contains(effect.target))?.target;
-        const quarter = movingTarget(ringRoot);
+            .find(
+              (effect) =>
+                effect.target &&
+                root?.contains(effect.target) &&
+                (root !== ringRoot ||
+                  effect.getKeyframes().some((frame) => frame.transform === "rotate(720deg)")),
+            )?.target;
+        const orbit = movingTarget(ringRoot);
         const band = movingTarget(shimmerRoot);
-        if (!quarter || !band) {
+        if (!orbit || !band) {
           reject(new Error("The status ring and the shimmer are not both moving"));
           return;
         }
@@ -164,10 +169,10 @@ export async function recordIndicatorTurnovers(
           shimmerOffsets: [],
         };
         const offsets = new Set<number>();
-        let previous = { ring: read(quarter), shimmer: read(band) };
+        let previous = { ring: read(orbit), shimmer: read(band) };
         const startedAt = performance.now();
         const sample = () => {
-          const current = { ring: read(quarter), shimmer: read(band) };
+          const current = { ring: read(orbit), shimmer: read(band) };
           turnovers.frames += 1;
           if (current.ring !== previous.ring) turnovers.ring.push(turnovers.frames);
           if (current.shimmer !== previous.shimmer) turnovers.shimmer.push(turnovers.frames);
@@ -183,69 +188,6 @@ export async function recordIndicatorTurnovers(
         requestAnimationFrame(sample);
       }),
     { ring, shimmer, sampleWindowMs: windowMs },
-  );
-}
-
-/** The loader's current step, or null while the dots are between two readable states. */
-export async function readLoaderStep(page: Page): Promise<number | null> {
-  const opacities = await loaderDots(page).evaluateAll((dots) =>
-    dots.map((dot) => Number.parseFloat(getComputedStyle(dot).opacity)),
-  );
-  if (opacities.length !== SYNCED_LOADER_DOT_COUNT) {
-    throw new Error(`Expected ${SYNCED_LOADER_DOT_COUNT} loader dots, found ${opacities.length}`);
-  }
-  for (let step = 0; step < SYNCED_LOADER_DOT_COUNT; step += 1) {
-    const matches = opacities.every(
-      (opacity, dot) => Math.abs(opacity - getSyncedLoaderDotOpacity(step, dot)) < 0.005,
-    );
-    if (matches) {
-      return step;
-    }
-  }
-  return null;
-}
-
-export interface LoaderStepChange {
-  step: number;
-  atMs: number;
-}
-
-/** Every step change the loader shows over the window, timestamped on the page's clock. */
-export async function recordLoaderStepChanges(
-  page: Page,
-  windowMs: number,
-): Promise<LoaderStepChange[]> {
-  const states = Array.from({ length: SYNCED_LOADER_DOT_COUNT }, (_, step) =>
-    Array.from({ length: SYNCED_LOADER_DOT_COUNT }, (__, dot) =>
-      getSyncedLoaderDotOpacity(step, dot),
-    ),
-  );
-  return loaderDots(page).evaluateAll(
-    (dots, input) =>
-      new Promise<LoaderStepChange[]>((resolve) => {
-        const readStep = () => {
-          const opacities = dots.map((dot) => Number.parseFloat(getComputedStyle(dot).opacity));
-          return input.states.findIndex((state) =>
-            state.every((opacity, dot) => Math.abs(opacity - opacities[dot]) < 0.005),
-          );
-        };
-        const changes: LoaderStepChange[] = [];
-        const startedAt = performance.now();
-        const sample = () => {
-          const atMs = performance.now() - startedAt;
-          const step = readStep();
-          if (step !== -1 && step !== changes.at(-1)?.step) {
-            changes.push({ step, atMs });
-          }
-          if (atMs >= input.windowMs) {
-            resolve(changes);
-            return;
-          }
-          requestAnimationFrame(sample);
-        };
-        sample();
-      }),
-    { states, windowMs },
   );
 }
 
@@ -308,27 +250,4 @@ export async function freezeAnimationsAt(page: Page, progress: number): Promise<
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, progress);
-}
-
-/** Saves one image of the loader for each of its steps, named by step. */
-export async function captureLoaderSteps(
-  page: Page,
-  pathForStep: (step: number) => string,
-): Promise<number[]> {
-  const loader = workingLoader(page);
-  const captured = new Set<number>();
-  for (let attempt = 0; attempt < 200 && captured.size < SYNCED_LOADER_DOT_COUNT; attempt += 1) {
-    const before = await readLoaderStep(page);
-    if (before === null || captured.has(before)) {
-      continue;
-    }
-    const image = await loader.screenshot();
-    // The step can turn over mid-capture; only an image bracketed by one step is that step.
-    if ((await readLoaderStep(page)) !== before) {
-      continue;
-    }
-    await writeFile(pathForStep(before), image);
-    captured.add(before);
-  }
-  return [...captured].sort((a, b) => a - b);
 }

@@ -2057,8 +2057,8 @@ export const en = {
           title: "Take your agents with you",
           description:
             "The fully featured native mobile app allows you to control any Otto computer from your phone",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "Web app",
         },
       },
     },

@@ -1,3 +1,4 @@
+import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -214,12 +215,13 @@ export async function openAppWithBranchAndDiffColumns(
   input: { serverId: string; port: number },
 ): Promise<void> {
   const nowIso = new Date().toISOString();
+  await seedFixturePlugins(page, [input.serverId]);
   await page.addInitScript(
     ({ host, preferences, settings }) => {
-      localStorage.setItem("@paseo:e2e", "1");
-      localStorage.setItem("@paseo:daemon-registry", JSON.stringify([host]));
-      localStorage.setItem("@paseo:settings", JSON.stringify(settings));
-      localStorage.setItem("@paseo:create-agent-preferences", JSON.stringify(preferences));
+      localStorage.setItem("@otto:e2e", "1");
+      localStorage.setItem("@otto:daemon-registry", JSON.stringify([host]));
+      localStorage.setItem("@otto:settings", JSON.stringify(settings));
+      localStorage.setItem("@otto:create-agent-preferences", JSON.stringify(preferences));
     },
     {
       host: buildSeededHost({

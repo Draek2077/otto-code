@@ -63,8 +63,12 @@ export async function recordContextWindowFrames(
     };
     recorder.__contextWindowFrames = [];
     recorder.__contextWindowRecording = true;
-    const findCard = () =>
-      document.querySelector<HTMLElement>('[data-testid="context-window-details"]');
+    // The outer popup owns the anchored edge. The inner padding and border
+    // scale on entry, and the menu pre-measures off-screen before it is painted.
+    const findCard = () => {
+      const popup = document.querySelector<HTMLElement>('[data-testid="context-window-popup"]');
+      return popup && popup.getBoundingClientRect().bottom > 0 ? popup : null;
+    };
     const read = (card: HTMLElement | null): ContextWindowFrame => ({
       mounted: card !== null,
       bottom: card?.getBoundingClientRect().bottom ?? null,
@@ -154,7 +158,12 @@ export async function recordTabSwitchFrames(
     const snapshot = () => {
       const cards = Array.from(
         document.querySelectorAll<HTMLElement>('[data-testid="context-window-details"]'),
-      ).map((card) => card.innerText);
+      ).map(
+        (card) =>
+          card
+            .querySelector('[data-testid="context-window-progress"]')
+            ?.getAttribute("aria-valuetext") ?? "",
+      );
       state.frames.push({ activeTab: readActiveTab(), cards });
     };
     const channel = new MessageChannel();

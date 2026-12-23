@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { buildSettingsSectionRoute } from "@/utils/host-routes";
 import { identityForeground, type IdentityColorName } from "@/styles/identity-colors";
 import { openSettings } from "./app";
-import { ottoBuiltinPlugins } from "../../../../server/src/server/otto/builtin-plugins"; // OTTO(plugins)
+import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { buildSeededHost } from "./daemon-registry";
 import { expectAppRoute } from "./route-assertions";
 import { clickSettingsBackToWorkspace, openClientHostSettings } from "./settings";
@@ -77,24 +77,6 @@ export async function addOfflineHostsAndReload(
   );
 
   await page.reload();
-}
-
-// OTTO(plugins): only the explicitly provisioned loopback fixtures receive
-// the shipped plugin decisions. Never replace a decision a test has changed.
-async function seedFixturePlugins(page: Page, serverIds: string[]) {
-  await page.evaluate(
-    ({ ids, plugins }) => {
-      const key = "@otto:plugin-execution-approvals";
-      const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
-      for (const id of ids) {
-        if (!Object.hasOwn(saved, id)) {
-          saved[id] = Object.fromEntries(plugins.map((plugin) => [plugin, "approved"]));
-        }
-      }
-      localStorage.setItem(key, JSON.stringify(saved));
-    },
-    { ids: serverIds, plugins: ottoBuiltinPlugins },
-  );
 }
 
 export async function addConnectedHostAndReload(

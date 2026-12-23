@@ -2050,8 +2050,8 @@ export const ja: TranslationResources = {
           title: "エージェントを持ち歩く",
           description:
             "フル機能のネイティブモバイルアプリで、スマートフォンからどの Otto コンピューターでも操作できます",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "ウェブアプリ",
         },
       },
     },

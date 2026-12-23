@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { PanelIconProps } from "@/panels/panel-registry";
 import type { ComponentType } from "react";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { StatusWaitingRing } from "@/components/status-ring/waiting";
 import { ChatSpinner } from "./spinner";
 import { ChatStatusIcon } from "./status-icon";
 import { isAttentionBucket } from "./status";
@@ -38,6 +39,12 @@ export const ChatTabIcon = memo(function ChatTabIcon({
           glowB={spinnerColors?.glowB}
           testID="otto-chat-tab-spinner"
         />
+      </View>
+    );
+  else if (bucket === "waiting")
+    content = (
+      <View accessibilityLabel="Agent waiting">
+        <StatusWaitingRing />
       </View>
     );
   else if (isAttentionBucket(bucket)) content = <ChatStatusIcon bucket={bucket} size={size} />;

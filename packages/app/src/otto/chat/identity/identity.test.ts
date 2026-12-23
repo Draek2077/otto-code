@@ -51,14 +51,25 @@ describe("released Otto chat identity", () => {
     expect(motionFrame("wobble", 350).scaleY).toBeCloseTo(0.955);
     expect(motionFrame("wobble", 1750)).toEqual(motionFrame("wobble", 350));
   });
+  it("shares thirty compositor steps a second between both orbits and the wobble", () => {
+    for (const kind of ["spin-a", "spin-b"] as const) {
+      const orbit = motionKeyframes(kind);
+      expect(orbit.frames[0].easing).toBe("steps(168)");
+      expect(orbit.timing.duration).toBe(5600);
+    }
+    const wobble = motionKeyframes("wobble");
+    expect(wobble.frames).toHaveLength(43);
+    expect(wobble.frames[21]).toMatchObject({ offset: 0.5, easing: "step-end" });
+  });
   it("keeps the notify halo at the released pulse bounds", () => {
     expect(motionFrame("halo", 0)).toMatchObject({ opacity: 0.68, scaleX: 0.9 });
     expect(motionFrame("halo", 1500)).toMatchObject({ opacity: 1, scaleX: 1 });
     expect(motionFrame("halo", 3000)).toEqual(motionFrame("halo", 0));
-    expect(motionKeyframes("halo").timing).toMatchObject({
-      duration: 1500,
-      direction: "alternate",
-    });
+    const pulse = motionKeyframes("halo");
+    expect(pulse.timing.duration).toBe(3000);
+    expect(pulse.frames[0].opacity).toBe(0.68);
+    expect(pulse.frames[45].opacity).toBe(1);
+    expect(pulse.frames[90].opacity).toBe(0.68);
   });
   it("uses the released default theme pairs without modifying the base themes", () => {
     expect(chatSpinnerColors("light")).toEqual({ glowA: "#c69700", glowB: "#0d8ede" });

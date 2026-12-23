@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { getE2EDaemonPort } from "./daemon-port";
+import { seedFixturePlugins } from "./otto-fixture-plugins";
 import { getServerId } from "./server-id";
 import { waitForWorkspaceTabsVisible } from "./workspace-tabs";
 import { buildHostAgentDetailRoute, buildHostWorkspaceRoute } from "@/utils/host-routes";
@@ -129,12 +130,19 @@ export async function primeAdditionalPage(page: Page): Promise<void> {
   const seedNonce = randomUUID();
   const { daemon, preferences } = buildSeededStoragePayload();
 
-  await page.route(/:(6767)\b/, (route) => route.abort());
-  await page.routeWebSocket(/:(6767)\b/, async (ws) => {
-    await ws.close({ code: 1008, reason: "Blocked connection to localhost:6767 during e2e." });
+  // OTTO(test-host): secondary pages do not inherit the primary page's routes.
+  const reservedDaemons = /:(?:6767|6768|6868|6788)\b/;
+  await page.route(reservedDaemons, (route) => route.abort());
+  await page.routeWebSocket(reservedDaemons, async (ws) => {
+    await ws.close({
+      code: 1008,
+      reason: "Blocked connection to a non-fixture daemon during e2e.",
+    });
   });
+  await seedFixturePlugins(page, [daemon.serverId]);
   await page.addInitScript(
     ({ daemon: seededDaemon, preferences: seededPreferences, seedNonce: nonce }) => {
+      if (window.top !== window) return;
       const disableOnceKey = "@otto:e2e-disable-default-seed-once";
       const disableValue = localStorage.getItem(disableOnceKey);
       if (disableValue) {
@@ -149,6 +157,12 @@ export async function primeAdditionalPage(page: Page): Promise<void> {
       localStorage.setItem("@otto:daemon-registry", JSON.stringify([seededDaemon]));
       localStorage.removeItem("@otto:settings");
       localStorage.setItem("@otto:create-agent-preferences", JSON.stringify(seededPreferences));
+      if (!localStorage.getItem("@otto:onboarding")) {
+        localStorage.setItem(
+          "@otto:onboarding",
+          JSON.stringify({ completedAt: new Date(0).toISOString() }),
+        );
+      }
     },
     { daemon, preferences, seedNonce },
   );
@@ -160,7 +174,16 @@ export async function resetSeededPageState(page: Page): Promise<void> {
   await page.goto("/");
   await page.evaluate(
     ({ daemon: seededDaemon, preferences: seededPreferences }) => {
-      localStorage.clear();
+      // A reset of workspace state must not revoke host decisions in another
+      // page of the same context or restart onboarding over the test.
+      const keep = new Set([
+        "@otto:onboarding",
+        "@otto:plugin-execution-approvals",
+        "@otto:app-settings",
+      ]);
+      for (const key of Object.keys(localStorage)) {
+        if (!keep.has(key)) localStorage.removeItem(key);
+      }
       localStorage.setItem("@otto:e2e", "1");
       localStorage.setItem("@otto:daemon-registry", JSON.stringify([seededDaemon]));
       localStorage.setItem("@otto:create-agent-preferences", JSON.stringify(seededPreferences));

@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback, useEffect, type ReactElement } from "react";
 import { View, Text } from "react-native";
 import { useIsFocused } from "expo-router/react-navigation";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { router } from "expo-router";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
@@ -32,12 +33,14 @@ const HistorySpinner = withUnistyles(LoadingSpinner, (theme) => ({ color: theme.
 function SessionHostErrorsBanner({
   errors,
   t,
+  compact,
 }: {
   errors: AgentHistoryHostError[];
   t: TFunction;
+  compact: boolean;
 }): ReactElement {
   return (
-    <View style={styles.errorsBannerWrap}>
+    <View style={[styles.errorsBannerWrap, compact && styles.compactGutter]}>
       <View style={styles.errorsBanner} testID="sessions-host-errors">
         {errors.map((error) => (
           <Text key={error.serverId} style={styles.errorsBannerText}>
@@ -73,6 +76,7 @@ export function SessionsScreen() {
 }
 
 function SessionsScreenContent() {
+  const compact = useIsCompactFormFactor();
   const { t } = useTranslation();
   const importSession = useImportSession();
   const hosts = useHosts();
@@ -163,7 +167,7 @@ function SessionsScreenContent() {
     <View style={styles.container}>
       <MenuHeader title={t("sessions.title")} />
       {showFilterRow ? (
-        <View style={styles.filterContainer}>
+        <View style={[styles.filterContainer, compact && styles.compactGutter]}>
           {toolbar}
           {isSearchSupported ? (
             <SearchField
@@ -177,7 +181,9 @@ function SessionsScreenContent() {
           ) : null}
         </View>
       ) : null}
-      {hostErrors.length > 0 ? <SessionHostErrorsBanner errors={hostErrors} t={t} /> : null}
+      {hostErrors.length > 0 ? (
+        <SessionHostErrorsBanner errors={hostErrors} t={t} compact={compact} />
+      ) : null}
       {isInitialLoad ? (
         <View style={styles.loadingContainer}>
           <HistorySpinner size="large" />
@@ -230,13 +236,11 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     backgroundColor: theme.colors.surface0,
   },
+  compactGutter: { paddingHorizontal: theme.spacing[3] },
   filterContainer: {
     // OTTO(history): scope and actions can wrap; search owns a full row.
     gap: theme.spacing[2],
-    paddingHorizontal: {
-      xs: theme.spacing[3],
-      md: theme.spacing[6],
-    },
+    paddingHorizontal: theme.spacing[6],
     paddingTop: theme.spacing[4],
   },
   emptyContainer: {
@@ -264,10 +268,7 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.base,
   },
   errorsBannerWrap: {
-    paddingHorizontal: {
-      xs: theme.spacing[3],
-      md: theme.spacing[6],
-    },
+    paddingHorizontal: theme.spacing[6],
     paddingTop: theme.spacing[3],
   },
   errorsBanner: {

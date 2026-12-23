@@ -124,7 +124,13 @@ describe("classifyHostBrowserRouting", () => {
       target: "tcp://10.0.0.5:6767",
     });
 
-    expect(extractBrowserProxyTarget("remote-ssh", remoteSsh)).toBe("ssh://devbox:2222");
+    // OTTO(identity): preserve an explicitly configured Paseo port while omitting Otto's default.
+    expect(extractBrowserProxyTarget("remote-ssh", remoteSsh)).toBe(
+      "ssh://devbox:2222?daemonPort=6767",
+    );
+    expect(extractBrowserProxyTarget("remote-ssh", { ...remoteSsh, daemonPort: 6868 })).toBe(
+      "ssh://devbox:2222",
+    );
 
     expect(extractBrowserProxyTarget("remote-relay", relayConn)).toBe(
       "relay://relay.paseo.sh:443/remote-relay?key=AAAA&ssl=true&security=protected",

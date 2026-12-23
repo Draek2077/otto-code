@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect, test, type Page } from "../support/fixtures";
 import { runWorkspaceActionFromCommandCenter } from "../support/helpers/command-center-workspace-actions";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { seedFixturePlugins } from "../support/helpers/otto-fixture-plugins";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { decodeWsTextFrame } from "../support/helpers/ws-frames";
 import {
@@ -216,6 +217,7 @@ test("MCP delegates to self and B and opens both qualified children in ordinary 
     });
   });
   try {
+    await seedFixturePlugins(page, [fleet.remote.serverId]);
     await openAgentRoute(page, {
       workspaceId: fleet.workspace.workspaceId,
       agentId: fleet.parent.id,
@@ -288,6 +290,7 @@ async function openFleetParentWithDirectB(
   page: Page,
   fleet: Awaited<ReturnType<typeof delegateFleetThroughMcp>>,
 ) {
+  await seedFixturePlugins(page, [fleet.remote.serverId]);
   await page.goto("/", { waitUntil: "commit" });
   const host = buildSeededHost({
     serverId: fleet.remote.serverId,

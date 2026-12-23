@@ -9,3 +9,4 @@
 export { OnboardingHost } from "./onboarding-host";
 export { useOpenOnboarding } from "./use-open-onboarding";
 export { useIsSetupDecisionPending } from "./use-setup-decision-pending";
+export { AfterSetup } from "./after-setup"; // OTTO(plugin-review)

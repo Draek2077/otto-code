@@ -2,7 +2,8 @@ import { test, expect } from "../support/fixtures";
 import { TerminalE2EHarness, withTerminalInApp } from "../support/helpers/terminal-dsl";
 import { waitForTerminalContent } from "../support/helpers/terminal-perf";
 
-const CODE_FONT = "monospace";
+// OTTO(terminal-fonts): the chosen face precedes the bundled symbol and generic fallbacks.
+const CODE_FONT = "Menlo";
 const INTERFACE_FONT = "serif";
 
 test("terminal text keeps the code font when an interface font is set", async ({ page }) => {
@@ -21,8 +22,9 @@ test("terminal text keeps the code font when an interface font is set", async ({
   });
   await page.addInitScript(
     (fonts) => {
-      const saved = JSON.parse(localStorage.getItem("@paseo:app-settings") ?? "{}");
-      localStorage.setItem("@paseo:app-settings", JSON.stringify({ ...saved, ...fonts }));
+      const key = "@otto:app-settings";
+      const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(key, JSON.stringify({ ...saved, ...fonts }));
     },
     { monoFontFamily: CODE_FONT, uiFontFamily: INTERFACE_FONT },
   );
@@ -43,7 +45,7 @@ test("terminal text keeps the code font when an interface font is set", async ({
       const rowFont = await page
         .locator(".xterm-rows")
         .evaluate((rows) => getComputedStyle(rows).fontFamily);
-      expect(rowFont).toBe(CODE_FONT);
+      expect(rowFont).toBe(`${CODE_FONT}, OttoNerdSymbols, monospace`);
     });
   } finally {
     await harness.cleanup();

@@ -6,6 +6,11 @@ import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { waitForWorkspaceTabsVisible } from "../support/helpers/workspace-tabs";
 
+import { unassignedRoster } from "../support/helpers/otto-provider-roster";
+
+// OTTO(profiles): exercise the mock selection without a starter Team overriding it.
+test.use({ e2eDaemonConfig: { daemon: unassignedRoster } });
+
 const DRAG_DISTANCE = -40;
 const TOLERANCE_PX = 2;
 

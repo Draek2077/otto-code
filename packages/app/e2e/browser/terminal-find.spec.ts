@@ -236,7 +236,10 @@ async function expectTerminalChords(page: Page, chords: TerminalChord[]) {
       // A printable sentinel proves delivery even for chords expected to send nothing.
       await input(page).pressSequentially("x");
       received += Buffer.from(chord.bytes + "x").toString("hex");
-      await expect.poll(() => getTerminalBufferText(page)).toContain(`BYTES:${received}:END`);
+      // OTTO(terminal): the full byte sequence can span more than one display row.
+      await expect
+        .poll(() => getTerminalBufferText(page, { joinWrappedLines: true }))
+        .toContain(`BYTES:${received}:END`);
     });
   }
   await recordTerminalEvidence("keyboard-bytes", await getTerminalBufferText(page));

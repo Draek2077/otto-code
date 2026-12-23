@@ -18,7 +18,7 @@ export interface UsageReportsFixture {
   pushReportUpdate(report: UsageReportEntry): void;
   /** Runs `action`, then waits until the app has received the agent's next usage scope. */
   untilUsageScopeChanges(agentId: string, action: () => Promise<unknown>): Promise<void>;
-  /** Waits until all forwarded daemon RPCs and pings on the intercepted socket have settled. */
+  /** Waits until forwarded short-lived daemon RPCs and pings on the socket have settled. */
   waitForSettledTransport(): Promise<void>;
 }
 
@@ -147,6 +147,19 @@ function createCounter() {
       return new Promise((resolve) => waiters.push({ count: target, resolve }));
     },
   };
+}
+
+// OTTO(usage): Brain renews this long poll every 20s. Still forward it, but
+// waiting for its completion before each clock jump can starve the Usage test.
+function shouldWaitForRequest(request: Record<string, unknown> | null, id: unknown): id is string {
+  return (
+    typeof id === "string" &&
+    !(
+      request?.type === "plugin.rpc.invoke.request" &&
+      request.pluginId === "otto-brain" &&
+      request.method === "brain.status.wait"
+    )
+  );
 }
 
 function trackUsageReportSubscriptionMessage(
@@ -321,7 +334,7 @@ export async function installUsageReportsFixture(
       if (envelope?.type === "ping") {
         socketPings += 1;
         inFlightPings += 1;
-      } else if (typeof requestId === "string") {
+      } else if (shouldWaitForRequest(request, requestId)) {
         socketRequestIds.add(requestId);
         inFlightRequests.add(requestId);
       }

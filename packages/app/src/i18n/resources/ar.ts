@@ -2051,8 +2051,8 @@ export const ar: TranslationResources = {
           title: "خذ وكلاءك معك",
           description:
             "يتيح لك تطبيق الجوال الأصلي كامل الميزات التحكم في أي كمبيوتر يعمل عليه Otto من هاتفك",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "تطبيق الويب",
         },
       },
     },

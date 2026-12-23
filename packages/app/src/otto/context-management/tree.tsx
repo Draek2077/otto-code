@@ -184,20 +184,22 @@ function SourceRow({
 }
 function SourceList({ children }: { children: ReactNode }) {
   const independent = React.useContext(IndependentContextTree);
-  return independent ? (
+  if (independent === null) return children;
+  return (
     <ScrollView
-      style={styles.page}
-      contentContainerStyle={styles.readingTreeContent}
-      testID="context-source-list"
+      scrollEnabled={independent}
+      style={independent ? styles.page : styles.readingSummary}
+      contentContainerStyle={independent ? styles.readingTreeContent : undefined}
+      testID={independent ? "context-source-list" : undefined}
     >
       {children}
     </ScrollView>
-  ) : (
-    children
   );
 }
 export function ContextTree(
   props: TreeProps & {
+    view: string;
+    onViewChange(view: string): void;
     selectedId?: string | null;
     memory?: ReactNode;
     compaction?: { disabled: boolean; open(): void };
@@ -216,7 +218,7 @@ export function ContextTree(
       (n) => n.costClass !== "referenced" || !linked.has(n.id) || parents.has(n.id),
     );
   }, [report]);
-  const [view, setView] = useState("context");
+  const { view, onViewChange: setView } = props;
   const options = useMemo(() => {
     const disabled = props.writeState.busy;
     const tabs = [{ value: "context", label: "Context", disabled }];
@@ -229,7 +231,7 @@ export function ContextTree(
       setView("context");
       onSelect(value);
     },
-    [onSelect],
+    [onSelect, setView],
   );
   return (
     <>

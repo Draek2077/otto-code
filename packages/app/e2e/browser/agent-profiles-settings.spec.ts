@@ -284,15 +284,14 @@ test.describe("Agent profiles settings", () => {
       await test.step("switching Settings sections asks before discarding an edited draft", async () => {
         await fillAgentProfileName(page, "Unsaved sidebar edit");
 
-        await switchSettingsSectionWithConfirm(page, "Tools & prompts", "dismiss");
+        // OTTO(settings): instructions live under Agents, so the destination is now Tools.
+        await switchSettingsSectionWithConfirm(page, "Tools", "dismiss");
         await expect(page.getByTestId("agent-profile-drawer")).toBeVisible();
         await expectAgentProfileNameDraft(page, "Unsaved sidebar edit");
 
-        await switchSettingsSectionWithConfirm(page, "Tools & prompts", "accept");
+        await switchSettingsSectionWithConfirm(page, "Tools", "accept");
         await expect(page.getByTestId("agent-profile-drawer")).toHaveCount(0, { timeout: 30_000 });
-        await expect(page.getByTestId("settings-detail-header-title")).toHaveText(
-          "Tools & prompts",
-        );
+        await expect(page.getByTestId("settings-detail-header-title")).toHaveText("Tools");
       });
 
       await test.step("confirming browser Back leaves Agent profiles and discards the draft", async () => {

@@ -38,8 +38,8 @@ test.describe("Worktree restore after daemon restart", () => {
 
   test.describe.configure({ retries: 0, timeout: 180_000 });
 
-  test.beforeEach(async () => {
-    daemon = await startIsolatedHostDaemon(serverId);
+  test.beforeEach(async ({ page }) => {
+    daemon = await startIsolatedHostDaemon(serverId, { pluginFixturePage: page }); // OTTO(plugins)
     client = await connectSeedClient({ port: daemon.port });
     worktreeClient = await connectNewWorkspaceDaemonClient({
       port: daemon.port,

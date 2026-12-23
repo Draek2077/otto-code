@@ -8,11 +8,13 @@ import { connectDaemonClient } from "./daemon-client-loader";
 import { openSettings } from "./app";
 import { openHostSection, openSettingsHost, seedSavedSettingsHosts } from "./settings";
 import type { IsolatedHostDaemon } from "./isolated-host-daemon";
+import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 
 export async function openDaemonOverview(page: Page, daemon: IsolatedHostDaemon) {
   await seedSavedSettingsHosts(page, [
     { serverId: daemon.serverId, label: "Lifecycle host", endpoint: `127.0.0.1:${daemon.port}` },
   ]);
+  await seedFixturePlugins(page, [daemon.serverId]);
   await page.reload();
   await openSettings(page);
   await openSettingsHost(page, daemon.serverId);

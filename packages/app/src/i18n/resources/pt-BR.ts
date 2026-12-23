@@ -2063,8 +2063,8 @@ export const ptBR: TranslationResources = {
           title: "Leve seus agentes com você",
           description:
             "O app móvel nativo completo permite controlar qualquer computador com Otto pelo seu celular",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "Aplicativo web",
         },
       },
     },

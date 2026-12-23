@@ -1,3 +1,4 @@
+// OTTO(chat): exercise the same visible activity indicators as the shipped app.
 import { test, expect } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { getServerId } from "../support/helpers/server-id";
@@ -19,23 +20,27 @@ async function terminalFontLoaded(page: Page) {
   );
 }
 
-async function clickTerminalDirectory(page: Page, testInfo: TestInfo) {
-  const point = await page.evaluate(() => {
+async function clickTerminalDirectory(page: Page, testInfo: TestInfo, directory: string) {
+  const point = await page.evaluate((pathText) => {
     const terminal = window.__paseoTerminal;
     const screen = terminal?.element?.querySelector(".xterm-screen");
     if (!terminal || !screen) throw new Error("Terminal renderer is unavailable");
     const rect = screen.getBoundingClientRect();
     const buffer = terminal.buffer.active;
     for (let row = buffer.viewportY; row < buffer.viewportY + terminal.rows; row++) {
-      const text = buffer.getLine(row)?.translateToString(true) ?? "";
-      const col = text.indexOf("config.d");
-      if (col >= 0)
+      const line = buffer.getLine(row);
+      if (!line || line.isWrapped) continue;
+      let text = line.translateToString(true);
+      for (let next = row + 1; buffer.getLine(next)?.isWrapped; next++) {
+        text += buffer.getLine(next)!.translateToString(true);
+      }
+      if (text === pathText)
         return {
-          x: rect.left + ((col + 1.5) * rect.width) / terminal.cols,
+          x: rect.left + (1.5 * rect.width) / terminal.cols,
           y: rect.top + ((row - buffer.viewportY + 0.5) * rect.height) / terminal.rows,
           text,
           row,
-          col,
+          col: 1,
           rows: terminal.rows,
           cols: terminal.cols,
           viewportY: buffer.viewportY,
@@ -43,7 +48,7 @@ async function clickTerminalDirectory(page: Page, testInfo: TestInfo) {
         };
     }
     throw new Error("Folder link was not visible in the terminal");
-  });
+  }, directory);
   await page.mouse.move(point.x, point.y);
   await writeFile(
     testInfo.outputPath("terminal-link-position.json"),
@@ -76,6 +81,7 @@ for (const compact of [false, true]) {
         | "invokePluginRpc"
         | "createTerminal"
         | "listTerminals"
+        | "killTerminal"
         | "captureTerminal"
       >
     >({ clientIdPrefix: "terminal-acceptance" });
@@ -140,6 +146,9 @@ for (const compact of [false, true]) {
       await expect
         .poll(async () => (await client.captureTerminal(dropId, { stripAnsi: true })).lines)
         .toContain(droppedPath);
+      // The compact shell retains inactive terminals. Retire the disposable
+      // drop fixture before reading the next terminal through the xterm probe.
+      await client.killTerminal(dropId);
       const directory = path.join(workspace.repoPath, "src/config.d");
       await mkdir(directory, { recursive: true });
       await writeFile(path.join(directory, "guide.md"), "# Terminal folder destination\n");
@@ -177,8 +186,10 @@ for (const compact of [false, true]) {
         )?.name,
       ).toBe("Stable terminal");
       await page.screenshot({ path: testInfo.outputPath("terminal-symbols.png") });
-      await expect.poll(() => getTerminalBufferText(page)).toContain("config.d");
-      await clickTerminalDirectory(page, testInfo);
+      await expect
+        .poll(() => getTerminalBufferText(page, { joinWrappedLines: true }))
+        .toContain(directory);
+      await clickTerminalDirectory(page, testInfo, directory);
       await expect(
         page.getByTestId("file-explorer-tree-scroll").getByText("guide.md", { exact: true }),
       ).toBeVisible();

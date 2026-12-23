@@ -98,9 +98,10 @@ it("renders a pending streaming link as a non-interactive link-styled span", () 
   expect(span?.style.overflowWrap).toBe("anywhere");
 });
 
-it("rewrites navigable paseo:// links to in-app web routes on browser web and keeps custom app schemes", () => {
+// OTTO(identity): only the registered app scheme resolves to an internal web route.
+it("rewrites navigable otto:// links to in-app web routes on browser web and keeps custom app schemes", () => {
   const internalAnchor = renderAnchor({
-    url: "paseo://h/srv-1/agent/agent-2",
+    url: "otto://h/srv-1/agent/agent-2",
     sourceType: "markdown",
   });
   expect(internalAnchor.getAttribute("href")).toBe("/h/srv-1/agent/agent-2");
@@ -115,11 +116,11 @@ it("rewrites navigable paseo:// links to in-app web routes on browser web and ke
 const BLOCKED_LINKS = [
   { url: "javascript:alert(1)", sourceType: "markdown" as const },
   { url: "ms-msdt:/id%20PCWDiagnostic", sourceType: "markdown" as const },
-  { url: "paseo://pair#offer=secret", sourceType: "markdown" as const },
-  { url: "paseo://app/chat", sourceType: "markdown" as const },
+  { url: "otto://pair#offer=secret", sourceType: "markdown" as const },
+  { url: "otto://app/chat", sourceType: "markdown" as const },
 ];
 
-it("renders blocked and unroutable paseo:// links as inert spans without an anchor", () => {
+it("renders blocked and unroutable otto:// links as inert spans without an anchor", () => {
   if (!Link) {
     throw new Error("Expected a web link renderer");
   }
@@ -211,16 +212,16 @@ describe("web Markdown link tooltips", () => {
     await expect.element(tooltip).not.toBeInTheDocument();
   });
 
-  it("shows destination tooltips for paseo:// and custom-scheme links", async () => {
+  it("shows destination tooltips for otto:// and custom-scheme links", async () => {
     renderMarkdownWithProviders(
-      "Open [worker](paseo://h/srv-1/agent/agent-2) or [editor](vscode://file/tmp/a.ts).",
+      "Open [worker](otto://h/srv-1/agent/agent-2) or [editor](vscode://file/tmp/a.ts).",
     );
 
     const tooltip = page.getByRole("tooltip");
 
     await page.getByRole("link", { name: "worker", exact: true }).hover();
     await expect.element(tooltip, { timeout: 2000 }).toBeVisible();
-    await expect.element(tooltip).toHaveTextContent("paseo://h/srv-1/agent/agent-2");
+    await expect.element(tooltip).toHaveTextContent("otto://h/srv-1/agent/agent-2");
 
     await page.getByRole("button", { name: "Before" }).hover();
     await expect.element(tooltip).not.toBeInTheDocument();

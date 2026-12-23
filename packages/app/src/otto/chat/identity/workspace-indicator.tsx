@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { StatusWaitingRing } from "@/components/status-ring/waiting";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import { ChatActivityRing } from "./activity-ring";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -25,13 +26,19 @@ export function WorkspaceActivityIndicator({
     [compact],
   );
   const dot = styles[bucket];
+  if (bucket === "waiting" && !loading)
+    return (
+      <View style={styles.slot} testID="workspace-status-indicator-waiting">
+        <StatusWaitingRing />
+      </View>
+    );
   if (hasActiveChat)
     return (
       <View
         style={styles.slot}
-        testID={`workspace-status-indicator-${loading ? "loading" : "running"}`}
+        testID={`workspace-status-indicator-${loading ? "loading" : bucket}`}
       >
-        <ChatActivityRing centerStyle={dot} />
+        <ChatActivityRing centerBucket={bucket} centerStyle={dot} />
       </View>
     );
   if (bucket === "done" && !reserveIdleSpace && !loading) return null;

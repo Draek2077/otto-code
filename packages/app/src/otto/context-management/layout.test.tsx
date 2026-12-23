@@ -237,6 +237,20 @@ it("keeps the source editor open when a desktop reader narrows and expands", asy
   await resize(frame, 900, 700);
   expect(screen.getByText("Save source")).toBeTruthy();
 });
+it("keeps the active Issues view mounted as write feedback changes the available height", async () => {
+  const { frame, split } = await standalone();
+  await resize(frame, 1198, 808);
+  await resize(split, 1166, 668);
+  await resize(screen.getByTestId("context-reading-controls"), 380, 360);
+  expect(screen.getByTestId("context-summary-splitter")).toBeTruthy();
+  const tabs = screen.getByTestId("context-view-tabs");
+  fireEvent.click(screen.getByText("Issues"));
+  await resize(split, 1166, 610);
+  expect(screen.queryByTestId("context-summary-splitter")).toBeNull();
+  expect(screen.getByTestId("context-view-tabs")).toBe(tabs);
+  await resize(split, 1166, 668);
+  expect(screen.getByTestId("context-view-tabs")).toBe(tabs);
+});
 it("does not put a divider through the controls when the CSS layout is taller than a capture", async () => {
   const { frame, split, sidebar } = await standalone();
   await resize(frame, 1198, 808);

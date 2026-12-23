@@ -531,6 +531,7 @@ test.describe("Settings sidebar navigation", () => {
   }) => {
     const password = "e2e uri password";
     const daemon = await startIsolatedHostDaemon("srv_e2e_uri_password_host", {
+      pluginFixturePage: page, // OTTO(plugins)
       environment: { ...process.env, PASEO_PASSWORD: password },
     });
     try {

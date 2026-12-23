@@ -304,8 +304,12 @@ test("reveals Thinking paragraph breaks with the next paragraph", async ({ page 
   const secondParagraph = "Diagnostic second paragraph.";
   await page.addInitScript(() => {
     localStorage.setItem(
-      "@paseo:app-settings",
-      JSON.stringify({ autoExpandReasoning: true, chatDisplay: "full" }),
+      "@otto:app-settings",
+      JSON.stringify({
+        autoExpandReasoning: true,
+        chatDisplay: "full",
+        groupConsecutiveActions: false,
+      }),
     );
   });
   const agent = await seedMockAgentWorkspace({

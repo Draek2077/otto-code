@@ -1,5 +1,5 @@
 /** App-owned graphics and operational surfaces behind the narrow built-in plugin bridge. */
-import { lazy, Suspense, useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -14,6 +14,8 @@ import { useAppVisible } from "@/hooks/use-app-visible";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppSettings, resolveContentMaxWidth } from "@/hooks/use-settings";
 import { DensityIcon } from "@/components/ui/density-icon";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { SidebarItemFrameContext } from "@/plugins/sidebar-items/frame";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { density } from "@/styles/density";
@@ -167,11 +169,27 @@ export function createBrainUiComponents({
   const ThemedIcon = withUnistyles(Icon, iconProps);
   function SidebarContent({ openScreen, currentScreen }: PluginSidebarItemProps) {
     const inHeader = useBrainHeaderPlacement();
+    const frame = useContext(SidebarItemFrameContext);
+    const menuIcon = useMemo(
+      () => <DensityIcon icon={ThemedIcon} size="sm" color="foregroundMuted" />,
+      [],
+    );
     const presentation = sidebarPresentation(useBrainUiSnapshot(screen.ui));
     // Use the surface-owned navigation so compact sidebar dismissal and host
     // selection follow the same path as every Paseo plugin row.
     const openBrain = useCallback(() => openScreen({ screenId: "brain" }), [openScreen]);
     if (!presentation.visible) return null;
+    if (frame?.presentation === "menu")
+      return (
+        <DropdownMenuItem
+          testID="otto-brain-sidebar"
+          leading={menuIcon}
+          onSelect={openBrain}
+          closeOnSelect={false}
+        >
+          {presentation.label}
+        </DropdownMenuItem>
+      );
     if (inHeader)
       return (
         <ToolbarButton

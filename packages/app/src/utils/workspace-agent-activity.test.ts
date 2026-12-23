@@ -80,6 +80,8 @@ describe("workspace agent activity index", () => {
         updatedAt: "2026-06-01T10:00:00Z",
         pendingPermissionCount: bucket === "needs_input" ? 1 : 0,
         status: bucket === "failed" ? "error" : "idle",
+        requiresAttention: bucket === "failed",
+        attentionReason: bucket === "failed" ? "error" : null,
       });
       const working = agent({
         id: "working",
@@ -401,6 +403,7 @@ describe("workspace agent activity index", () => {
     expect(next.get("workspace-a")).toEqual({
       agentId: "first",
       status: "running",
+      hasActiveChat: true,
       enteredAt: new Date("2026-06-01T10:01:00.000Z"),
     });
   });

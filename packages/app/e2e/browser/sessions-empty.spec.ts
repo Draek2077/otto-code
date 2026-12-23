@@ -8,7 +8,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 
 test("Sessions shows an empty placeholder when the host has no history", async ({ page }) => {
   const serverId = `srv_sessions_empty_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  const daemon = await startIsolatedHostDaemon(serverId);
+  const daemon = await startIsolatedHostDaemon(serverId, { pluginFixturePage: page });
   let workspace: Awaited<ReturnType<typeof seedWorkspace>> | null = null;
 
   try {
@@ -21,8 +21,8 @@ test("Sessions shows an empty placeholder when the host has no history", async (
       endpoint: `127.0.0.1:${daemon.port}`,
       nowIso: new Date().toISOString(),
     });
-    await page.route(/:(?:6767|6868)\b/, (route) => route.abort());
-    await page.routeWebSocket(/:(?:6767|6868)\b/, async (webSocket) => {
+    await page.route(/:(?:6767|6768|6868|6788)\b/, (route) => route.abort());
+    await page.routeWebSocket(/:(?:6767|6768|6868|6788)\b/, async (webSocket) => {
       await webSocket.close({ code: 1008, reason: "Blocked developer daemon during e2e." });
     });
     await page.addInitScript(

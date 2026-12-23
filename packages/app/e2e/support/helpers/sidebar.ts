@@ -14,6 +14,7 @@ async function openContextMenuAtRowPoint(
 ): Promise<ContextMenuAnchor> {
   const row = page.getByTestId(rowTestID);
   await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.scrollIntoViewIfNeeded();
   const bounds = await row.boundingBox();
   if (!bounds) throw new Error(`Could not measure ${rowTestID}`);
 

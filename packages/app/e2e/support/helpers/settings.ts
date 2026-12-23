@@ -71,6 +71,7 @@ type HostSection =
   | "agent-profiles"
   | "tools"
   | "projects"
+  | "metadata" // OTTO(settings)
   | "workspaces"
   | "voice"
   | "usage"

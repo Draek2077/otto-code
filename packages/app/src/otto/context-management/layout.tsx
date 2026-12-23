@@ -39,7 +39,7 @@ export function useContextLayout() {
   return { compact: compact || isBelow, measure };
 }
 
-export const IndependentContextTree = createContext(false);
+export const IndependentContextTree = createContext<boolean | null>(null);
 
 interface LayoutProps {
   compact: boolean;
@@ -160,14 +160,17 @@ function DesktopContextLayout({
         <CompactSettingsRows.Provider value>
           <View style={sidebarStyle} testID="context-reading-sidebar">
             {summaryPane}
-            {ratio !== null ? (
-              <IndependentContextTree.Provider value>{tree}</IndependentContextTree.Provider>
-            ) : (
-              <ScrollView style={styles.page} contentContainerStyle={styles.paneContent}>
-                {overview}
+            {/* Keep the tree and pending edit mounted when feedback changes the split height. */}
+            <ScrollView
+              style={styles.page}
+              scrollEnabled={ratio === null}
+              contentContainerStyle={ratio === null ? styles.paneContent : styles.page}
+            >
+              {ratio === null ? overview : null}
+              <IndependentContextTree.Provider value={ratio !== null}>
                 {tree}
-              </ScrollView>
-            )}
+              </IndependentContextTree.Provider>
+            </ScrollView>
           </View>
         </CompactSettingsRows.Provider>
         <ResizeHandle

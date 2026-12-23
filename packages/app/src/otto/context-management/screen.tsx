@@ -103,6 +103,8 @@ function ContextReportBody({
   const [windowTokens, setWindowTokens] = useState("200000");
   const [picked, setSelection] = useState<ContextSourceSelection | null>(null);
   const [notice, setNotice] = useState("");
+  // The report refetches when switching profiles. Keep the selected section in the workspace.
+  const [treeView, setTreeView] = useState("context");
   const [reviewEpoch, setReviewEpoch] = useState(0);
   const [writeModel, setWriteModel] = useState(() => new ContextEdgeEdit());
   const [sourceDrafts] = useState(() => new ContextSourceDrafts());
@@ -279,6 +281,8 @@ function ContextReportBody({
   const tree = readyReport ? (
     <ContextTree
       key={reviewEpoch}
+      view={memory || treeView !== "memory" ? treeView : "context"}
+      onViewChange={setTreeView}
       compaction={compact ? undefined : compaction}
       selectedId={selection?.nodeId}
       memory={memory}

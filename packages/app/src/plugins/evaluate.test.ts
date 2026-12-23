@@ -409,10 +409,31 @@ describe("evaluatePluginClientBundle", () => {
       evaluatePluginClientBundle(
         "example",
         bundle(
-          `plugin.addSidebarFooterItem({ id: "main", title: "Main", icon: "MissingFeatureIcon", Component() { return null; } });`,
+          `plugin.addSidebarFooterItem({ id: "main", title: "Main", icon: " ", Component() { return null; } });`,
         ),
       ),
-    ).toThrow("MissingFeatureIcon");
+    ).toThrow("Sidebar item main has no icon");
+  });
+
+  // OTTO(sidebar-icons): a newer plugin can reference a glyph this client lacks.
+  it("warns and retains a usable sidebar item for an unknown Lucide icon", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const plugin = evaluatePluginClientBundle(
+        "example",
+        bundle(
+          `plugin.addSidebarFooterItem({ id: "main", title: "Main", icon: "MissingFeatureIcon", Component() { return null; } });`,
+        ),
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('unknown Lucide icon "MissingFeatureIcon"'),
+      );
+      expect(plugin.sidebarItems.footer).toMatchObject([
+        { id: "main", icon: "MissingFeatureIcon", Component: expect.any(Function) },
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("collects workspace row badge items and rejects duplicate and malformed ones", () => {

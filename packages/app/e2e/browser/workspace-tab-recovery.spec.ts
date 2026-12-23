@@ -75,28 +75,24 @@ async function measureNewTabLauncherBoxes(page: Page) {
   await expect(panel).toBeVisible({ timeout: 15_000 });
   const launchers = panel.getByTestId("workspace-new-tab-launchers");
   const rows = launchers.locator('[data-new-tab-launcher-row="true"]');
-  const count = await rows.count();
-  expect(count).toBeGreaterThanOrEqual(3);
-  const result: Array<{
-    testId: string | null;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }> = [];
-  for (let index = 0; index < count; index += 1) {
-    const row = rows.nth(index);
-    const box = await row.boundingBox();
-    if (!box) throw new Error(`Launcher row at index ${index} not laid out`);
-    result.push({
-      testId: await row.getAttribute("data-testid"),
-      x: Math.round(box.x),
-      y: Math.round(box.y),
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-    });
-  }
-  return result;
+  // OTTO(recovery): the host supplies both plugin launchers and terminal profiles
+  // asynchronously. Measure the complete catalog in one layout pass.
+  await expect(
+    launchers.getByTestId("workspace-new-tab-plugin:otto-visualizer:visualizer"),
+  ).toBeVisible();
+  await expect(launchers.getByTestId("workspace-new-tab-edit-terminal-profiles")).toBeVisible();
+  return rows.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        testId: element.getAttribute("data-testid"),
+        x: Math.round(box.x),
+        y: Math.round(box.y),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      };
+    }),
+  );
 }
 
 test.describe("tab recovery", () => {
@@ -262,7 +258,10 @@ test.describe("tab recovery", () => {
 
       const panel = page.getByTestId("workspace-new-tab-panel").filter({ visible: true });
       await expect(panel.getByText("Archived agents", { exact: true })).toHaveCount(0);
-      const baseline = await measureNewTabLauncherBoxes(page);
+      const measureLaunchers = () => measureNewTabLauncherBoxes(page);
+      const baseline = await measureLaunchers();
+      expect(baseline.length).toBeGreaterThanOrEqual(3);
+      expect(baseline.every((box) => box.width > 0 && box.height > 0)).toBe(true);
 
       await test.step("2 archived agents render 2 rows without Show all and 0px shift", async () => {
         await seedArchivedAgents(workspace.client, {
@@ -277,7 +276,7 @@ test.describe("tab recovery", () => {
         );
         await expect(archivedRows).toHaveCount(2, { timeout: 15_000 });
         await expect(panel.getByTestId("workspace-new-tab-archived-show-all")).toHaveCount(0);
-        expect(await measureNewTabLauncherBoxes(page)).toEqual(baseline);
+        await expect.poll(measureLaunchers).toEqual(baseline);
       });
 
       await test.step("25 archived agents cap at 3 rows with Show all and 0px shift", async () => {
@@ -295,7 +294,12 @@ test.describe("tab recovery", () => {
         await expect(archivedRows).toHaveCount(3, { timeout: 15_000 });
         const showAll = panel.getByTestId("workspace-new-tab-archived-show-all");
         await expect(showAll).toBeVisible();
-        expect(await measureNewTabLauncherBoxes(page)).toEqual(baseline);
+        await expect.poll(measureLaunchers).toEqual(baseline);
+        // Otto's extra launcher rows put this group below the fold at 800px.
+        // Confirm that all three archived rows and Show all are reachable together.
+        await archivedRows.nth(2).scrollIntoViewIfNeeded();
+        await expect(showAll).toBeInViewport({ ratio: 1 });
+        await expect(archivedRows.first()).toBeInViewport({ ratio: 1 });
         const thirdRowBox = await archivedRows.nth(2).boundingBox();
         expect(thirdRowBox).not.toBeNull();
         expect(thirdRowBox!.y + thirdRowBox!.height).toBeLessThanOrEqual(800);

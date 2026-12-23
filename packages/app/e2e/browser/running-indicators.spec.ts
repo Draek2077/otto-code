@@ -1,3 +1,4 @@
+// OTTO(chat): exercise the same visible activity indicators as the shipped app.
 import { writeFile } from "node:fs/promises";
 import { test, expect } from "../support/fixtures";
 import {
@@ -6,15 +7,12 @@ import {
   resetReactRenders,
 } from "../support/helpers/react-renders";
 import {
-  captureLoaderSteps,
   freezeAnimationsAt,
   openIdleChatBesideRunningAgent,
   openQuietRunningTurn,
   readAnimatingTargets,
-  readLoaderStep,
   readRunningAnimations,
   recordIndicatorTurnovers,
-  recordLoaderStepChanges,
   recordRingAngles,
   runningToolCall,
   statusRings,
@@ -24,7 +22,7 @@ import { measureSteadyStateActivity } from "../support/helpers/steady-state-acti
 import { setTabVisibility } from "../support/helpers/workspace-ui";
 
 /**
- * A running turn that is otherwise quiet shows three animated indicators: the six-dot loader, the
+ * A running turn that is otherwise quiet shows three animated indicators: the two-orbit working spinner, the
  * tool-call label shimmer and the status rings. None of them may cost main-thread work: the
  * browser's compositor carries them, so the page neither runs script, restyles nor repaints to
  * keep them moving.
@@ -45,14 +43,13 @@ const PAINTS_PER_SECOND_BUDGET = 4;
 // The elapsed counter's repaint reports the whole viewport as its clip once a second. Sixty
 // indicator frames a second repainted seventy viewports' worth.
 const PAINTED_VIEWPORTS_PER_SECOND_BUDGET = 4;
-const LOADER_PERIOD_MS = 950;
-const LOADER_STEP_MS = LOADER_PERIOD_MS / 6;
-const STATUS_RING_PERIOD_MS = 900;
-const STATUS_RING_STEPS = 27;
+// Two rotations in 5.6 seconds, each with 84 steps, on the same frame grid as the shimmer.
+const ORBIT_PERIOD_MS = 2800;
+const ORBIT_STEPS = 84;
 // Thirty ring positions a second, plus the few frames a second the rest of the page draws. A ring
 // that turns with the display draws sixty or more.
 const RING_ONLY_FRAMES_PER_SECOND_BUDGET = 36;
-// Thirty ring and shimmer positions a second, the loader's six, and the few frames a second the
+// Thirty ring and shimmer positions a second, the spinner, and the few frames a second the
 // rest of the page draws. A shimmer that moves with the display draws sixty or more, and one whose
 // steps fall between the ring's draws up to sixty.
 const RUNNING_TURN_FRAMES_PER_SECOND_BUDGET = 42;
@@ -63,10 +60,21 @@ const SHIMMER_MAX_STEPS = 69;
 
 // React renders these once when the indicator appears. Rendering again while the turn is quiet
 // means the animation is being driven through React.
-const INDICATOR_COMPONENTS = /SyncedLoader|StatusRing|Shimmer|ExpandableBadge|WorkingIndicator/;
+const INDICATOR_COMPONENTS =
+  /ChatSpinner|ChatActivityRing|MotionLayer|Shimmer|ExpandableBadge|WorkingIndicator/;
 
 function indicatorRenders(renders: Record<string, number>): string[] {
   return Object.keys(renders).filter((name) => INDICATOR_COMPONENTS.test(name));
+}
+
+function expectSteppedOrbit(angles: number[]) {
+  const stepDegrees = 360 / ORBIT_STEPS;
+  const offStep = angles.filter(
+    (angle) => Math.abs(angle - Math.round(angle / stepDegrees) * stepDegrees) > 0.05,
+  );
+  expect.soft(offStep).toEqual([]);
+  expect.soft(angles.length).toBeGreaterThan(ORBIT_STEPS / 2);
+  expect.soft(angles.length).toBeLessThanOrEqual(ORBIT_STEPS);
 }
 
 test.describe("Running indicators", () => {
@@ -83,8 +91,8 @@ test.describe("Running indicators", () => {
       });
       const renders = await readReactRenders(page);
       const animations = await readRunningAnimations(page);
-      const stepChanges = await recordLoaderStepChanges(page, 3_000);
-      const evidence = { activity, renders, animations, stepChanges };
+      const spinnerAngles = await recordRingAngles(page, ORBIT_PERIOD_MS * 2, workingLoader(page));
+      const evidence = { activity, renders, animations, spinnerAngles };
       await writeFile(testInfo.outputPath("evidence.json"), JSON.stringify(evidence, null, 2));
 
       expect
@@ -100,24 +108,20 @@ test.describe("Running indicators", () => {
         .toBeLessThan(MAIN_THREAD_COMMITS_PER_SECOND_BUDGET);
       expect.soft(indicatorRenders(renders)).toEqual([]);
 
-      // The cadence is part of the design: six even steps in 950 ms, in order.
-      const steps = stepChanges.slice(1);
-      expect.soft(steps.length).toBeGreaterThan(12);
-      for (let index = 1; index < steps.length; index += 1) {
-        expect.soft(steps[index].step).toBe((steps[index - 1].step + 1) % 6);
-      }
-      const measuredStepMs = (steps.at(-1)!.atMs - steps[0].atMs) / (steps.length - 1);
-      expect.soft(Math.abs(measuredStepMs - LOADER_STEP_MS)).toBeLessThan(8);
-
-      const ringAnimations = animations.filter((animation) => animation.target === "status-ring");
-      expect.soft(ringAnimations.length).toBeGreaterThan(0);
-      for (const ring of ringAnimations) {
-        expect.soft(ring).toMatchObject({
-          durationMs: STATUS_RING_PERIOD_MS,
-          easing: "linear",
-          iterations: Number.POSITIVE_INFINITY,
-          properties: ["transform"],
-        });
+      expectSteppedOrbit(spinnerAngles);
+      for (const target of ["turn-working-spinner", "status-ring"]) {
+        const layers = animations.filter((animation) => animation.target === target);
+        expect.soft(layers.filter((layer) => layer.durationMs === 1400).length).toBeGreaterThan(0);
+        expect
+          .soft(layers.filter((layer) => layer.durationMs === ORBIT_PERIOD_MS * 2).length)
+          .toBeGreaterThanOrEqual(2);
+        for (const ring of layers) {
+          expect.soft(ring).toMatchObject({
+            easing: "linear",
+            iterations: Number.POSITIVE_INFINITY,
+            properties: ["transform"],
+          });
+        }
       }
     } finally {
       await agent.cleanup();
@@ -142,7 +146,7 @@ test.describe("Running indicators", () => {
         page,
         windowMs: SAMPLE_WINDOW_MS,
       });
-      const angles = await recordRingAngles(page, STATUS_RING_PERIOD_MS * 3);
+      const angles = await recordRingAngles(page, ORBIT_PERIOD_MS * 2);
       await writeFile(
         testInfo.outputPath("evidence.json"),
         JSON.stringify({ animating, activity, angles }, null, 2),
@@ -152,15 +156,7 @@ test.describe("Running indicators", () => {
         .soft(activity.compositorFramesPerSecond)
         .toBeLessThan(RING_ONLY_FRAMES_PER_SECOND_BUDGET);
 
-      // The cadence is part of the design: the quarter is only ever at one of its even steps.
-      const stepDegrees = 360 / STATUS_RING_STEPS;
-      const offStep = angles.filter((angle) => {
-        const stepsAlong = angle / stepDegrees;
-        return Math.abs(stepsAlong - Math.round(stepsAlong)) * stepDegrees > 0.05;
-      });
-      expect.soft(offStep).toEqual([]);
-      expect.soft(angles.length).toBeGreaterThan(STATUS_RING_STEPS / 2);
-      expect.soft(angles.length).toBeLessThanOrEqual(STATUS_RING_STEPS);
+      expectSteppedOrbit(angles);
     } finally {
       await scene.cleanup();
     }
@@ -229,7 +225,7 @@ test.describe("Running indicators", () => {
         .screenshot({ path: testInfo.outputPath("status-ring.png") });
 
       expect.soft(animations).toEqual([]);
-      expect.soft(await readLoaderStep(page)).toBe(0);
+      await expect(workingLoader(page).locator("div").first()).toHaveCSS("transform", "none");
       expect
         .soft(activity.animationFrameCallbacksPerSecond)
         .toBeLessThan(ANIMATION_FRAME_CALLBACKS_PER_SECOND_BUDGET);
@@ -249,14 +245,14 @@ test.describe("Running indicators", () => {
     try {
       const everyIndicator = expect.arrayContaining([
         "status-ring",
-        "synced-loader-dot",
+        "turn-working-spinner",
         "label-shimmer",
       ]);
       await expect.poll(() => readAnimatingTargets(page)).toEqual(everyIndicator);
 
       await setTabVisibility(page, "hidden");
       await expect.poll(() => readAnimatingTargets(page)).toEqual([]);
-      expect(await readLoaderStep(page)).toBe(0);
+      await expect(workingLoader(page).locator("div").first()).toHaveCSS("transform", "none");
 
       await setTabVisibility(page, "visible");
       await expect.poll(() => readAnimatingTargets(page)).toEqual(everyIndicator);
@@ -273,14 +269,12 @@ test.describe("Running indicators", () => {
     );
     const agent = await openQuietRunningTurn(page);
     try {
-      const capturedSteps = await captureLoaderSteps(page, (step) =>
-        testInfo.outputPath(`loader-step-${step}.png`),
-      );
-      expect(capturedSteps).toEqual([0, 1, 2, 3, 4, 5]);
-
       for (const progress of [0, 0.13, 0.31, 0.5, 0.77, 0.94]) {
         await freezeAnimationsAt(page, progress);
         const label = String(Math.round(progress * 100)).padStart(2, "0");
+        await workingLoader(page).screenshot({
+          path: testInfo.outputPath("spinner-" + label + ".png"),
+        });
         await runningToolCall(page).screenshot({
           path: testInfo.outputPath(`tool-call-${label}.png`),
         });

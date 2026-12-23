@@ -1,3 +1,4 @@
+import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import { addProjectFlow, addProjectFlowInput, expectAddProjectTab } from "./add-
 import { connectDaemonClient } from "./daemon-client-loader";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { startIsolatedHostDaemon, type IsolatedHostDaemonOptions } from "./isolated-host-daemon";
+import { openSettingsSection } from "./settings";
 
 /** Points a fresh browser profile at one host, with no first-run record and no app settings. */
 export async function openAppAsNewUser(
@@ -23,15 +25,17 @@ export async function openAppAsNewUser(
     endpoint: `127.0.0.1:${host.port}`,
     nowIso: new Date().toISOString(),
   });
-  await page.route(/:6767\b/, (route) => route.abort());
-  await page.routeWebSocket(/:6767\b/, async (webSocket) => {
+  await page.route(/:(?:6767|6768|6868|6788)\b/, (route) => route.abort());
+  await page.routeWebSocket(/:(?:6767|6768|6868|6788)\b/, async (webSocket) => {
     await webSocket.close({ code: 1008, reason: "Blocked developer daemon during e2e." });
   });
+  await seedFixturePlugins(page, [host.serverId]);
   await page.addInitScript(
     ({ registryHost, preferences }) => {
-      localStorage.setItem("@paseo:e2e", "1");
-      localStorage.setItem("@paseo:daemon-registry", JSON.stringify([registryHost]));
-      localStorage.setItem("@paseo:create-agent-preferences", JSON.stringify(preferences));
+      if (window.top !== window) return;
+      localStorage.setItem("@otto:e2e", "1");
+      localStorage.setItem("@otto:daemon-registry", JSON.stringify([registryHost]));
+      localStorage.setItem("@otto:create-agent-preferences", JSON.stringify(preferences));
     },
     { registryHost: seededHost, preferences: buildCreateAgentPreferences() },
   );
@@ -134,6 +138,7 @@ export async function addProjectFromSetup(page: Page, projectPath: string): Prom
 
 export async function showSetupAgainFromSettings(page: Page): Promise<void> {
   await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
+  await openSettingsSection(page, "general");
   await page.getByRole("button", { name: "Show", exact: true }).click();
 }
 
@@ -145,7 +150,7 @@ export function paseoToolsSwitch(scope: Page | Locator): Locator {
   return scope.getByRole("switch", { name: "Enable tools", exact: true });
 }
 
-/** Whether the host gives its agents Paseo tools, read from the host itself. */
+/** Whether the host gives its agents Otto tools, read from the host itself. */
 export async function hostGivesAgentsPaseoTools(host: { port: number }): Promise<boolean> {
   const client = await connectDaemonClient<
     Pick<InternalDaemonClient, "connect" | "close" | "getDaemonConfig">
@@ -235,7 +240,16 @@ export async function startSetupHost(
   const home = await mkdtemp(path.join(tmpdir(), "paseo-onboarding-home-"));
   const daemon = await startIsolatedHostDaemon(serverId, {
     config: claudeOnlyConfig({ withBrokenProvider: options.withBrokenProvider ?? false }),
-    environment: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: claudeConfigDir },
+    // OTTO(test-host): skill targets use os.homedir(), which reads USERPROFILE
+    // on Windows. Keep the provider config roots inside the fixture as well.
+    environment: {
+      NODE_ENV: "development",
+      HOME: home,
+      USERPROFILE: home,
+      CODEX_HOME: path.join(home, ".codex"),
+      XDG_CONFIG_HOME: path.join(home, ".config"),
+      CLAUDE_CONFIG_DIR: claudeConfigDir,
+    },
     mutableRelay: options.mutableRelay,
   });
   return {
@@ -288,6 +302,9 @@ function claudeOnlyConfig(options: { withBrokenProvider: boolean }) {
         omp: { enabled: false },
         opencode: { enabled: false },
         pi: { enabled: false },
+        antigravity: { enabled: false },
+        hoplite: { enabled: false },
+        muse: { enabled: false },
         ...(options.withBrokenProvider ? brokenProvider : {}),
       },
     },

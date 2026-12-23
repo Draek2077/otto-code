@@ -195,15 +195,28 @@ test("Change theme sub-list filters, switches themes across Dark, Light, and Pur
       await expect(searchInput).toHaveValue("");
       await expect(searchInput).toBeFocused();
 
+      // OTTO(themes): exercise every built-in palette by its visible label.
       for (const themeName of [
         "System",
         "Light",
         "Dark",
-        "Zinc",
-        "Midnight",
-        "Claude",
-        "Ghostty",
+        "Daylight",
+        "Meadow",
+        "Terracotta",
+        "Horizon",
+        "Powder",
+        "Sherbet",
+        "Ivory",
+        "Twilight",
+        "Evergreen",
+        "Graphite",
+        "Nightfall",
+        "Ember",
+        "Slate",
+        "Nikus",
         "Pure black",
+        "Neotokyo",
+        "Obsidian",
       ]) {
         await expect(panel.getByRole("button", { name: themeName, exact: true })).toBeVisible();
       }

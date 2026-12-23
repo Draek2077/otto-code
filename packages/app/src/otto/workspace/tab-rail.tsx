@@ -14,6 +14,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import Svg, { Path } from "react-native-svg";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { HEADER_INNER_HEIGHT, WORKSPACE_SECONDARY_HEADER_HEIGHT } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { useSettings, persistAppSettings } from "@/hooks/use-settings";
@@ -238,7 +239,7 @@ export function WorkspaceDesktopTabsRail({
             style={s.splitter}
           />
         </GestureDetector>
-        <View style={s.header}>{children[0]}</View>
+        <TitlebarDragSurface style={s.header}>{children[0]}</TitlebarDragSurface>
         <ScrollView
           ref={scroll}
           style={s.scroll}

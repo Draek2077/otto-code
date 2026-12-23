@@ -635,7 +635,11 @@ for (const theme of ["light", "dark"] as const) {
       const slowSource = gate();
       usage.answerNext({ stream: [slowSource.promise, onWorkLogin(claude!)] });
       const closedEarly = await pressContextWindowMeter(page);
-      await expect(closedEarly.getByText("Loading usage...", { exact: true })).toBeVisible();
+      // OTTO(usage-popup): this reopen still belongs to the work login. Keep
+      // its cached report visible until the outstanding request is abandoned.
+      await expect.poll(() => usage.agentRequests()).toHaveLength(3);
+      await expect(usageCard(closedEarly, "claude:work").getByText(LOGIN_EXPIRED)).toBeVisible();
+      await expect(closedEarly.getByText("Loading usage...", { exact: true })).toHaveCount(0);
       await closeContextWindowPopup(page);
 
       await usage.resumeAgent(agent);
@@ -883,6 +887,13 @@ test("Find remains available after dismissing context details", async ({ page, a
   await expect(page.getByRole("textbox", { name: "Find in pane", exact: true })).toBeFocused();
 });
 
+async function expectContextReading(card: Locator, reading: string): Promise<void> {
+  const progress = card.getByRole("progressbar", { name: "Context window usage", exact: true });
+  await expect(progress).toHaveCount(1);
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveAttribute("aria-valuetext", reading);
+}
+
 test("switching agent tabs closes an open context window popup", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize(DESKTOP);
@@ -909,14 +920,14 @@ test("switching agent tabs closes an open context window popup", async ({ page }
     await expect(firstTab).toHaveAttribute("aria-selected", "true");
     await expect(secondTab).toBeVisible();
     await expect(
-      page.getByRole("img", { name: "Context window 25% used", exact: true }),
+      page.getByRole("button", { name: "Context window 25% used", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Warm the second tab so both agent chats remain mounted in the retained tab deck.
     await page.keyboard.press("Alt+Shift+BracketRight");
     await expect(secondTab).toHaveAttribute("aria-selected", "true");
     await expect(
-      page.getByRole("img", { name: "Context window 50% used", exact: true }),
+      page.getByRole("button", { name: "Context window 50% used", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Alt+Shift+BracketLeft");
     await expect(firstTab).toHaveAttribute("aria-selected", "true");
@@ -924,7 +935,7 @@ test("switching agent tabs closes an open context window popup", async ({ page }
     await test.step("switching away while pointing at the open card closes it before the next tab paints", async () => {
       const recording = await recordTabSwitchFrames(page, { firstTabTestId, secondTabTestId });
       const firstCard = await pressContextWindowMeter(page, "Context window 25% used");
-      await expect(firstCard.getByText("25% used", { exact: true })).toBeVisible();
+      await expectContextReading(firstCard, "25% used");
       await moveOntoContextWindowDetails(page, firstCard);
       await recording.waitForUsage("first", "25% used");
 
@@ -934,8 +945,7 @@ test("switching agent tabs closes an open context window popup", async ({ page }
 
       const secondCard = await pressContextWindowMeter(page, "Context window 50% used");
       await expect(contextWindowDetails(page)).toHaveCount(1);
-      await expect(secondCard.getByText("50% used", { exact: true })).toBeVisible();
-      await expect(secondCard.getByText("25% used", { exact: true })).toHaveCount(0);
+      await expectContextReading(secondCard, "50% used");
       await recording.waitForUsage("second", "50% used");
       await qaScreenshot(page, "hover-card-switched-tabs");
       const frames = await recording.stop();
@@ -947,21 +957,20 @@ test("switching agent tabs closes an open context window popup", async ({ page }
       await closeContextWindowPopup(page);
     });
 
-    await test.step("switching tabs with the pointer kept over the meter replaces the card without overlap", async () => {
+    await test.step("switching tabs under the pointer closes the old card until the next press", async () => {
       await page.keyboard.press("Alt+Shift+BracketLeft");
       await expect(firstTab).toHaveAttribute("aria-selected", "true");
       const recording = await recordTabSwitchFrames(page, { firstTabTestId, secondTabTestId });
       const firstCard = await pressContextWindowMeter(page, "Context window 25% used");
-      await expect(firstCard.getByText("25% used", { exact: true })).toBeVisible();
+      await expectContextReading(firstCard, "25% used");
       await recording.waitForUsage("first", "25% used");
 
       await page.keyboard.press("Alt+Shift+BracketRight");
       await expect(secondTab).toHaveAttribute("aria-selected", "true");
+      await expect(contextWindowDetails(page)).toHaveCount(0);
+      const secondCard = await pressContextWindowMeter(page, "Context window 50% used");
       await expect(contextWindowDetails(page)).toHaveCount(1);
-      await expect(contextWindowDetails(page).getByText("50% used", { exact: true })).toBeVisible();
-      await expect(contextWindowDetails(page).getByText("25% used", { exact: true })).toHaveCount(
-        0,
-      );
+      await expectContextReading(secondCard, "50% used");
       await recording.waitForUsage("second", "50% used");
       const frames = await recording.stop();
       await closeContextWindowPopup(page);
@@ -980,8 +989,9 @@ test("switching agent tabs closes an open context window popup", async ({ page }
         exact: true,
       });
       await firstTrigger.focus();
-      await expect(contextWindowDetails(page)).toHaveCount(1);
-      await expect(contextWindowDetails(page).getByText("25% used", { exact: true })).toBeVisible();
+      await expect(contextWindowDetails(page)).toHaveCount(0);
+      await firstTrigger.press("Enter");
+      await expectContextReading(contextWindowDetails(page), "25% used");
 
       await page.keyboard.press("Alt+Shift+BracketRight");
       await expect(secondTab).toHaveAttribute("aria-selected", "true");
@@ -992,6 +1002,8 @@ test("switching agent tabs closes an open context window popup", async ({ page }
       await expect(contextWindowDetails(page)).toHaveCount(0);
 
       await firstTrigger.focus();
+      await expect(contextWindowDetails(page)).toHaveCount(0);
+      await firstTrigger.press("Enter");
       await expect(contextWindowDetails(page)).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(contextWindowDetails(page)).toHaveCount(0);
@@ -999,7 +1011,7 @@ test("switching agent tabs closes an open context window popup", async ({ page }
 
       await firstTrigger.press("Enter");
       await expect(contextWindowDetails(page)).toHaveCount(1);
-      await expect(contextWindowDetails(page).getByText("25% used", { exact: true })).toBeVisible();
+      await expectContextReading(contextWindowDetails(page), "25% used");
       await page.keyboard.press("Escape");
       await expect(contextWindowDetails(page)).toHaveCount(0);
       await expect(firstTrigger).toBeFocused();
@@ -1037,11 +1049,11 @@ test("switching agent tabs during dismissal closes the popup and keeps it closed
     await page.keyboard.press("Alt+Shift+BracketRight");
     await expect(secondTab).toHaveAttribute("aria-selected", "true");
     await expect(
-      page.getByRole("img", { name: "Context window 50% used", exact: true }),
+      page.getByRole("button", { name: "Context window 50% used", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const secondCard = await pressContextWindowMeter(page, "Context window 50% used");
-    await expect(secondCard.getByText("50% used", { exact: true })).toBeVisible();
+    await expectContextReading(secondCard, "50% used");
 
     // The installed clock advances between protocol calls; pause well ahead of round-trip latency.
     const now = await page.evaluate(() => Date.now());
@@ -1158,7 +1170,7 @@ test("context details paint above two browser panes", async ({ page, agent }) =>
   await openAgentWithUsage(page, agent);
   const gap = await presentBrowsersAroundTrigger(
     page,
-    page.getByRole("img", { name: /^Context window/ }),
+    page.getByRole("button", { name: /^Context window \d+% used$/ }),
   );
   const details = await pressContextWindowMeter(page);
   await expectCardAboveBrowsers(details, gap);

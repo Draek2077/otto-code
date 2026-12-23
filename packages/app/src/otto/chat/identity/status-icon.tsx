@@ -1,8 +1,7 @@
 import { memo, useId, useMemo } from "react";
 import { View } from "react-native";
 import Svg, { SvgXml, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-import { useRetainedPanelActive } from "@/components/retained-panel";
-import { useAppVisible } from "@/hooks/use-app-visible";
+import { useIndicatorMotion } from "@/components/indicator-motion";
 import { CHAT_STATUS_ARTWORK } from "./artwork";
 import { MotionLayer } from "./motion-layer";
 import { statusGlyph, statusGlyphColor, statusLabel, type AttentionBucket } from "./status";
@@ -25,8 +24,7 @@ export const ChatStatusIcon = memo(function ChatStatusIcon({
   bucket: AttentionBucket;
   size: number;
 }) {
-  const retained = useRetainedPanelActive();
-  const visible = useAppVisible();
+  const active = useIndicatorMotion() === "moving";
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const color = statusGlyphColor(bucket);
   const extent = size * 1.75;
@@ -35,7 +33,7 @@ export const ChatStatusIcon = memo(function ChatStatusIcon({
   return (
     <View style={container} accessibilityLabel={label}>
       <View style={overlay} pointerEvents="none">
-        <MotionLayer kind="halo" active={retained && visible} style={halo}>
+        <MotionLayer kind="halo" active={active} style={halo}>
           <Svg width={extent} height={extent}>
             <Defs>
               <RadialGradient id={id} cx="50%" cy="50%" r="50%">

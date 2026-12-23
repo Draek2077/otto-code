@@ -93,7 +93,7 @@ test.describe("Destructive confirmations for running work", () => {
       expect(cancelMessage).toContain("1 workspace");
       expect(cancelMessage).toContain("1 agent");
       expect(cancelMessage).toContain("close terminals");
-      expect(cancelMessage).toContain("remove Paseo worktrees");
+      expect(cancelMessage).toContain("remove Otto worktrees"); // OTTO(identity)
       expect(cancelMessage).toContain("Your project folder will not be changed.");
       expect(cancelMessage).toContain(
         "1 running agent will be stopped (Undo cannot resume a stopped turn)",

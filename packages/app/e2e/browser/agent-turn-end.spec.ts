@@ -469,6 +469,8 @@ test("footer timing fits the chat column and swapping labels keeps controls in p
   page,
   agent,
 }) => {
+  // OTTO(tabs): allow room for the widest sample alongside the vertical tab rail.
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await openAgentRoute(page, agent);
   await expectFooterWithinWidth(page, 140);
   await expectFooterWithinWidth(page, 150);

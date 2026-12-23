@@ -130,10 +130,12 @@ export function syncPluginCatalog({
             const installed = await client.listPlugins().catch(() => null);
             if (cancelled) return undefined;
             if (installed !== null) {
-              approvals.pruneHostPlugins(
-                serverId,
-                installed.map((item) => item.id),
-              );
+              // OTTO(plugins): bundled catalog entries need no directory install.
+              // Keep prior decisions only while the host still reports the plugin.
+              approvals.pruneHostPlugins(serverId, [
+                ...catalogIds,
+                ...installed.map((item) => item.id),
+              ]);
             }
           }
         }

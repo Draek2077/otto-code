@@ -2,6 +2,7 @@ import {
   buildHostAgentDetailRoute,
   buildHostWorkspaceOpenRoute,
   buildHostWorkspaceRoute,
+  buildSessionsRoute,
 } from "@/utils/host-routes";
 import { expect, test, type Page } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
@@ -725,14 +726,13 @@ test.describe("Workspace navigation regression", () => {
         await expectRootLayoutUnbroken(page);
       });
 
-      await test.step("legacy /sessions and host /sessions routes redirect without an error or blank screen", async () => {
-        for (const legacyRoute of ["/sessions", `/h/${serverId}/sessions`]) {
-          await page.goto(legacyRoute);
-          await expect(page).not.toHaveURL(/\/sessions$/);
+      // OTTO(history): the host alias redirects to the retained History screen.
+      await test.step("both sessions links open History without an error or blank screen", async () => {
+        for (const route of [buildSessionsRoute(), `/h/${serverId}/sessions`]) {
+          await page.goto(route);
+          await expectAppRoute(page, buildSessionsRoute(), { timeout: 30_000 });
+          await expect(page.getByTestId("sessions-search-input")).toBeVisible({ timeout: 30_000 });
           await expect(page.getByText("Unmatched Route")).toHaveCount(0);
-          await expectAppRoute(page, buildHostWorkspaceRoute(serverId, createdWorkspaceId!), {
-            timeout: 30_000,
-          });
         }
       });
     } finally {

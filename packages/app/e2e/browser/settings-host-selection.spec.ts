@@ -17,7 +17,9 @@ test.describe("Settings host selection", () => {
   test.describe.configure({ timeout: 180_000 });
 
   test("entering Settings from a remote workspace selects that remote host", async ({ page }) => {
-    const remoteDaemon = await startIsolatedHostDaemon("settings-host-selection-remote");
+    const remoteDaemon = await startIsolatedHostDaemon("settings-host-selection-remote", {
+      pluginFixturePage: page,
+    }); // OTTO(plugins)
     const remoteWorkspace = await seedWorkspace({
       port: remoteDaemon.port,
       repoPrefix: "settings-host-selection-remote-workspace-",

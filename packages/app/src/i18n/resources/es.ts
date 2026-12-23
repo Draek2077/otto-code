@@ -2079,8 +2079,8 @@ export const es: TranslationResources = {
           title: "Lleva tus agentes contigo",
           description:
             "La app móvil nativa completa te permite controlar cualquier ordenador con Otto desde tu teléfono",
-          appStore: "App Store",
-          googlePlay: "Google Play",
+          androidApk: "Android APK",
+          webApp: "Aplicación web",
         },
       },
     },

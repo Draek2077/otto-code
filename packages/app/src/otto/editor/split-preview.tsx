@@ -76,7 +76,9 @@ export function EditorSplitPreview({
         ]}
         testID="file-split-preview"
       >
-        {mode !== "editor" ? preview : null}
+        {/* RetainedPreview owns lazy mounting and freezes its text while hidden.
+            Removing it here loses the Markdown scroll position and reloads HTML. */}
+        {preview}
       </View>
     </View>
   );

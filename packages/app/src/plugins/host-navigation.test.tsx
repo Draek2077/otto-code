@@ -11,6 +11,7 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: vi.fn(),
 }));
 vi.mock("@/stores/navigation-active-workspace-store", () => ({
+  navigateToLastWorkspace: vi.fn(), // OTTO(kanban): Project Settings closes to the last workspace.
   navigateToWorkspace: vi.fn(),
 }));
 

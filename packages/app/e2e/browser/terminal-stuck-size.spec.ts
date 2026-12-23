@@ -128,7 +128,8 @@ test.describe("terminal PTY size claim under lost window focus", () => {
   test("a terminal created while the window is blurred claims its size when focus returns", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    // OTTO(terminal): leave more than 80 columns after the sidebar and default vertical tab rail.
+    await page.setViewportSize({ width: 1600, height: 900 });
 
     await page.goto(buildHostWorkspaceRoute(getServerId(), harness.workspaceId));
     await expect(

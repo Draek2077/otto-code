@@ -1,5 +1,6 @@
 import { test, expect, openBrainSettings } from "../support/helpers/otto-brain";
 import { gotoAppShell } from "../support/helpers/app";
+import { openPhoneMoreSheet, phoneMoreSheet } from "../support/helpers/phone-sidebar";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
@@ -62,20 +63,30 @@ for (const compact of [false, true]) {
     // Start the sidebar journey from its actual app-shell owner. Compact plugin
     // screens deliberately use Paseo's Back header, not a second menu button.
     await gotoAppShell(page);
-    if (compact) await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
+    if (compact) {
+      await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
+      await openPhoneMoreSheet(page);
+    }
     const icon = page.locator('[data-testid="otto-brain-sidebar"]:visible').first();
     await expect(icon).toBeVisible();
-    const bottomLine = page.locator('[data-testid="sidebar-footer-bottom-line"]:visible');
-    await expect(bottomLine.getByTestId("otto-brain-sidebar")).toHaveCount(1);
-    await expect(bottomLine.getByTestId("sidebar-usage-icon")).toBeVisible();
-    const brainBox = await icon.boundingBox();
-    const usageBox = await bottomLine.getByTestId("sidebar-usage-icon").boundingBox();
-    expect(brainBox!.y).toBeCloseTo(usageBox!.y, 0);
-    await expect(page.getByTestId("sidebar-footer-separator")).toHaveCount(0);
-    await expect(icon).toHaveText("");
-    const state = await icon.getAttribute("aria-label");
-    expect(state).toMatch(/^Brain/);
-    if (!compact) {
+    if (compact) {
+      await expect(phoneMoreSheet(page).getByTestId("otto-brain-sidebar")).toHaveCount(1);
+      await expect(icon).toHaveText(/^Brain - .+/);
+    } else {
+      const bottomLine = page.locator('[data-testid="sidebar-footer-bottom-line"]:visible');
+      await expect(bottomLine.getByTestId("otto-brain-sidebar")).toHaveCount(1);
+      const settings = bottomLine.getByTestId("sidebar-settings");
+      await expect(settings).toBeVisible();
+      const brainBox = await icon.boundingBox();
+      const settingsBox = await settings.boundingBox();
+      expect(brainBox!.y + brainBox!.height / 2).toBeCloseTo(
+        settingsBox!.y + settingsBox!.height / 2,
+        0,
+      );
+      await expect(page.getByTestId("sidebar-footer-separator")).toHaveCount(0);
+      await expect(icon).toHaveText("");
+      const state = await icon.getAttribute("aria-label");
+      expect(state).toMatch(/^Brain - .+/);
       await icon.hover();
       await expect(page.getByTestId("otto-brain-state-tooltip")).toHaveText(state!);
       await page.screenshot({ path: testInfo.outputPath("brain-navigation-tooltip.png") });

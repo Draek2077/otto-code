@@ -207,7 +207,9 @@ for (const theme of ["ghostty", "daylight"]) {
         });
         const sampleColor = async (top: number) => [
           ...(await sharp(screenshot)
-            .extract({ left: 24, top, width: 8, height: 8 })
+            // The default vertical rail narrows the composer gutter to 22px.
+            // Sample inside the gutter, outside both the card and its shadow.
+            .extract({ left: 4, top, width: 8, height: 8 })
             .resize(1, 1)
             .removeAlpha()
             .raw()
@@ -444,7 +446,7 @@ test("workspace tab drop stays above the interactive Visualizer", async ({ page 
     const shield = page.getByTestId("workspace-tab-drag-layer");
     await expect(shield).toBeVisible();
     await page.mouse.move(drop.x, drop.y, { steps: 10 });
-    const preview = page.getByTestId("workspace-tab-drop-preview");
+    const preview = page.getByTestId("split-drop-preview");
     await expect(preview).toBeVisible();
     await expect(preview).toHaveCSS("pointer-events", "none");
     expect(

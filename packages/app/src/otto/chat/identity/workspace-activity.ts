@@ -58,6 +58,14 @@ function isActiveChat(status: WorkspaceAgentActivity["status"]) {
   return status === "running" || status === "waiting";
 }
 
+function isVisibleChat(agent: Agent, agents: ReadonlyMap<string, Agent>) {
+  // Background classifiers have no chat. A chat's own background work
+  // still participates through its waiting status.
+  if (agent.archivedAt || agent.background) return false;
+  const parent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
+  return isWorkspaceRootAgent(agent, parent);
+}
+
 /** Presentation aggregation over Paseo's canonical agents, without changing their lifecycle or read state. */
 export function buildWorkspaceAgentActivityIndex(
   agents: ReadonlyMap<string, Agent>,
@@ -66,8 +74,7 @@ export function buildWorkspaceAgentActivityIndex(
   const next = new Map<string, WorkspaceAgentActivity>();
   const running = new Set<string>();
   for (const agent of agents.values()) {
-    const parent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
-    if (agent.archivedAt || !agent.workspaceId || !isWorkspaceRootAgent(agent, parent)) continue;
+    if (!agent.workspaceId || !isVisibleChat(agent, agents)) continue;
     const status = activityStatus(agent);
     if (isActiveChat(status)) running.add(agent.workspaceId);
     const enteredAt = agent.attentionTimestamp ?? agent.updatedAt;

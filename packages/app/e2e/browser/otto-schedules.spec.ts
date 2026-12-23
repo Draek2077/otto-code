@@ -104,11 +104,15 @@ async function chooseFixtureModel(page: Page, control: Locator) {
   await control.click();
   const picker = page.getByRole("dialog").filter({ visible: true }).last();
   await expect(picker).toBeVisible();
-  const back = picker.getByRole("button", { name: "Back", exact: true });
-  // Paseo opens the selected provider's submenu when one is already selected.
-  // Return to the real cross-provider browser instead of searching another provider.
-  if (await back.count()) await back.click();
-  await picker.getByTestId("model-search-all-input").fill("fixture");
+  // Wide pickers expose a provider rail. Compact pickers drill into one provider.
+  if (await picker.getByTestId("model-picker-rail").isVisible()) {
+    await picker.getByTestId("model-provider-openai-compatible").click();
+    await picker.getByTestId("model-search-input").fill("fixture");
+  } else {
+    const back = picker.getByRole("button", { name: "Back", exact: true });
+    if (await back.isVisible()) await back.click();
+    await picker.getByTestId("model-search-all-input").fill("fixture");
+  }
   await picker.getByTestId("model-row-openai-compatible-fixture").click();
 }
 async function openSchedules(page: Page, workspace: SeededWorkspace) {

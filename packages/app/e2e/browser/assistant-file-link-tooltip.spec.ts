@@ -160,7 +160,7 @@ test("chat Markdown links show destination and title tooltips on hover and keybo
         "Visit [Paseo Docs](https://paseo.sh/docs),",
         '[API](https://paseo.sh/api "API Reference"),',
         "[editor](vscode://file/tmp/a.ts),",
-        "[worker](paseo://h/srv-1/agent/agent-2),",
+        "[worker](otto://h/srv-1/agent/agent-2),", // OTTO(identity): in-app workspace link.
         "[the guide](./guide.md),",
         "and https://example.com.",
       ].join(" "),
@@ -174,7 +174,7 @@ test("chat Markdown links show destination and title tooltips on hover and keybo
     await agent.client.waitForFinish(agent.agentId, 30_000);
     await expect(page.getByRole("textbox", { name: "Message agent..." }).first()).toBeEnabled();
 
-    await test.step("aliased external, titled, custom-scheme, paseo://, and file links show tooltips on hover", async () => {
+    await test.step("aliased external, titled, custom-scheme, otto://, and file links show tooltips on hover", async () => {
       await expectLinkTooltipOnHover(page, "Paseo Docs", ["https://paseo.sh/docs"]);
       await leaveFileLink(page);
 
@@ -184,7 +184,7 @@ test("chat Markdown links show destination and title tooltips on hover and keybo
       await expectLinkTooltipOnHover(page, "editor", ["vscode://file/tmp/a.ts"]);
       await leaveFileLink(page);
 
-      await expectLinkTooltipOnHover(page, "worker", ["paseo://h/srv-1/agent/agent-2"]);
+      await expectLinkTooltipOnHover(page, "worker", ["otto://h/srv-1/agent/agent-2"]);
       await leaveFileLink(page);
 
       await expectLinkTooltipOnHover(page, "the guide", ["guide.md"]);

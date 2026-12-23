@@ -893,6 +893,22 @@ it("disposes retained client plugins immediately when blocked while reconnect ca
   stopReconnect();
 });
 
+// OTTO(plugins): bundled plugins are active catalog entries, not user-installed directories.
+it("preserves both bundled plugin decisions while reconciling an unrelated uninstall", async () => {
+  const h = approvalHarness({
+    host: { approved: "approved", blocked: "declined", removed: "approved" },
+  });
+  h.client.catalog = [probeEntry("approved"), probeEntry("blocked")];
+  h.client.installedPlugins = [];
+  h.sync({ pluginManagementSupported: true });
+  await expect.poll(() => h.registry.getCatalogStatus("host")).toBe("ready");
+  expect(h.approvals.getDecision("host", "removed")).toBeNull();
+  expect(h.approvals.getDecision("host", "approved")).toBe("approved");
+  expect(h.approvals.getDecision("host", "blocked")).toBe("declined");
+  expect(h.registry.getSnapshot().map((entry) => entry.id)).toEqual(["approved"]);
+  expect(h.approvals.getQueueState().current).toBeNull();
+});
+
 it("clears saved decisions after external uninstall while preserving decisions for disabled plugins", async () => {
   const h = approvalHarness({ host: { alpha: "approved", beta: "approved" } });
   h.client.catalog = [probeEntry("alpha"), probeEntry("beta")];

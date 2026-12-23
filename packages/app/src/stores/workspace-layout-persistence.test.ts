@@ -11,6 +11,14 @@ import { selectVisibleAgentIds } from "../screens/workspace/visible-agent-ids";
 
 Object.assign(globalThis, { indexedDB, IDBKeyRange });
 
+// OTTO(storage): preservation reads make writes asynchronous. An immediate
+// second reader must still see every acknowledged layout, without a timer.
+async function readCurrentLayout(storage: StateStorage, workspaceKey: string) {
+  const reader = createWorkspaceLayoutStore(undefined, storage);
+  await reader.persist.rehydrate();
+  return reader.getState().layoutByWorkspace[workspaceKey];
+}
+
 it("skips unchanged reconciliations and immediately saves real layout changes", async () => {
   const values = new Map<string, string>();
   let writes = 0;
@@ -35,6 +43,7 @@ it("skips unchanged reconciliations and immediately saves real layout changes", 
     });
   openAgent("agent-1");
   const layout = store.getState().layoutByWorkspace[workspaceKey];
+  expect(await readCurrentLayout(storage, workspaceKey)).toEqual(layout);
   const writesBefore = writes;
   expect(writesBefore).toBe(1);
   for (let index = 0; index < 50; index += 1) {
@@ -48,15 +57,14 @@ it("skips unchanged reconciliations and immediately saves real layout changes", 
     });
   }
   expect(store.getState().layoutByWorkspace[workspaceKey]).toBe(layout);
+  expect(await readCurrentLayout(storage, workspaceKey)).toEqual(layout);
   expect(writes).toBe(writesBefore);
 
   openAgent("agent-2");
-  expect(writes).toBe(writesBefore + 1);
-  const restored = createWorkspaceLayoutStore(undefined, storage);
-  await restored.persist.rehydrate();
-  expect(restored.getState().layoutByWorkspace[workspaceKey]).toEqual(
+  expect(await readCurrentLayout(storage, workspaceKey)).toEqual(
     store.getState().layoutByWorkspace[workspaceKey],
   );
+  expect(writes).toBe(writesBefore + 1);
 });
 
 it("hydrates a saved preview collision and persists the repaired identities", async () => {
@@ -244,6 +252,7 @@ it.each([1, 2])(
     });
     source.getState().unfocusPane(key);
     expect(source.getState().layoutByWorkspace[key].focusedPaneId).toBeNull();
+    await readCurrentLayout(storage, key);
     const persisted = JSON.parse(values.get("workspace-layout-state")!);
     persisted.version = version;
     values.set("workspace-layout-state", JSON.stringify(persisted));

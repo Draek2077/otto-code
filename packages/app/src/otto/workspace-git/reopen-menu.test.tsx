@@ -15,13 +15,6 @@ vi.mock("@/runtime/host-features", () => ({
 vi.mock("@/components/adaptive-modal-sheet", () => ({
   AdaptiveModalSheet: ({ children }: { children: React.ReactNode }) => children,
 }));
-// The unit suite normally replaces every Lucide glyph with null.
-vi.mock("lucide-react-native", async (original) => ({
-  ...(await original<typeof import("lucide-react-native")>()),
-  GitBranch: ({ size, color }: { size: number; color: string }) => (
-    <svg width={size} stroke={color} />
-  ),
-}));
 
 // The shared leading icon is created when the module loads.
 vi.stubGlobal("React", React);
@@ -51,9 +44,10 @@ test.each(["context", "dropdown"] as const)(
     const slot = row.firstElementChild!;
     expect(getComputedStyle(slot).width).toBe(getComputedStyle(settings.firstElementChild!).width);
     expect(getComputedStyle(slot).width).toBe("16px");
-    const icon = slot.querySelector("svg");
-    expect(icon?.getAttribute("width")).toBe("14");
-    expect(icon?.getAttribute("stroke")).toBe("#666666"); // Test theme's foregroundMuted.
+    // The shared Lucide test renderer exposes the actual per-icon import and its props.
+    const icon = slot.querySelector('[data-icon="GitBranch"]');
+    expect(icon?.getAttribute("size")).toBe("14");
+    expect(icon?.getAttribute("color")).toBe("#666666"); // Test theme's foregroundMuted.
     expect(row.tabIndex).toBe(-1);
     expect(row.querySelector("[tabindex],button")).toBeNull();
     act(() => row.focus());

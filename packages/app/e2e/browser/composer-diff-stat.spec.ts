@@ -56,14 +56,22 @@ async function seedChangedAgent(
       path.join(workspace.cwd, "README.md"),
       "# Temp Repo\nexport const one = 1;\nexport const two = 2;\n",
     );
-    await workspace.client.checkoutRefresh(workspace.cwd);
+    // The daemon may still be publishing the clean checkout observed at seed
+    // time. Request a fresh snapshot on retry instead of polling a stale one.
     await expect
-      .poll(async () => {
-        const workspaces = await workspace.client.fetchWorkspaces();
-        return (
-          workspaces.entries.find((entry) => entry.id === workspace.workspaceId)?.diffStat ?? null
-        );
-      })
+      .poll(
+        async () => {
+          const refresh = await workspace.client.checkoutRefresh(workspace.cwd);
+          if (!refresh.success) {
+            throw new Error(`Failed to refresh checkout: ${JSON.stringify(refresh.error)}`);
+          }
+          const workspaces = await workspace.client.fetchWorkspaces();
+          return (
+            workspaces.entries.find((entry) => entry.id === workspace.workspaceId)?.diffStat ?? null
+          );
+        },
+        { intervals: [500, 1000, 2000] },
+      )
       .toEqual({ additions: 2, deletions: 0 });
     return workspace;
   } catch (error) {
@@ -519,7 +527,10 @@ test.describe("send review feedback", () => {
   }) => {
     test.setTimeout(120000);
     const workspace = await seedChangedAgent("review-feedback-multiple-");
-    const other = await seedChangedAgent("review-feedback-other-");
+    const other = await seedChangedAgent("review-feedback-other-").catch(async (error) => {
+      await workspace.cleanup();
+      throw error;
+    });
     try {
       const second = await createReviewRecipient(workspace, "Second reviewer");
       const historical = await createReviewRecipient(workspace, "Closed historical agent");

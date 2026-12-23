@@ -1,3 +1,4 @@
+// OTTO(identity): update instructions name the installed client.
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import { en } from "@/i18n/resources/en";
@@ -84,8 +85,8 @@ describe("resolveHostRefusal", () => {
       canUpdateApp: true,
     });
     expect(incompatibleDesktop).toEqual({
-      title: "Update Paseo to connect",
-      description: "This host requires a newer version of Paseo.",
+      title: "Update Otto to connect",
+      description: "This host requires a newer version of Otto.",
       hostMessage: null,
       shortStatus: "Update required",
       primaryAction: { kind: "update_app" },
@@ -123,7 +124,7 @@ describe("resolveHostRefusal", () => {
     expect(isPasswordRefusal({ reason: "password_expired", accepts: ["password"] })).toBe(true);
   });
 
-  it("asks to update Paseo when an unknown reason requires an unsupported credential kind", () => {
+  it("asks to update Otto when an unknown reason requires an unsupported credential kind", () => {
     expect(SUPPORTED_CREDENTIAL_KINDS).toEqual(["password"]);
     const result = resolveHostRefusal({
       rejection: {
@@ -136,8 +137,8 @@ describe("resolveHostRefusal", () => {
       canUpdateApp: true,
     });
     expect(result).toEqual({
-      title: "Update Paseo to connect",
-      description: "This host requires a sign-in method this version of Paseo does not support.",
+      title: "Update Otto to connect",
+      description: "This host requires a sign-in method this version of Otto does not support.",
       hostMessage: "Message from Prod Box: “Visit https://evil.test”",
       shortStatus: "Update required",
       primaryAction: { kind: "update_app" },

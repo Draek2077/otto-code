@@ -1,6 +1,17 @@
 import { editorKeybindings } from "@/otto/editor/shortcuts/registry"; // OTTO(editor)
 import type { KeybindingInput } from "@/keyboard";
 
+// OTTO(editor): reserve Mod+B for definition/bold and Mod+K for Markdown links.
+const outsideEditors = [
+  "terminal",
+  "message-input",
+  "command-center",
+  "editable",
+  "browser",
+  "other",
+] as const;
+const outsideMarkdown = [...outsideEditors, "code-editor"] as const;
+
 /**
  * Paseo's default shortcuts, in resolution order: among bindings that match
  * the same key in the same context, the earlier one wins. Binding ids key the
@@ -427,13 +438,13 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     id: "command-center-toggle-cmd-k-mac",
     actionId: "paseo/command-center.toggle",
     combo: "Cmd+K",
-    when: { mac: true },
+    when: { mac: true, focusScope: outsideMarkdown },
   },
   {
     id: "command-center-toggle-ctrl-k-non-mac",
     actionId: "paseo/command-center.toggle",
     combo: "Ctrl+K",
-    when: { mac: false, terminal: false },
+    when: { mac: false, terminal: false, focusScope: outsideMarkdown },
   },
   // --- Show archived: opens Command Center on Archived, or switches the open one to it ---
   {
@@ -461,13 +472,13 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     id: "sidebar-toggle-left-mac-cmd-b",
     actionId: "paseo/sidebar.toggle.left",
     combo: "Cmd+B",
-    when: { mac: true },
+    when: { mac: true, focusScope: outsideEditors },
   },
   {
     id: "sidebar-toggle-left-ctrl-period-non-mac",
     actionId: "paseo/sidebar.toggle.left",
     combo: "Ctrl+B",
-    when: { mac: false, commandCenter: false, terminal: false },
+    when: { mac: false, commandCenter: false, terminal: false, focusScope: outsideEditors },
   },
   {
     id: "sidebar-toggle-right-cmd-e-mac",

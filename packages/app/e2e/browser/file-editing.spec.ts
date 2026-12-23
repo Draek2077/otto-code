@@ -18,6 +18,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 import { panZoomedImage } from "../support/helpers/zoomable-image";
+import sharp from "sharp";
 
 const APP_SETTINGS_KEY = "@otto:app-settings";
 
@@ -808,7 +809,11 @@ test.describe("CodeMirror workspace file editing", () => {
     const markdownPath = path.join(workspace.repoPath, "notes.md");
     const imagePath = path.join(workspace.repoPath, "pixel.png");
     await writeFile(markdownPath, "# First heading\n", "utf8");
-    await writeFile(imagePath, RED_PIXEL);
+    // OTTO(editor): the viewer never upscales a small image to fit. Use a
+    // full-size canvas for the pan test, then replace it with a single pixel.
+    await sharp({ create: { width: 800, height: 600, channels: 3, background: "red" } })
+      .png()
+      .toFile(imagePath);
     await writeFile(
       path.join(workspace.repoPath, "shape.svg"),
       await readFile(path.resolve(__dirname, "../mobile/fixtures/native-preview.svg")),
@@ -832,7 +837,8 @@ test.describe("CodeMirror workspace file editing", () => {
     await selectFileView(page, "Source");
     await expect(page.getByTestId("file-source-editor")).toBeVisible();
     await expect(editor(page)).toContainText("# Updated heading");
-    await expect(toolbar.getByLabel("Line 1, column 1")).toBeVisible();
+    const statusBar = visibleFilePane.getByTestId("editor-status-bar");
+    await expect(statusBar.getByLabel("Line 1, column 1")).toBeVisible();
     expect(fileReadCount(gate, "notes.md")).toBe(reads);
 
     // Preview shows the edits made in Source.
@@ -842,6 +848,7 @@ test.describe("CodeMirror workspace file editing", () => {
     await expect(
       visibleFilePane.getByRole("heading", { name: "Saved from source", exact: true }),
     ).toBeVisible();
+    await expect(statusBar).toBeHidden();
     await expect(toolbar.getByLabel("Line 1, column 1")).toHaveCount(0);
     await expect.poll(() => readFile(markdownPath, "utf8")).toBe("# Saved from source\n");
     await expect(page.getByTestId("workspace-tab-modified-file_notes.md")).not.toBeVisible();
@@ -849,6 +856,7 @@ test.describe("CodeMirror workspace file editing", () => {
     await openWorkspaceFile(page, "pixel.png");
     const image = visibleFilePane.locator("img");
     await expect(image).toBeVisible();
+    await expect(image).toHaveJSProperty("naturalWidth", 800);
     const imageCanvas = page.getByTestId("image-file-preview-canvas");
     await expect(imageCanvas).toBeVisible();
     await imageCanvas.hover();
@@ -874,6 +882,7 @@ test.describe("CodeMirror workspace file editing", () => {
     const initialSource = await image.getAttribute("src");
     await writeFile(imagePath, BLUE_PIXEL);
     await expect.poll(() => image.getAttribute("src")).not.toBe(initialSource);
+    await expect(image).toHaveJSProperty("naturalWidth", 1);
 
     await openWorkspaceFile(page, "shape.svg");
     await expect(imageCanvas).toBeVisible();

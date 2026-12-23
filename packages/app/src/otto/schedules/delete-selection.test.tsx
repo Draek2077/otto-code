@@ -19,7 +19,7 @@ const { invokePluginRpc, confirmDialog, hosts, availability } = vi.hoisted(() =>
   invokePluginRpc: vi.fn(),
   confirmDialog: vi.fn(),
   hosts: [{ serverId: "host", label: "Fixture" }],
-  availability: new Map([["host", true]]),
+  availability: new Map<string, boolean | null>([["host", true]]),
 }));
 vi.mock("@/runtime/host-runtime", () => ({
   useHosts: () => hosts,
@@ -128,6 +128,24 @@ const missing =
 function Legacy(): never {
   throw new Error("Expected the owned Schedules surface");
 }
+function NativeSchedules() {
+  return <div>Native schedules</div>;
+}
+
+it("keeps a legacy host usable while another host is still connecting", () => {
+  hosts.push({ serverId: "connecting", label: "Connecting" });
+  availability.set("connecting", null);
+  availability.set("host", false);
+  try {
+    render(<OttoSchedulesEntry Legacy={NativeSchedules} />);
+    expect(screen.getByText("Native schedules")).toBeDefined();
+    expect(invokePluginRpc).not.toHaveBeenCalled();
+  } finally {
+    hosts.pop();
+    availability.delete("connecting");
+    availability.set("host", true);
+  }
+});
 function fixture(initial = [record("one")]) {
   let records = initial;
   const change = deferred<unknown>();

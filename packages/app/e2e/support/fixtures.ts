@@ -194,6 +194,7 @@ const test = daemonTest.extend<{
               }
             }
 
+            const firstLoad = localStorage.getItem("@otto:e2e-seed-nonce") !== nonce;
             localStorage.setItem("@otto:e2e", "1");
             localStorage.setItem("@otto:e2e-seed-nonce", nonce);
 
@@ -209,11 +210,12 @@ const test = daemonTest.extend<{
             if (!localStorage.getItem("@otto:app-settings")) {
               localStorage.setItem("@otto:app-settings", JSON.stringify({ chatDisplay: "full" }));
             }
-            // OTTO(plugins): only this disposable worker gets the bundled fixture decisions.
-            // A reload must retain revocations. Other hosts and test plugins still prompt.
+            // OTTO(plugins): a routed fixture may seed its own decisions first.
+            // Merge once so reloads retain all revocations, including a cleared host.
             const approvalsKey = "@otto:plugin-execution-approvals";
-            if (onboardingCompleted && localStorage.getItem(approvalsKey) === null) {
-              localStorage.setItem(approvalsKey, JSON.stringify(workerApprovals));
+            if (onboardingCompleted && firstLoad) {
+              const saved = JSON.parse(localStorage.getItem(approvalsKey) ?? "{}");
+              localStorage.setItem(approvalsKey, JSON.stringify({ ...workerApprovals, ...saved }));
             }
             // The shared daemon often has no projects, which would open first-run setup over the app.
             if (onboardingCompleted && !localStorage.getItem("@otto:onboarding")) {

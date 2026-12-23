@@ -206,11 +206,12 @@ function SessionRow({
   const pressableStyle = useCallback(
     ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.row,
+      isMobile && styles.rowCompact,
       isSelected && styles.rowSelected,
       Boolean(hovered) && styles.rowHovered,
       pressed && styles.rowPressed,
     ],
-    [isSelected],
+    [isSelected, isMobile],
   );
 
   const handlePress = useCallback(() => onPress(agent), [onPress, agent]);
@@ -251,7 +252,7 @@ function SessionRow({
           <HighlightedText
             text={workspaceName || projectName}
             ranges={workspaceName ? ranges.workspace : ranges.project}
-            style={styles.workspaceTitleText}
+            style={[styles.workspaceTitleText, isMobile && styles.workspaceTitleCompact]}
             numberOfLines={1}
             testID={`agent-row-workspace-${agent.serverId}-${agent.id}`}
           />
@@ -268,35 +269,37 @@ function SessionRow({
             showDesktopAttention={showDesktopAttention}
           />
         </View>
-        {isMobile ? agentTitle : null}
         {isMobile ? (
-          <View style={styles.rowMetaRow}>
-            <HighlightedText
-              text={projectName}
-              ranges={ranges.project}
-              style={styles.sessionMetaText}
-              numberOfLines={1}
-              testID={`agent-row-project-${agent.serverId}-${agent.id}`}
-            />
-            <Text style={styles.sessionMetaSeparator}>·</Text>
-            <HighlightedText
-              text={branch}
-              ranges={ranges.branch}
-              style={styles.sessionMetaText}
-              numberOfLines={1}
-              testID={`agent-row-branch-${agent.serverId}-${agent.id}`}
-            />
-            <Text style={styles.sessionMetaSeparator}>·</Text>
-            <AgentActivityTime date={agent.lastActivityAt} isMobile />
-            {showHostColumn && agent.serverLabel ? (
-              <>
-                <Text style={styles.sessionMetaSeparator}>·</Text>
-                <Text style={styles.sessionMetaText} numberOfLines={1}>
-                  {agent.serverLabel}
-                </Text>
-              </>
-            ) : null}
-          </View>
+          <>
+            {agentTitle}
+            <View style={styles.rowMetaRow}>
+              <HighlightedText
+                text={projectName}
+                ranges={ranges.project}
+                style={styles.sessionMetaText}
+                numberOfLines={1}
+                testID={`agent-row-project-${agent.serverId}-${agent.id}`}
+              />
+              <Text style={styles.sessionMetaSeparator}>·</Text>
+              <HighlightedText
+                text={branch}
+                ranges={ranges.branch}
+                style={styles.sessionMetaText}
+                numberOfLines={1}
+                testID={`agent-row-branch-${agent.serverId}-${agent.id}`}
+              />
+              <Text style={styles.sessionMetaSeparator}>·</Text>
+              <AgentActivityTime date={agent.lastActivityAt} isMobile />
+              {showHostColumn && agent.serverLabel ? (
+                <>
+                  <Text style={styles.sessionMetaSeparator}>·</Text>
+                  <Text style={styles.sessionMetaText} numberOfLines={1}>
+                    {agent.serverLabel}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+          </>
         ) : null}
       </View>
       {!isMobile ? (
@@ -507,7 +510,7 @@ export function AgentList({
       <FlatList
         data={flatItems}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, isMobile && styles.listCompact]}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         showsVerticalScrollIndicator={false}
@@ -560,11 +563,10 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
+  // OTTO(history): follow the shell's compact layout without native breakpoint subscriptions.
+  listCompact: { paddingHorizontal: theme.spacing[3] },
   listContent: {
-    paddingHorizontal: {
-      xs: theme.spacing[3],
-      md: theme.spacing[6],
-    },
+    paddingHorizontal: theme.spacing[6],
     paddingTop: theme.spacing[4],
     paddingBottom: theme.spacing[6],
     gap: theme.spacing[1],
@@ -587,14 +589,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    borderRadius: {
-      xs: theme.borderRadius.lg,
-      md: 0,
-    },
-    marginBottom: {
-      xs: theme.spacing[1],
-      md: 0,
-    },
+  },
+  rowCompact: {
+    borderRadius: theme.borderRadius.lg,
+    marginBottom: theme.spacing[1],
   },
   rowContent: {
     flex: 1,
@@ -619,11 +617,12 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 0,
   },
   workspaceTitleText: {
-    flexShrink: { xs: 1, md: 0 },
-    maxWidth: { xs: "100%", md: 320 },
+    flexShrink: 0,
+    maxWidth: 320,
     fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
   },
+  workspaceTitleCompact: { flexShrink: 1, maxWidth: "100%" },
   rowMetaRow: {
     flexDirection: "row",
     alignItems: "center",

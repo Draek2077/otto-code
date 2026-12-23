@@ -57,11 +57,12 @@ export function useRequestedSettingsGroup(label: string) {
 
 // The route has already been checked against the owning section or plugin.
 // Match the same localized title rendered by the canonical row, never a control value.
-export function SettingsLabel({ searchKey, ...props }: TextProps & { searchKey?: string }) {
+export function SettingsLabel({ searchKey, style, ...props }: TextProps & { searchKey?: string }) {
   const target = useContext(SearchTarget);
+  // Keep the style explicit so Unistyles subscribes labels to live font changes.
   if (!target || target.item.label !== props.children || target.item.searchKey !== searchKey)
-    return <Text {...props} />;
-  return <RequestedLabel key={target.item.id} {...props} target={target} />;
+    return <Text {...props} style={style} />;
+  return <RequestedLabel key={target.item.id} {...props} style={style} target={target} />;
 }
 
 function RequestedLabel({ target, style, ...props }: TextProps & { target: Target }) {

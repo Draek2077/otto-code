@@ -59,7 +59,7 @@ import { DownloadToast } from "@/components/download-toast";
 import { QuittingOverlay } from "@/components/quitting-overlay";
 import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
 import { ChangelogHost } from "@/changelog";
-import { OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
+import { AfterSetup, OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
 import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
 import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { LeftSidebar } from "@/components/left-sidebar";
@@ -466,6 +466,7 @@ function AppShellLayoutProvider({
 
 function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppContainerProps) {
   const daemons = useHosts();
+  const { isWaitingForSetup } = useHostRuntimeBootstrapState();
   const { settings, updateSettings } = useAppSettings();
   const toggleMobileAgentList = usePanelStore((state) => state.toggleMobileAgentList);
   const toggleDesktopAgentList = usePanelStore((state) => state.toggleDesktopAgentList);
@@ -587,7 +588,10 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <HostChooserModal />
         <HostConfirmationSheet />
         <ExternalProtocolPromptSheet />
-        <PluginExecutionApprovalSheet />
+        {/* OTTO(plugin-review): let first-run setup finish before asking for consent. */}
+        <AfterSetup waitingForSetup={isWaitingForSetup}>
+          <PluginExecutionApprovalSheet />
+        </AfterSetup>
         <McpServerApprovalPrompts />
         <ProviderSettingsHost />
         <WorkspaceSetupDialog />

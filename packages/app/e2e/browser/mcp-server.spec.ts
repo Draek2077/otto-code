@@ -154,7 +154,8 @@ test.describe("MCP Server settings", () => {
     { name: "desktop", viewport: { width: 1280, height: 720 } },
     { name: "compact", viewport: { width: 390, height: 844 } },
   ]) {
-    test(`${layout.name}: an app signs in once the owner approves it in Paseo, with only the access granted`, async ({
+    // OTTO(identity): the local approval prompt names the host application.
+    test(`${layout.name}: an app signs in once the owner approves it in Otto, with only the access granted`, async ({
       page,
       context,
     }) => {
@@ -179,9 +180,9 @@ test.describe("MCP Server settings", () => {
         startAppSignIn(await context.newPage(), "E2E App"));
       const verificationCode = await readSignInVerificationCode(signIn);
 
-      await test.step("Paseo asks the owner with the same code", async () => {
+      await test.step("Otto asks the owner with the same code", async () => {
         await page.bringToFront();
-        await expect(page.getByText("E2E App wants to use Paseo tools on")).toBeVisible();
+        await expect(page.getByText("E2E App wants to use Otto tools on")).toBeVisible();
         await expect(page.getByTestId("mcp-server-approval-redirect")).toHaveText(
           signIn.redirectHost,
         );
@@ -368,8 +369,9 @@ test.describe("MCP Server settings", () => {
     await expect(sidebar.getByTestId("settings-host-section-mcp-server")).toHaveCount(0);
 
     await page.evaluate(() => {
-      const nonce = localStorage.getItem("@paseo:e2e-seed-nonce");
-      if (nonce) localStorage.setItem("@paseo:e2e-disable-default-seed-once", nonce);
+      const nonce = localStorage.getItem("@otto:e2e-seed-nonce");
+      if (!nonce) throw new Error("Expected the e2e seed nonce before opening the outdated host.");
+      localStorage.setItem("@otto:e2e-disable-default-seed-once", nonce);
     });
     await page.goto(buildSettingsHostSectionRoute(outdatedDaemon.serverId, "mcp-server"));
     await expect(page.getByTestId("mcp-server-unavailable")).toHaveText(

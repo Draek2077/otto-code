@@ -1,19 +1,22 @@
-import { useLayoutEffect, useRef } from "react";
+import { useIndicatorLoop, type IndicatorLoop } from "@/components/indicator-motion/loop.web";
 import { View } from "react-native";
-import { motionKeyframes } from "./motion";
+import { motionKeyframes, type MotionKind } from "./motion";
 import type { MotionLayerProps } from "./motion-layer";
+
+function createLoop(kind: MotionKind): IndicatorLoop {
+  const { frames, timing } = motionKeyframes(kind);
+  return { keyframes: frames, durationMs: Number(timing.duration), phase: "shared" };
+}
+const loops = {
+  "spin-a": createLoop("spin-a"),
+  "spin-b": createLoop("spin-b"),
+  wobble: createLoop("wobble"),
+  halo: createLoop("halo"),
+};
 
 /** Browser-timeline motion, without a JavaScript frame loop or per-instance timers. */
 export function MotionLayer({ kind, active, children, style }: MotionLayerProps) {
-  const ref = useRef<View>(null);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!active || !(element instanceof HTMLElement)) return;
-    const { frames, timing } = motionKeyframes(kind);
-    const animation = element.animate(frames, timing);
-    animation.startTime = 0;
-    return () => animation.cancel();
-  }, [active, kind]);
+  const ref = useIndicatorLoop(active ? loops[kind] : null);
   return (
     <View ref={ref} style={style}>
       {children}

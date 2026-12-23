@@ -37,7 +37,10 @@ export function ChatActivityRing({
     [compact],
   );
   return (
-    <View style={[styles.frame, frame, backdrop ? styles[backdrop] : undefined]}>
+    <View
+      testID="status-ring"
+      style={[styles.frame, frame, backdrop ? styles[backdrop] : undefined]}
+    >
       <View style={styles.ring} pointerEvents="none">
         <StatusSpinner size={size} uniProps={blue} />
       </View>

@@ -2721,7 +2721,6 @@ const styles = StyleSheet.create((theme: Theme) => ({
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: theme.spacing[1], // OTTO(usage-button): match the controls row's gap on both sides.
   },
   voiceModeDisc: {
     width: TOOLBAR_DISC_SIZE,

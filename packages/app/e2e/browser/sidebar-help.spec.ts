@@ -22,7 +22,7 @@ const DISCORD_DESTINATION =
 // The bug report form with the running version filled in. Signed out, GitHub wraps it in a
 // login redirect that keeps the query, URL-encoded.
 const GITHUB_ISSUE_DESTINATION =
-  /^https:\/\/github\.com\/(?:Draek2077\/otto-code\/issues\/new(?:\/choose)?(?:[/?#]|$)|login\?return_to=https%3A%2F%2Fgithub\.com%2FDraek2077%2Fotto-code%2Fissues%2Fnew$)/;
+  /^https:\/\/github\.com\/(?:Draek2077\/otto-code\/issues\/new(?:\/choose)?(?:[/?#]|$)|login\?return_to=https%3A%2F%2Fgithub\.com%2FDraek2077%2Fotto-code%2Fissues%2Fnew(?:%3Ftemplate%3Dbug-report\.yml%26paseo-version%3D[\w.+%-]+)?$)/;
 const CHANGELOG_DESTINATION = /^https:\/\/otto-code\.me\/changelog(?:[/?#]|$)/;
 // The name and the version are separate cells of a key/value row, so they meet with no space
 // between them in the row's text content.
@@ -187,7 +187,7 @@ test("searches keyboard shortcuts from the sidebar help menu", async ({ page }) 
 test("keeps diagnostics available from Settings after globalizing the sheet", async ({ page }) => {
   await gotoAppShell(page);
   await openSettings(page);
-  await openSettingsSection(page, "about");
+  await openSettingsSection(page, "diagnostics");
 
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expectDiagnosticReport(page);

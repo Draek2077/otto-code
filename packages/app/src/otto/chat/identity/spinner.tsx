@@ -1,8 +1,7 @@
 import { memo, useId, useMemo } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
-import { useRetainedPanelActive } from "@/components/retained-panel";
-import { useAppVisible } from "@/hooks/use-app-visible";
+import { useIndicatorMotion } from "@/components/indicator-motion";
 import { GlowLayer } from "./glow";
 import { MotionLayer } from "./motion-layer";
 import { chatSpinnerColors, type SpinnerColors } from "./palette";
@@ -25,9 +24,7 @@ function Spinner({
   palette,
   testID,
 }: Props & { palette: SpinnerColors }) {
-  const retained = useRetainedPanelActive();
-  const visible = useAppVisible();
-  const active = retained && visible;
+  const active = useIndicatorMotion() === "moving";
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const pixels = typeof size === "number" ? size : { small: 18, large: 36 }[size];
   const frame = useMemo(() => ({ width: pixels, height: pixels }), [pixels]);

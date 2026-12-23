@@ -135,9 +135,10 @@ test("links in chat and file tabs offer file actions and reveal the file in File
 });
 
 const UNIFIED_LINKS_REPLY = [
-  "Open [general settings](paseo://settings/general),",
+  // OTTO(identity): exercise the same scheme used by the installed app.
+  "Open [general settings](otto://settings/general),",
   "[editor link](vscode://file/tmp/example.ts),",
-  "[blocked pairing](paseo://pair#offer=secret),",
+  "[blocked pairing](otto://pair#offer=secret),",
   "or [blocked script](javascript:alert(1)).",
 ].join(" ");
 
@@ -161,7 +162,7 @@ test("chat links classify internal, custom-scheme, and blocked URLs on web", asy
 
     // Right-click menu labels match the unified link classification.
     await internalLink.click({ button: "right" });
-    await expectMenuItems(page, ["Open in Paseo", "Copy link"]);
+    await expectMenuItems(page, ["Open in Otto", "Copy link"]);
     await dismissMenu(page);
 
     const editorLink = replyLink(page, "editor link");
@@ -178,7 +179,7 @@ test("chat links classify internal, custom-scheme, and blocked URLs on web", asy
     await expect(replyLink(page, "blocked pairing")).toHaveCount(0);
     await expect(replyLink(page, "blocked script")).toHaveCount(0);
 
-    // Middle-clicking an internal paseo:// link opens its SPA route in a new browser tab.
+    // Middle-clicking an internal otto:// link opens its SPA route in a new browser tab.
     const popupPromise = context.waitForEvent("page");
     await internalLink.click({ button: "middle" });
     const popup = await popupPromise;
@@ -188,7 +189,7 @@ test("chat links classify internal, custom-scheme, and blocked URLs on web", asy
       await popup.close();
     }
 
-    // Left-clicking an internal paseo:// link navigates inside Paseo without opening a new tab.
+    // Left-clicking an internal otto:// link navigates inside Otto without opening a new tab.
     const pagesBeforeClick = context.pages().length;
     await internalLink.click();
     await expect(page).toHaveURL(/\/settings\/general$/);
