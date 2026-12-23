@@ -35,6 +35,9 @@ import { exportArchitecturalView } from "./export";
 import { styles } from "./styles";
 
 const iconColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+function diagramCount(value: number, noun: "component" | "relationship") {
+  return `${value} ${noun}${value === 1 ? "" : "s"}`;
+}
 const formats: ReadonlyArray<{ format: InteractiveViewExportFormat; label: string }> = [
   { format: "png", label: "PNG image" },
   { format: "jpeg", label: "JPEG image" },
@@ -231,7 +234,7 @@ function ActiveViewer({ html, theme }: { html: string; theme: Theme }) {
       <View style={styles.status}>
         <Text style={styles.statusText}>
           {current
-            ? `${Math.round(current.scale * 100)}% · ${current.components} components · ${current.relationships} relationships`
+            ? `${Math.round(current.scale * 100)}% · ${diagramCount(current.components, "component")} · ${diagramCount(current.relationships, "relationship")}`
             : "Loading View..."}
         </Text>
       </View>

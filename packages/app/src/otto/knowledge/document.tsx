@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
+import Pencil from "lucide-react-native/icons/pencil";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { LoadingState } from "@/components/ui/loading-state";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { KnowledgeIcon } from "./chrome";
 import { useFetchQuery } from "@/data/query";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
@@ -9,15 +23,13 @@ import {
   type KnowledgeScope,
   type KnowledgeRefinementTarget,
 } from "@getpaseo/plugin/otto/project-knowledge";
-import { SettingsSection, SettingsRow } from "@/components/settings";
+import { SettingsRow } from "@/components/settings";
 import { SettingsExpander } from "@/otto/plugin-settings-ui";
-import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
 import type { EditorSeed } from "./editor-model";
-import { styles } from "./styles";
 import { KnowledgeReviewSignals } from "./review-signals";
-import { KnowledgeArticleReview } from "./review";
+import { useKnowledgeArticleReview } from "./review";
 import { KnowledgeViewsButton } from "../architectural-views/knowledge-button"; // OTTO(architectural-views): source-scoped presentation only.
 
 export type KnowledgeSelection =
@@ -32,35 +44,58 @@ function PageActions({ page, onEdit }: { page: KnowledgeRecord; onEdit(seed: Edi
   const reference = useCallback(() => onEdit({ page, action: "reference" }), [page, onEdit]);
   const purge = useCallback(() => onEdit({ page, action: "purge" }), [page, onEdit]);
   return (
-    <View style={styles.actions}>
-      <Button onPress={truth} variant="outline" size="sm">
-        Edit truth
-      </Button>
-      <Button onPress={describe} variant="outline" size="sm">
-        Title and tags
-      </Button>
-      <Button onPress={evidence} variant="outline" size="sm">
-        Append evidence
-      </Button>
-      <Button onPress={review} variant="outline" size="sm">
-        Review
-      </Button>
-      {page.kind === "project" ? (
-        <Button onPress={delivery} variant="outline" size="sm">
-          Delivery
-        </Button>
-      ) : null}
-      {page.kind === "reference" ? (
-        <Button onPress={reference} variant="outline" size="sm">
-          Evaluate reference
-        </Button>
-      ) : null}
-      <Button onPress={purge} variant="outline" size="sm">
-        Permanently delete
-      </Button>
+    <>
+      <ToolbarButton label="Edit truth" onPress={truth}>
+        <KnowledgeIcon icon={Pencil} />
+      </ToolbarButton>
+      <ToolbarButton label="Review status" onPress={review}>
+        <KnowledgeIcon icon={ListChecks} />
+      </ToolbarButton>
+      <DropdownMenu>
+        <ToolbarButton label="More entry actions" kind="menu">
+          <KnowledgeIcon icon={Ellipsis} />
+        </ToolbarButton>
+        <DropdownMenuContent side="bottom" align="end" width={230} sheetTitle="Entry actions">
+          <DropdownMenuItem onSelect={describe}>Title and tags</DropdownMenuItem>
+          <DropdownMenuItem onSelect={evidence}>Append evidence</DropdownMenuItem>
+          {page.kind === "project" ? (
+            <DropdownMenuItem onSelect={delivery}>Delivery</DropdownMenuItem>
+          ) : null}
+          {page.kind === "reference" ? (
+            <DropdownMenuItem onSelect={reference}>Evaluate reference</DropdownMenuItem>
+          ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={purge} destructive>
+            Permanently delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
+// Roots usually begin with their own Markdown heading. Leave that heading and
+// all character offsets untouched when the text enters a source-backed review.
+function DocumentTitle({ title, body }: { title: string; body: string }) {
+  const heading = /^#\s+(.+?)\s*$/u.exec(body.trimStart().split("\n", 1)[0]);
+  if (heading?.[1]?.toLowerCase() === title.toLowerCase()) return null;
+  return (
+    <Text accessibilityRole="header" selectable style={s.title}>
+      {title}
+    </Text>
+  );
+}
+
+function FileFooter({ name }: { name: string }) {
+  return (
+    <View style={s.footer} testID="knowledge-document-footer">
+      <Text style={s.metadata} selectable numberOfLines={1} ellipsizeMode="middle">
+        {name}.md
+      </Text>
     </View>
   );
 }
+
 function PageArticle({
   page,
   scope,
@@ -82,38 +117,67 @@ function PageArticle({
     () => ({ type: "page" as const, kind: page.kind, id: page.id }),
     [page.kind, page.id],
   );
+  const review = useKnowledgeArticleReview({ scope, target, body: page.statement, active });
   return (
-    <SettingsSection title={page.title}>
-      <SettingsRow
-        label={status}
-        hint={[page.kind, page.tags.join(", ")].filter(Boolean).join(" · ")}
-      />
-      {page.deliveryStatus ? (
-        <SettingsRow
-          label={`Delivery: ${page.deliveryStatus}`}
-          hint={
-            page.progress
-              ? `${page.progress.completed}/${page.progress.total} ${page.progress.unit} (${page.progress.percentage}%)`
-              : undefined
-          }
-        />
-      ) : null}
-      {page.referenceDisposition ? (
-        <SettingsRow
-          label={`Evaluation: ${page.referenceDisposition}`}
-          hint={page.sourceUrl ?? undefined}
-        />
-      ) : null}
-      <PageActions page={page} onEdit={onEdit} />
-      <KnowledgeViewsButton scope={scope} selection={viewSelection} />
-      <KnowledgeArticleReview scope={scope} target={target} body={page.statement} active={active} />
-      <SettingsExpander label="Review signals">
-        <KnowledgeReviewSignals scope={scope} page={page} active={active} />
-      </SettingsExpander>
-      <SettingsExpander label="History">
-        <MarkdownRenderer text={timeline} />
-      </SettingsExpander>
-    </SettingsSection>
+    <>
+      <View style={s.toolbar} testID="knowledge-document-toolbar">
+        <View style={s.metaGroup}>
+          <StatusBadge
+            label={status}
+            size="xs"
+            variant={page.status === "confirmed" ? "success" : "muted"}
+          />
+          <Text style={s.metadata} numberOfLines={1}>
+            {page.kind}
+          </Text>
+        </View>
+        <View style={s.tools}>
+          <KnowledgeViewsButton scope={scope} selection={viewSelection} />
+          {review.action}
+          <PageActions page={page} onEdit={onEdit} />
+        </View>
+      </View>
+      <ScrollView
+        key={page.id}
+        style={s.canvas}
+        contentContainerStyle={s.article}
+        keyboardShouldPersistTaps="handled"
+        testID="knowledge-article"
+      >
+        <DocumentTitle title={page.title} body={page.statement} />
+        {review.content}
+        <View style={s.details}>
+          {page.tags.length ? (
+            <Text style={s.metadata} selectable>
+              {page.tags.join(", ")}
+            </Text>
+          ) : null}
+          {page.deliveryStatus ? (
+            <SettingsRow
+              label={`Delivery: ${page.deliveryStatus}`}
+              hint={
+                page.progress
+                  ? `${page.progress.completed}/${page.progress.total} ${page.progress.unit} (${page.progress.percentage}%)`
+                  : undefined
+              }
+            />
+          ) : null}
+          {page.referenceDisposition ? (
+            <SettingsRow
+              label={`Evaluation: ${page.referenceDisposition}`}
+              hint={page.sourceUrl ?? undefined}
+            />
+          ) : null}
+          <SettingsExpander label="Review signals">
+            <KnowledgeReviewSignals scope={scope} page={page} active={active} />
+          </SettingsExpander>
+          <SettingsExpander label="History">
+            <MarkdownRenderer text={timeline} />
+          </SettingsExpander>
+        </View>
+      </ScrollView>
+      <FileFooter name={page.id} />
+    </>
   );
 }
 function RootArticle({
@@ -139,18 +203,32 @@ function RootArticle({
     () => (revision ? { type: "root", slug: selection.slug, revision } : null),
     [selection.slug, revision],
   );
+  const review = useKnowledgeArticleReview({ scope, target, body, active });
+  const title = selection.slug[0].toUpperCase() + selection.slug.slice(1);
   return (
-    <SettingsSection title={selection.slug}>
-      <KnowledgeViewsButton scope={scope} selection={selection} />
-      <Button onPress={edit} variant="outline" size="sm">
-        Edit root
-      </Button>
-      {target ? (
-        <KnowledgeArticleReview scope={scope} target={target} body={body} active={active} />
-      ) : (
-        <MarkdownRenderer text="This root has not been written yet." />
-      )}
-    </SettingsSection>
+    <>
+      <View style={s.toolbar} testID="knowledge-document-toolbar">
+        <Text style={s.metadata}>Project map</Text>
+        <View style={s.tools}>
+          <KnowledgeViewsButton scope={scope} selection={selection} />
+          {review.action}
+          <ToolbarButton label="Edit root" onPress={edit}>
+            <KnowledgeIcon icon={Pencil} />
+          </ToolbarButton>
+        </View>
+      </View>
+      <ScrollView
+        key={selection.slug}
+        style={s.canvas}
+        contentContainerStyle={s.article}
+        keyboardShouldPersistTaps="handled"
+        testID="knowledge-article"
+      >
+        <DocumentTitle title={title} body={body} />
+        {review.content}
+      </ScrollView>
+      <FileFooter name={selection.slug} />
+    </>
   );
 }
 export function KnowledgeDocument({
@@ -199,7 +277,7 @@ export function KnowledgeDocument({
   if (query.data?.type === "missing")
     return <SettingsRow label="This page was removed. Returning to the catalog." />;
   if (query.error) return <Alert variant="error" description={query.error.message} />;
-  if (!query.data) return <SettingsRow label="Loading Knowledge..." />;
+  if (!query.data) return <LoadingState accessibilityLabel="Loading Knowledge" />;
   if (query.data.type === "page")
     return <PageArticle page={query.data.page} scope={scope} onEdit={onEdit} active={active} />;
   if (selection.type !== "root") return null;
@@ -214,3 +292,62 @@ export function KnowledgeDocument({
     />
   );
 }
+
+const s = StyleSheet.create((theme) => ({
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: theme.spacing[1],
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[1],
+    minHeight: 36,
+    borderBottomWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface0,
+  },
+  metaGroup: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2], flexShrink: 1 },
+  tools: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    marginLeft: "auto",
+    maxWidth: "100%",
+  },
+  metadata: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm, flexShrink: 1 },
+  canvas: { flex: 1, minHeight: 0, backgroundColor: theme.colors.surface0 },
+  article: {
+    width: "100%",
+    alignSelf: "center",
+    maxWidth: 840,
+    padding: theme.spacing[4],
+    gap: theme.spacing[3],
+    paddingBottom: theme.spacing[8],
+  },
+  title: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize["3xl"],
+    fontWeight: theme.fontWeight.semibold,
+    paddingBottom: theme.spacing[2],
+    borderBottomWidth: 2,
+    borderColor: theme.colors.border,
+  },
+  details: {
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+    paddingTop: theme.spacing[3],
+    gap: theme.spacing[2],
+    marginTop: theme.spacing[3],
+  },
+  footer: {
+    minHeight: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: theme.spacing[2],
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface0,
+  },
+}));

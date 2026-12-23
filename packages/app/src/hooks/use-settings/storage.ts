@@ -1,3 +1,4 @@
+import { clampWorkspaceTabRailWidth, type TabOrientation } from "@/otto/workspace/tab-preferences"; // OTTO(workspace-tabs)
 import { isOttoStorageWriteBlocked } from "@/otto/storage-continuity"; // OTTO(storage)
 import { isSyntaxThemeId, type SyntaxThemeId } from "@getpaseo/highlight/themes";
 // OTTO(action-groups): recognize the existing device preference without replacing Paseo settings.
@@ -149,6 +150,9 @@ export interface AppSettings
   /** Numbers preserve widths saved before presets were introduced. */
   contentWidth: ContentWidth;
   syntaxTheme: SyntaxThemeId; // default "one"
+  // OTTO(workspace-tabs): new panes use the device default. A null width follows tab titles.
+  defaultTabOrientation: TabOrientation;
+  verticalTabRailWidth: number | null;
   workspaceTitleSource: WorkspaceTitleSource;
   sidebarWorkspaceTrailing: SidebarWorkspaceTrailing;
   sidebarRowItems: SidebarRowItems;
@@ -218,6 +222,8 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   codeFontSize: DEFAULT_CODE_FONT_SIZE,
   contentWidth: "default",
   syntaxTheme: "one",
+  defaultTabOrientation: "vertical", // OTTO(workspace-tabs)
+  verticalTabRailWidth: null, // OTTO(workspace-tabs)
   workspaceTitleSource: "title",
   sidebarWorkspaceTrailing: "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
@@ -324,6 +330,11 @@ const StoredAppSettingsSchema = z
     // COMPAT(contentMaxWidth): preserve the previous numeric preference.
     contentMaxWidth: legacyContentMaxWidthSchema.nullish().catch(undefined),
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
+    // OTTO(workspace-tabs): accept the original 0.9 device preferences independently.
+    defaultTabOrientation: z
+      .enum(["horizontal", "vertical"])
+      .catch(DEFAULT_CLIENT_SETTINGS.defaultTabOrientation),
+    verticalTabRailWidth: z.number().transform(clampWorkspaceTabRailWidth).nullable().catch(null),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
     sidebarWorkspaceTrailing: z.enum(["diff", "timestamp", "none"]).catch("timestamp"),
     sidebarRowItems: SidebarRowItemsSchema,

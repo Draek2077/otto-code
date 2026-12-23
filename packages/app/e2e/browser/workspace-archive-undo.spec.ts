@@ -21,7 +21,7 @@ import {
 } from "../support/helpers/archive-tab";
 import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
-import { getWorkspaceTabTestIds } from "../support/helpers/workspace-tabs";
+import { getWorkspaceTabTestIds, WORKSPACE_TAB_SELECTOR } from "../support/helpers/workspace-tabs";
 import {
   archivedToast,
   archiveFromRowButton,
@@ -537,7 +537,8 @@ test.describe("Workspace archive undo", () => {
       await page.setViewportSize(desktopViewport);
       await expect(page.getByTestId("workspace-recovery-action")).toBeVisible();
 
-      await page.evaluate(() => {
+      // OTTO(workspace-tabs): Exclude the orientation control when measuring restored tabs.
+      await page.evaluate((tabSelector) => {
         const win = window as unknown as Record<string, unknown>;
         const recoveryButton = document.querySelector('[data-testid="workspace-recovery-action"]');
         const seen = {
@@ -599,9 +600,9 @@ test.describe("Workspace archive undo", () => {
             ),
           ).some(isVisible);
           if (seen.firstRevealedTabsCount === -1 && composerVisible) {
-            seen.firstRevealedTabsCount = Array.from(
-              document.querySelectorAll('[data-testid^="workspace-tab-"]'),
-            ).filter(isVisible).length;
+            seen.firstRevealedTabsCount = Array.from(document.querySelectorAll(tabSelector)).filter(
+              isVisible,
+            ).length;
             const stream =
               Array.from(document.querySelectorAll('[data-testid="agent-chat-scroll"]')).find(
                 isVisible,
@@ -624,7 +625,7 @@ test.describe("Workspace archive undo", () => {
           return seen;
         };
         requestAnimationFrame(tick);
-      });
+      }, WORKSPACE_TAB_SELECTOR);
 
       await page.getByTestId("workspace-recovery-action").click();
       await expect(page.getByRole("textbox", { name: "Message agent..." })).toBeEditable({

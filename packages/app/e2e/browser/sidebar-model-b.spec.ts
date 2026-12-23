@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "../support/fixtures";
+import { WORKSPACE_TAB_SELECTOR } from "../support/helpers/workspace-tabs";
 import { gotoAppShell } from "../support/helpers/app";
 import { gotoWorkspace, clickNewTerminal } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
@@ -111,7 +112,8 @@ test.describe("Model B sidebar shape", () => {
         .filter({ visible: true })
         .first();
       await expect(workspaceRow(page, mock.workspaceId).first()).toBeVisible({ timeout: 30_000 });
-      await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
+      // OTTO(workspace-tabs): Count only selectable chips.
+      await expect(sidebar.locator(WORKSPACE_TAB_SELECTOR)).toHaveCount(0);
       await expect(sidebar.locator('[data-testid^="sidebar-agent-row-"]')).toHaveCount(0);
       await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
     } finally {
@@ -164,7 +166,7 @@ test.describe("Model B sidebar shape", () => {
 
       // Only workspace rows are shown — no tab/agent/terminal leaves leak into
       // the status view.
-      await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
+      await expect(sidebar.locator(WORKSPACE_TAB_SELECTOR)).toHaveCount(0);
 
       // Status mode drops the project grouping, so each row leads its subtitle
       // with the project's icon to keep projects distinguishable.

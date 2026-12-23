@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
-import { ScrollView, View, Text } from "react-native";
+import { ScrollView, View, Text, type LayoutChangeEvent } from "react-native";
+import { FeatureSplit } from "../ui/feature-split";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import {
+  FeatureListRow,
+  FeatureEmptyState,
+  featureBrowserStyles as browser,
+} from "../ui/feature-browser";
 import { ScheduleSummarySchema } from "@getpaseo/protocol/schedule/types";
 import type {
   ScheduleDocument,
@@ -12,7 +22,7 @@ import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
 import { ScheduleFormSheet } from "@/components/schedules/schedule-form-sheet";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SearchField } from "@/components/ui/search-field";
 import { useProjects } from "@/hooks/use-projects";
 import { useAggregatedAgents } from "@/hooks/use-aggregated-agents";
@@ -23,7 +33,7 @@ import { useAppVisible } from "@/hooks/use-app-visible";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { ScheduleActivity } from "./activity";
 import { confirmDialog } from "@/utils/confirm-dialog";
-import { formatCadence } from "@/utils/schedule-format";
+import { formatCadence, formatNextRun } from "@/utils/schedule-format";
 import { scheduleProjectChoices } from "./project-choices";
 import type { ScheduleApi } from "./api";
 import type { ScheduleSources } from "./sources";
@@ -54,7 +64,7 @@ type Selection =
   | { kind: "transfer"; document: ScheduleDocument; projectId: string }
   | null;
 const STATUSES = [
-  { value: "", label: "All schedules" },
+  { value: "", label: "All", testID: "schedules-filter-all" },
   { value: "active", label: "Active" },
   { value: "paused", label: "Paused" },
   { value: "completed", label: "Completed" },
@@ -73,45 +83,156 @@ function selectionHost(selection: Selection) {
   }
 }
 
-function Item({ item, open }: { item: ScheduleListItem; open(ref: ScheduleRef): void }) {
+const targetNames = {
+  agent: "Heartbeat",
+  "new-agent": "New chat",
+  workflow: "Workflow",
+  "artifact-update": "Artifact update",
+};
+
+function Item({
+  item,
+  selected,
+  open,
+}: {
+  item: ScheduleListItem;
+  selected: boolean;
+  open(ref: ScheduleRef): void;
+}) {
   const select = useCallback(() => open(item.ref), [open, item.ref]);
+  const name = item.name?.trim() || item.promptPreview.trim() || item.ref.id;
+  const next = item.status === "active" ? formatNextRun(item.nextRunAt) : "";
+  const metadata = [
+    formatCadence(item.cadence),
+    targetNames[item.target.type],
+    next ? `Next ${next}` : item.ref.location,
+  ].join(" · ");
   return (
-    <View style={styles.card} testID={`otto-schedule-${item.ref.id}`}>
-      <View style={styles.actions}>
-        <StatusBadge label={item.status} />
-        <Text style={styles.title}>{item.name ?? item.ref.id}</Text>
-      </View>
-      <Text style={styles.text}>{`${item.target.type} · ${item.ref.location}`}</Text>
-      <Text style={styles.muted}>{formatCadence(item.cadence)}</Text>
-      <Text
-        style={styles.muted}
-      >{`Next ${item.nextRunAt ?? "not scheduled"} · ${item.runCount} retained runs`}</Text>
+    <View style={styles.item}>
+      <FeatureListRow
+        testID={"otto-schedule-" + item.ref.id}
+        icon={CalendarClock}
+        label={name}
+        description={metadata}
+        meta={STATUSES.find((choice) => choice.value === item.status)?.label}
+        selected={selected}
+        onPress={select}
+        accessibilityLabel={"Open schedule " + name}
+      />
       {item.repairReason ? <Alert variant="error" description={item.repairReason} /> : null}
       {item.transfer?.phase === "pending" ? (
         <Alert description={`Transfer ${item.transfer.operationId} needs inspection.`} />
       ) : null}
-      <Button variant="outline" size="sm" onPress={select}>
-        Open Schedule
-      </Button>
     </View>
   );
 }
+type ListState = "empty" | "populated";
+interface HostReport {
+  state: ListState;
+  total: number;
+}
+function useHostLists() {
+  const [states, setStates] = useState<ReadonlyMap<string, HostReport>>(() => new Map());
+  const report = useCallback((hostId: string, state: HostReport | undefined) => {
+    setStates((previous) => {
+      if (previous.get(hostId) === state) return previous;
+      const next = new Map(previous);
+      if (state) next.set(hostId, state);
+      else next.delete(hostId);
+      return next;
+    });
+  }, []);
+  return { states, report };
+}
+
+function visibleListState(
+  states: ReadonlyMap<string, HostReport>,
+  visible: Host[],
+  legacy: string[],
+): ListState | null {
+  if (visible.some((host) => states.get(host.serverId)?.state === "populated")) return "populated";
+  if (
+    legacy.length ||
+    !visible.length ||
+    visible.some((host) => states.get(host.serverId)?.state !== "empty")
+  )
+    return null;
+  return "empty";
+}
+
+function ScheduleCount({
+  states,
+  visible,
+  legacy,
+}: {
+  states: ReadonlyMap<string, HostReport>;
+  visible: Host[];
+  legacy: string[];
+}) {
+  if (!visible.length || legacy.length || visible.some((host) => !states.has(host.serverId)))
+    return null;
+  const total = visible.reduce((sum, host) => sum + (states.get(host.serverId)?.total ?? 0), 0);
+  return <Text style={styles.muted}>{total === 1 ? "1 schedule" : total + " schedules"}</Text>;
+}
+
+function ScheduleHint({
+  state,
+  filtered,
+  project,
+}: {
+  state: ListState;
+  filtered: boolean;
+  project: boolean;
+}) {
+  if (state === "populated")
+    return (
+      <FeatureEmptyState
+        icon={CalendarClock}
+        title="Select a schedule"
+        description="Review its target, run history and storage location."
+      />
+    );
+  if (filtered)
+    return (
+      <FeatureEmptyState
+        icon={CalendarClock}
+        title="No matching schedules"
+        description="Try a different search or status filter."
+      />
+    );
+  return (
+    <FeatureEmptyState
+      icon={CalendarClock}
+      title="No schedules yet"
+      description={
+        project
+          ? "Create a schedule to run a chat, workflow or artifact update automatically."
+          : "Choose a project to schedule a chat, workflow or artifact update."
+      }
+    />
+  );
+}
+
 function HostList({
   binding,
   projectId,
+  selected,
   query,
   status,
   connected,
   open,
   changed,
+  report,
 }: {
   binding: Binding;
   projectId: string | null;
+  selected: ScheduleRef | null;
   query: string;
   status: "active" | "paused" | "completed" | undefined;
   connected: boolean;
   open(ref: ScheduleRef): void;
   changed(hostId: string): void;
+  report(hostId: string, state: HostReport | undefined): void;
 }) {
   if (!connected)
     return (
@@ -122,21 +243,25 @@ function HostList({
   return (
     <ConnectedHostList
       binding={binding}
+      selected={selected}
       projectId={projectId}
       query={query}
       status={status}
       open={open}
       changed={changed}
+      report={report}
     />
   );
 }
 function ConnectedHostList({
   binding,
+  selected,
   projectId,
   query,
   status,
   open,
   changed,
+  report,
 }: Omit<Parameters<typeof HostList>[0], "connected">) {
   const [cursor, setCursor] = useState({ query, status, offset: 0 }),
     [diagnosticOffset, setDiagnosticOffset] = useState(0);
@@ -150,6 +275,14 @@ function ConnectedHostList({
     [query, status, offset, diagnosticOffset],
   );
   const { page, watchError, refresh } = useScheduleLibrary(binding.api, scope, input);
+  const total = page.data?.total;
+  const populated = Boolean(page.data?.items.length);
+  const readable = !page.error && (populated || !offset);
+  useEffect(() => {
+    if (!readable || total === undefined) return;
+    report(binding.serverId, { state: populated ? "populated" : "empty", total });
+    return () => report(binding.serverId, undefined);
+  }, [binding.serverId, populated, total, report, readable]);
   const version = page.data?.version;
   useEffect(() => {
     if (version !== undefined) changed(binding.serverId);
@@ -165,17 +298,21 @@ function ConnectedHostList({
   const problems = useCallback(() => setDiagnosticOffset((value) => value + 50), []);
   const firstProblems = useCallback(() => setDiagnosticOffset(0), []);
   return (
-    <View style={styles.contentGap}>
-      <Text style={styles.title}>{binding.label}</Text>
-      <Button
-        variant="ghost"
-        size="sm"
-        onPress={refresh}
-        disabled={page.isFetching}
-        loading={page.isFetching}
-      >
-        Refresh Schedules
-      </Button>
+    <View style={styles.results}>
+      <View style={styles.hostRow}>
+        <Text style={styles.hostLabel} numberOfLines={1}>
+          {binding.label}
+        </Text>
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={RefreshCw}
+          accessibilityLabel="Refresh Schedules"
+          onPress={refresh}
+          disabled={page.isFetching}
+          loading={page.isFetching}
+        />
+      </View>
       {page.error ? (
         <Alert
           variant="error"
@@ -185,9 +322,23 @@ function ConnectedHostList({
       {!page.data && page.isPending ? <Text style={styles.muted}>Loading Schedules...</Text> : null}
       {page.data ? (
         <>
-          <Text style={styles.muted}>{`${page.data.total} schedules`}</Text>
+          {offset > 0 && !page.data.items.length ? (
+            <Text style={styles.quiet}>
+              No schedules on this page. Go back to the previous results.
+            </Text>
+          ) : null}
           {page.data.items.map((item) => (
-            <Item key={JSON.stringify(item.ref)} item={item} open={open} />
+            <Item
+              key={JSON.stringify(item.ref)}
+              item={item}
+              open={open}
+              selected={
+                selected?.id === item.ref.id &&
+                selected.location === item.ref.location &&
+                selected.scope.hostId === item.ref.scope.hostId &&
+                selected.scope.projectId === item.ref.scope.projectId
+              }
+            />
           ))}
           {page.data.diagnostics.map((problem, i) => (
             <Alert
@@ -196,37 +347,73 @@ function ConnectedHostList({
               description={problem.message}
             />
           ))}
-          <View style={styles.actions}>
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={previous}
-              disabled={offset === 0 || page.isFetching}
-            >
-              Previous schedules
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={next}
-              disabled={offset + 50 >= page.data.total || page.isFetching}
-            >
-              More schedules
-            </Button>
-            {diagnosticOffset > 0 ? (
-              <Button variant="ghost" size="sm" onPress={firstProblems}>
-                First diagnostics
-              </Button>
-            ) : null}
-            {diagnosticOffset + 50 < page.data.diagnosticTotal ? (
-              <Button variant="ghost" size="sm" onPress={problems}>
-                More diagnostics
-              </Button>
-            ) : null}
-          </View>
+          <SchedulePages
+            offset={offset}
+            total={page.data.total}
+            pending={page.isFetching}
+            diagnosticOffset={diagnosticOffset}
+            diagnosticTotal={page.data.diagnosticTotal}
+            previous={previous}
+            next={next}
+            firstProblems={firstProblems}
+            problems={problems}
+          />
         </>
       ) : null}
       {watchError ? <Alert variant="error" description={watchError} /> : null}
+    </View>
+  );
+}
+function SchedulePages({
+  offset,
+  total,
+  pending,
+  diagnosticOffset,
+  diagnosticTotal,
+  previous,
+  next,
+  firstProblems,
+  problems,
+}: {
+  offset: number;
+  total: number;
+  pending: boolean;
+  diagnosticOffset: number;
+  diagnosticTotal: number;
+  previous(): void;
+  next(): void;
+  firstProblems(): void;
+  problems(): void;
+}) {
+  const paged = offset > 0 || total > 50;
+  if (!paged && !diagnosticOffset && diagnosticTotal <= 50) return null;
+  return (
+    <View style={styles.actions}>
+      {paged ? (
+        <>
+          <Button variant="ghost" size="sm" onPress={previous} disabled={offset === 0 || pending}>
+            Previous schedules
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={next}
+            disabled={offset + 50 >= total || pending}
+          >
+            More schedules
+          </Button>
+        </>
+      ) : null}
+      {diagnosticOffset > 0 ? (
+        <Button variant="ghost" size="sm" onPress={firstProblems}>
+          First diagnostics
+        </Button>
+      ) : null}
+      {diagnosticOffset + 50 < diagnosticTotal ? (
+        <Button variant="ghost" size="sm" onPress={problems}>
+          More diagnostics
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -468,8 +655,17 @@ function ScheduleDirectory({
       setSelection({ kind: "storage", hostId, projectId: projectChoice?.projectId ?? null });
   }, [projectChoice, host, bindings, guard]);
   const closeLegacy = useCallback(() => setLegacyEdit(null), []);
+  const { states, report } = useHostLists();
+  const listState = visibleListState(states, filtered, oldHosts);
+  const filtering = Boolean(query || status);
   const selectedHostId = selectionHost(selection);
-  const listFrameStyle = compact ? styles.pane : styles.listFrame;
+  const [narrow, setNarrow] = useState(false);
+  const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    if (layout.width > 0 && layout.height > 0) setNarrow(layout.width < 720);
+  }, []);
+  const singlePane = compact || narrow;
+  const drillDown = singlePane && !!selection;
+  const selectedRef = selection?.kind === "detail" ? selection.ref : null;
   const selectedBinding = bindings.find((row) => row.serverId === selectedHostId);
   const selectedAgents = useMemo(
     () =>
@@ -479,78 +675,63 @@ function ScheduleDirectory({
     [agents, selectedHostId],
   );
   return (
-    <View style={styles.page} testID="otto-schedules-page">
+    <View style={styles.page} testID="otto-schedules-page" onLayout={measure}>
       <MenuHeader title="Schedules" />
-      <View style={styles.toolbar}>
-        <View style={styles.actions}>
-          {hosts.length > 1 ? (
-            <HostFilter
-              hosts={hosts}
-              selectedHost={host}
-              onSelectHost={chooseHost}
-              triggerTestID="schedules-host-filter"
-            />
-          ) : null}
-          <Button onPress={create} disabled={!projectChoice} testID="schedules-new-button">
-            New schedule
-          </Button>
-          <Button variant="outline" onPress={storage}>
-            Storage
-          </Button>
-          {selection ? (
-            <Button variant="ghost" onPress={closeSelection}>
-              Close selection
-            </Button>
-          ) : null}
-        </View>
-        <ScheduleChoice
-          label="Project"
-          value={project}
-          options={projectOptions}
-          change={chooseProject}
-          testID="schedule-scope-project"
-          above={false}
-        />
-        <ScheduleChoice
-          label="Status"
-          value={status ?? ""}
-          options={STATUSES}
-          change={chooseStatus}
-          above={false}
-        />
-        <SearchField
-          value={query}
-          onChangeText={setQuery}
-          clearAccessibilityLabel="Clear schedule search"
-          accessibilityLabel="Search schedules"
-          placeholder="Search schedules"
-        />
-        {!projectChoice ? (
-          <Text style={styles.muted}>
-            Choose a project to create a Schedule. Existing records remain discoverable at their
-            original locations.
-          </Text>
-        ) : null}
-        {error ? <Alert variant="error" description={error} /> : null}
-      </View>
-      <View style={styles.columns}>
-        {/* The page retains its one scoped library observer while a compact
-            detail consumes its change signal. There is no second watch loop. */}
-        <View style={compact && selection ? styles.hidden : listFrameStyle}>
+      <ScheduleToolbar
+        hosts={hosts}
+        host={host}
+        chooseHost={chooseHost}
+        project={project}
+        projectOptions={projectOptions}
+        chooseProject={chooseProject}
+        status={status}
+        chooseStatus={chooseStatus}
+        create={create}
+        storage={storage}
+        canCreate={Boolean(projectChoice)}
+        selection={selection}
+        close={closeSelection}
+        drillDown={drillDown}
+      />
+      {error ? <Alert variant="error" description={error} /> : null}
+      {/* Keep the library mounted while its watch feeds compact detail. */}
+      <FeatureSplit
+        name="schedules"
+        listVisible={!drillDown}
+        detailVisible={!singlePane || drillDown}
+      >
+        <View style={styles.pane}>
+          <View style={styles.search}>
+            <View style={styles.searchField}>
+              <SearchField
+                fullWidth
+                size="sm"
+                value={query}
+                onChangeText={setQuery}
+                clearAccessibilityLabel="Clear schedule search"
+                accessibilityLabel="Search schedules"
+                placeholder="Search schedules"
+              />
+            </View>
+            <ScheduleCount states={states} visible={filtered} legacy={oldHosts} />
+          </View>
           <ScrollView
-            style={compact ? styles.pane : styles.list}
-            contentContainerStyle={styles.content}
+            style={styles.pane}
+            contentContainerStyle={browser.listBody}
+            keyboardShouldPersistTaps="handled"
           >
             {filtered.map((binding) => (
               <HostList
                 key={JSON.stringify([binding.serverId, projectChoice?.projectId])}
                 binding={binding}
                 projectId={projectChoice?.projectId ?? null}
+                selected={selectedRef}
                 query={query}
                 status={status}
                 connected={statuses.get(binding.serverId) === "online"}
                 open={open}
                 changed={changed}
+                report={report}
               />
             ))}
             {oldHosts.length ? (
@@ -559,29 +740,40 @@ function ScheduleDirectory({
                 selectedHost={host === ALL_HOSTS_OPTION_ID ? null : host}
               />
             ) : null}
+            {singlePane && listState === "empty" ? (
+              <ScheduleHint
+                state={listState}
+                filtered={filtering}
+                project={Boolean(projectChoice)}
+              />
+            ) : null}
           </ScrollView>
         </View>
-        {selection && selectedBinding ? (
-          <SelectedContent
-            key={JSON.stringify(selection)}
-            selection={selection}
-            binding={selectedBinding}
-            agents={selectedAgents}
-            edit={edit}
-            transferred={transferred}
-            saved={saved}
-            close={close}
-            refreshSignal={refreshSignal}
-          />
-        ) : null}
-        {!selection && !compact ? (
-          <View style={styles.pane}>
-            <Text style={styles.muted}>
-              Choose a Schedule to inspect its target, history and owning store.
-            </Text>
-          </View>
-        ) : null}
-      </View>
+        <>
+          {selection && selectedBinding ? (
+            <SelectedContent
+              key={JSON.stringify(selection)}
+              selection={selection}
+              binding={selectedBinding}
+              agents={selectedAgents}
+              edit={edit}
+              transferred={transferred}
+              saved={saved}
+              close={close}
+              refreshSignal={refreshSignal}
+            />
+          ) : null}
+          {!selection && !singlePane && listState ? (
+            <View style={styles.pane}>
+              <ScheduleHint
+                state={listState}
+                filtered={filtering}
+                project={Boolean(projectChoice)}
+              />
+            </View>
+          ) : null}
+        </>
+      </FeatureSplit>
       {legacyEdit ? (
         <ScheduleFormSheet
           serverId={legacyEdit.serverId}
@@ -594,6 +786,89 @@ function ScheduleDirectory({
     </View>
   );
 }
+interface ToolbarProps {
+  hosts: Host[];
+  host: string;
+  chooseHost(value: string): void;
+  project: string;
+  projectOptions: { value: string; label: string }[];
+  chooseProject(value: string): void;
+  status?: string;
+  chooseStatus(value: string): void;
+  canCreate: boolean;
+  create(): void;
+  storage(): void;
+  close(): void;
+  drillDown: boolean;
+  selection: Selection;
+}
+
+function ScheduleToolbar(props: ToolbarProps) {
+  return (
+    <View style={browser.toolbar}>
+      {props.drillDown ? (
+        <Button variant="ghost" size="sm" leftIcon={ArrowLeft} onPress={props.close}>
+          Back to schedules
+        </Button>
+      ) : (
+        <>
+          {props.hosts.length > 1 ? (
+            <HostFilter
+              hosts={props.hosts}
+              selectedHost={props.host}
+              onSelectHost={props.chooseHost}
+              triggerTestID="schedules-host-filter"
+            />
+          ) : null}
+          <View style={browser.picker}>
+            <ScheduleChoice
+              label="Project"
+              value={props.project}
+              options={props.projectOptions}
+              change={props.chooseProject}
+              testID="schedule-scope-project"
+              above={false}
+              toolbar
+            />
+          </View>
+          <SegmentedControl
+            size="sm"
+            options={STATUSES}
+            value={props.status ?? ""}
+            onValueChange={props.chooseStatus}
+            style={styles.statusFilter}
+            testID="schedules-status-filter"
+          />
+        </>
+      )}
+      <View style={browser.push}>
+        {props.selection && !props.drillDown ? (
+          <Button variant="ghost" size="sm" onPress={props.close}>
+            Close selection
+          </Button>
+        ) : null}
+        {props.selection?.kind !== "storage" ? (
+          <Button variant="ghost" size="sm" onPress={props.storage}>
+            Storage
+          </Button>
+        ) : null}
+        {!props.drillDown && props.selection?.kind !== "edit" ? (
+          <Button
+            variant="default"
+            size="sm"
+            leftIcon={Plus}
+            onPress={props.create}
+            disabled={!props.canCreate}
+            testID="schedules-new-button"
+          >
+            New schedule
+          </Button>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function SelectedContent({
   selection,
   binding,

@@ -155,6 +155,8 @@ it.each([
     fireEvent.click(inspect[index]);
     await screen.findByText("Full run record");
     expect(invoke).toHaveBeenLastCalledWith("otto-schedules", readScheduleRun.name, { ref, runId });
+    // Current navigation checks for a moved agent before using the recorded workspace.
+    getState.mockClear();
     fireEvent.click(screen.getAllByRole("button", { name: "Open chat result" })[index]);
     expect(navigateToWorkspace).toHaveBeenCalledExactlyOnceWith({
       serverId: ref.scope.hostId,
@@ -162,7 +164,7 @@ it.each([
       target: { kind: "agent", agentId },
       pin: undefined,
     });
-    expect(getState).not.toHaveBeenCalled();
+    expect(getState).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
     expect(invoke.mock.calls.map(([, method]) => method)).toEqual([
       readSchedule.name,

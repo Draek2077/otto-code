@@ -15,8 +15,12 @@ export function viewStarter(kind: ViewKind, title: string): ViewSpecification {
             type: "backend",
             label: title,
             sublabel: "Knowledge source",
-            pos: [300, 260],
-            size: [220, 72],
+            // Match Archify's outer margin. Its automatic viewBox reserves the
+            // legend below the drawing and expands as more components are added.
+            pos: [40, 40],
+            // With the legend the frame is 300 × 200. Ratios >= 1.55 opt into
+            // Archify's wide reader, which forces a 720px canvas even on phones.
+            size: [220, 92],
           },
         ],
         boundaries: [],

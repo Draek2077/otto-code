@@ -1,3 +1,4 @@
+import type { TabStripOrientation } from "@/components/split-container-tab-drop-preview";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import { i18n } from "@/i18n/i18next";
 import { encodeFilePathForPathSegment, encodeWorkspaceIdForPathSegment } from "@/utils/host-routes";
@@ -43,6 +44,8 @@ export type WorkspaceTabMenuEntry =
       icon?:
         | "copy"
         | "rotate-cw"
+        | "arrow-up-to-line"
+        | "arrow-down-to-line"
         | "arrow-left-to-line"
         | "arrow-right-to-line"
         | "copy-x"
@@ -72,6 +75,7 @@ export type WorkspaceTabMenuEntry =
 
 interface BuildWorkspaceTabMenuEntriesInput {
   surface: WorkspaceTabMenuSurface;
+  orientation?: TabStripOrientation;
   tab: WorkspaceTabDescriptor;
   index: number;
   tabCount: number;
@@ -90,6 +94,7 @@ interface BuildWorkspaceTabMenuEntriesInput {
 }
 
 interface BuildWorkspaceDesktopTabActionsInput {
+  orientation?: TabStripOrientation;
   tab: WorkspaceTabDescriptor;
   index: number;
   tabCount: number;
@@ -110,28 +115,6 @@ export interface WorkspaceDesktopTabActions {
   contextMenuTestId: string;
   menuEntries: WorkspaceTabMenuEntry[];
   closeButtonTestId: string;
-}
-
-function buildCloseBeforeLabel(
-  surface: WorkspaceTabMenuSurface,
-  labels: WorkspaceTabMenuLabels,
-): string {
-  return surface === "mobile" ? labels.closeAbove : labels.closeLeft;
-}
-
-function buildCloseAfterLabel(
-  surface: WorkspaceTabMenuSurface,
-  labels: WorkspaceTabMenuLabels,
-): string {
-  return surface === "mobile" ? labels.closeBelow : labels.closeRight;
-}
-
-function buildCloseBeforeTestIDSuffix(surface: WorkspaceTabMenuSurface): string {
-  return surface === "mobile" ? "close-above" : "close-left";
-}
-
-function buildCloseAfterTestIDSuffix(surface: WorkspaceTabMenuSurface): string {
-  return surface === "mobile" ? "close-below" : "close-right";
 }
 
 function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
@@ -191,6 +174,7 @@ export function buildWorkspaceTabMenuEntries(
     onCloseOtherTabs,
   } = input;
   const labels = input.labels ?? DEFAULT_WORKSPACE_TAB_MENU_LABELS;
+  const vertical = surface === "mobile" || input.orientation === "vertical";
   const isFirstTab = index === 0;
   const isLastTab = index === tabCount - 1;
   const isOnlyTab = tabCount <= 1;
@@ -271,10 +255,10 @@ export function buildWorkspaceTabMenuEntries(
   entries.push({
     kind: "item",
     key: "close-before",
-    label: buildCloseBeforeLabel(surface, labels),
-    icon: "arrow-left-to-line",
+    label: vertical ? labels.closeAbove : labels.closeLeft,
+    icon: vertical ? "arrow-up-to-line" : "arrow-left-to-line",
     disabled: isFirstTab,
-    testID: `${menuTestIDBase}-${buildCloseBeforeTestIDSuffix(surface)}`,
+    testID: `${menuTestIDBase}-${vertical ? "close-above" : "close-left"}`,
     onSelect: () => {
       void onCloseTabsBefore(tab.tabId);
     },
@@ -282,10 +266,10 @@ export function buildWorkspaceTabMenuEntries(
   entries.push({
     kind: "item",
     key: "close-after",
-    label: buildCloseAfterLabel(surface, labels),
-    icon: "arrow-right-to-line",
+    label: vertical ? labels.closeBelow : labels.closeRight,
+    icon: vertical ? "arrow-down-to-line" : "arrow-right-to-line",
     disabled: isLastTab,
-    testID: `${menuTestIDBase}-${buildCloseAfterTestIDSuffix(surface)}`,
+    testID: `${menuTestIDBase}-${vertical ? "close-below" : "close-right"}`,
     onSelect: () => {
       void onCloseTabsAfter(tab.tabId);
     },
@@ -337,6 +321,7 @@ export function buildWorkspaceDesktopTabActions(
     contextMenuTestId,
     menuEntries: buildWorkspaceTabMenuEntries({
       surface: "desktop",
+      orientation: input.orientation,
       tab: input.tab,
       index: input.index,
       tabCount: input.tabCount,

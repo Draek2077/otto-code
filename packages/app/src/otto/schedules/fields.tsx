@@ -49,6 +49,7 @@ export function ScheduleChoice({
   disabled = false,
   testID,
   above = true,
+  toolbar = false,
 }: {
   label: string;
   value: string | null;
@@ -58,6 +59,7 @@ export function ScheduleChoice({
   disabled?: boolean;
   testID?: string;
   above?: boolean;
+  toolbar?: boolean;
 }) {
   const compact = useIsCompactFormFactor();
   const rows = useMemo(
@@ -79,7 +81,8 @@ export function ScheduleChoice({
       title={label}
       emptyText="No available choices"
       placeholder={`Select ${label.toLowerCase()}`}
-      size={compact ? "md" : "sm"}
+      field={!toolbar}
+      size={compact && !toolbar ? "md" : "sm"}
       triggerTestID={testID}
       searchable={rows.length > 6}
       desktopPlacement={above ? "top-start" : "bottom-start"}

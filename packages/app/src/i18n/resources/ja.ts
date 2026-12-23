@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { en, type TranslationResources } from "./en";
@@ -842,6 +843,7 @@ export const ja: TranslationResources = {
       openAsTab: "タブで開く",
     },
     tabs: {
+      orientation: tabStrings.ja.actions, // OTTO(workspace-tabs)
       loading: "読み込み中...",
       modified: "未保存の変更",
       loadingAgentTitle: "エージェントタイトルを読み込み中",
@@ -3333,6 +3335,7 @@ export const ja: TranslationResources = {
         codeSizeAccessibility: "コードフォントサイズ",
       },
       layout: {
+        tabOrientation: tabStrings.ja.setting, // OTTO(workspace-tabs)
         title: "レイアウト",
         contentWidth: "コンテンツ幅",
         contentWidthHint: "チャット、入力欄、Markdown プレビューの幅",

@@ -61,7 +61,7 @@ for (const compact of [false, true]) {
       });
       await surface
         .getByTestId("knowledge-record-reviewed-page")
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Reviewed page", exact: true })
         .click();
       await surface.getByRole("button", { name: "Review article", exact: true }).click();
       await replacePassage(page, "First old line", "First reviewed line");
@@ -115,7 +115,7 @@ for (const compact of [false, true]) {
         await surface.getByRole("button", { name: "Back to pages", exact: true }).click();
       await surface
         .getByTestId("knowledge-root-architecture")
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Architecture", exact: true })
         .click();
       await surface.getByRole("button", { name: "Review article", exact: true }).click();
       await replacePassage(page, "Original root truth", "Reviewed root truth");

@@ -5,6 +5,7 @@ import type {
   PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
 import { SettingsRow } from "@/components/settings";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useHostFeature } from "@/runtime/host-features";
 
 // Registry/evaluator imports must stay usable without browser-only Markdown/WASM.
@@ -18,7 +19,7 @@ const Screen = lazy(async () => ({
 const Settings = lazy(async () => ({
   default: (await import("./plugin-ui")).ProjectKnowledgeSettings,
 }));
-const loading = <SettingsRow label="Loading Knowledge..." />;
+const loading = <LoadingState accessibilityLabel="Loading Knowledge" />;
 function Available({ hostId, children }: { hostId: string; children: ReactNode }) {
   // COMPAT(ottoKnowledge): added v0.10.0; remove after 2027-04-25 when host floor >= v0.10.0.
   const available = useHostFeature(hostId, "ottoKnowledge");

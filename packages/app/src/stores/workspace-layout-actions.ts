@@ -21,6 +21,8 @@ export interface SplitPane {
   tabIds: string[];
   focusedTabId: string | null;
   hidden?: boolean;
+  // OTTO(tab-orientation): a pane without an override follows the app preference.
+  tabOrientation?: "horizontal" | "vertical";
 }
 
 export interface SplitGroup {
@@ -329,6 +331,7 @@ function createPaneNode(input: {
   tabs?: WorkspaceTab[];
   focusedTabId?: string | null;
   hidden?: boolean;
+  tabOrientation?: SplitPane["tabOrientation"]; // OTTO(tab-orientation)
 }): SplitNodeInternal {
   const normalizedTabs = normalizeWorkspaceTabs(input.tabs ?? []);
   const tabIds = normalizedTabs.map((tab) => tab.tabId);
@@ -344,6 +347,10 @@ function createPaneNode(input: {
       tabIds,
       focusedTabId,
       ...(input.hidden === true ? { hidden: true } : {}),
+      // OTTO(tab-orientation): normalize only explicit, supported overrides.
+      ...(input.tabOrientation === "horizontal" || input.tabOrientation === "vertical"
+        ? { tabOrientation: input.tabOrientation }
+        : {}),
     },
   };
 }
@@ -681,6 +688,7 @@ function normalizePaneAfterTabChange(pane: SplitPaneInternal): SplitPaneInternal
     tabIds,
     focusedTabId,
     ...(pane.hidden === true ? { hidden: true } : {}),
+    ...(pane.tabOrientation ? { tabOrientation: pane.tabOrientation } : {}), // OTTO(tab-orientation)
   };
 }
 
@@ -704,6 +712,7 @@ function normalizePaneNode(rawPane: SplitPaneInternal | undefined): SplitNodeInt
     tabs: mergedTabs,
     focusedTabId: trimNonEmpty(rawPane?.focusedTabId) ?? null,
     hidden: rawPane?.hidden === true,
+    tabOrientation: rawPane?.tabOrientation, // OTTO(tab-orientation)
   });
 }
 
@@ -785,7 +794,12 @@ function reorderTabsForPane(input: ReorderTabsForPaneInput): SplitPaneInternal {
 function removePaneByPath(root: SplitNodeInternal, path: number[]): SplitNodeInternal {
   if (path.length === 0) {
     invariant(root.kind === "pane", "Expected pane at root while removing pane");
-    return createPaneNode({ id: root.pane.id, tabs: [createNewWorkspaceTab()] });
+    // OTTO(tab-orientation): closing the last tab retains the same pane.
+    return createPaneNode({
+      id: root.pane.id,
+      tabs: [createNewWorkspaceTab()],
+      tabOrientation: root.pane.tabOrientation,
+    });
   }
 
   const parentPath = path.slice(0, -1);
@@ -1326,6 +1340,7 @@ function stripEphemeralTabsFromNode(node: SplitNodeInternal): SplitNodeInternal 
       tabs: nextTabs,
       focusedTabId: node.pane.focusedTabId,
       hidden: node.pane.hidden,
+      tabOrientation: node.pane.tabOrientation, // OTTO(tab-orientation)
     });
   }
   return createGroupNode({
@@ -1364,6 +1379,7 @@ function restoreEmptyPanesInNode(
               ? createDefaultExplorerSidebarTabs()
               : [createNewWorkspaceTab()],
           hidden: node.pane.hidden,
+          tabOrientation: node.pane.tabOrientation, // OTTO(tab-orientation)
         });
   }
   return createGroupNode({

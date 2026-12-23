@@ -150,9 +150,11 @@ for (const compact of [false, true]) {
           expect(saved.value.settings.directoryName).toBe(retained.directoryName);
           expect(await readFile(retained.file, "utf8")).toBe(retained.body);
           expect(await readFile(retained.markerFile, "utf8")).toBe(retained.marker);
+          if (compact)
+            await surface.getByRole("button", { name: "Back to pages", exact: true }).click();
           await surface
             .getByTestId("knowledge-record-retained-proof")
-            .getByRole("button", { name: "Open", exact: true })
+            .getByRole("button", { name: "Open Retained host proof", exact: true })
             .click();
           await expect(
             surface.getByText("Retained truth from the original host store.", { exact: true }),

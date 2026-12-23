@@ -12,6 +12,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   horizontalListSortingStrategy,
+  verticalListSortingStrategy,
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -23,7 +24,17 @@ const restrictToHorizontalAxis: Modifier = ({ transform }) => ({
   y: 0,
 });
 
-const DND_MODIFIERS: Modifier[] = [restrictToHorizontalAxis];
+// OTTO(workspace-tabs): Match standalone sorting to the visible tab strip.
+const restrictToVerticalAxis: Modifier = ({ transform }) => ({
+  ...transform,
+  x: 0,
+});
+
+type SortableListOrientation = "horizontal" | "vertical";
+const DND_MODIFIERS: Record<SortableListOrientation, Modifier[]> = {
+  horizontal: [restrictToHorizontalAxis],
+  vertical: [restrictToVerticalAxis],
+};
 
 function computeDragOpacity(hasExternalContext: boolean, isDragging: boolean): number {
   if (!isDragging) return 1;
@@ -123,6 +134,7 @@ export function SortableInlineList<T>({
   externalDndContext = false,
   activeId: externalActiveId = null,
   getItemData,
+  orientation = "horizontal",
 }: {
   data: T[];
   keyExtractor: (item: T, index: number) => string;
@@ -135,6 +147,7 @@ export function SortableInlineList<T>({
   externalDndContext?: boolean;
   activeId?: string | null;
   getItemData?: (item: T, index: number) => Record<string, unknown>;
+  orientation?: SortableListOrientation;
 }): ReactElement {
   const {
     activeId: internalActiveId,
@@ -166,8 +179,10 @@ export function SortableInlineList<T>({
     [items, keyExtractor],
   );
 
+  const strategy =
+    orientation === "vertical" ? verticalListSortingStrategy : horizontalListSortingStrategy;
   const renderedItems = (
-    <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+    <SortableContext items={ids} strategy={strategy}>
       {items.map((item, index) => {
         const id = keyExtractor(item, index);
         return (
@@ -196,7 +211,7 @@ export function SortableInlineList<T>({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
-      modifiers={DND_MODIFIERS}
+      modifiers={DND_MODIFIERS[orientation]}
       onDragStart={handlers.onDragStart}
       onDragCancel={handlers.onDragCancel}
       onDragEnd={handlers.onDragEnd}

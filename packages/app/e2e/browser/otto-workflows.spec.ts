@@ -162,13 +162,28 @@ for (const compact of [false, true])
       await expect(page.getByTestId("plugin-sidebar-otto-workflows-workflows")).toBeAttached();
       await openLibrary(page, workspace);
       const surface = page.getByTestId("otto-workflows-page").filter({ visible: true });
-      await surface.getByRole("button", { name: "New Graph", exact: true }).click();
+      await expect(surface.getByTestId("workflow-library-empty")).toBeVisible();
+      await expect(surface.getByRole("button", { name: "More results" })).toHaveCount(0);
+      await surface.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New Graph", exact: true }).click();
       if (!compact) {
         const listPane = await surface.getByTestId("workflow-library-list").boundingBox(),
           detailPane = await surface.getByTestId("workflow-library-detail").boundingBox();
         expect(listPane?.width).toBeLessThanOrEqual(300);
         expect(detailPane?.width).toBeGreaterThan(400);
       }
+      const toolbar = surface.getByTestId("workflow-editor-actions");
+      const editorBody = surface.getByTestId("workflow-editor-body");
+      await expect(toolbar.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+      const top = (await toolbar.boundingBox())?.y;
+      await editorBody.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(toolbar.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+      expect((await toolbar.boundingBox())?.y).toBe(top);
+      await editorBody.evaluate((element) => {
+        element.scrollTop = 0;
+      });
       await surface.getByLabel("Graph name", { exact: true }).fill("Reviewed visual graph");
       await surface.getByRole("button", { name: "Add agent", exact: true }).click();
       await expect(surface.locator(".drawflow-node")).toHaveCount(2);
@@ -206,9 +221,10 @@ for (const compact of [false, true])
       await expect(surface.getByLabel("Graph name", { exact: true })).toHaveValue(
         "Local unsaved edit",
       );
+      await surface.getByRole("button", { name: "More workflow actions", exact: true }).click();
       await confirmAction(
         page,
-        surface.getByRole("button", { name: "Reload saved", exact: true }),
+        page.getByRole("menuitem", { name: "Reload saved", exact: true }),
         "Reload saved Workflow?",
       );
       await expect(surface.getByLabel("Graph name", { exact: true })).toHaveValue(

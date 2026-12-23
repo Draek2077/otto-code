@@ -23,6 +23,11 @@ export function compactHeaderInnerHeight(fontScale: number): number {
 }
 /** The tab rail and pane toolbars under the header. A breakpoint value for stylesheets. */
 export const WORKSPACE_SECONDARY_HEADER_HEIGHT = bySizing(BAR_HEIGHT);
+// OTTO(workspace-tabs): keep the drag bounds and saved widths in sync.
+export {
+  WORKSPACE_TABS_RAIL_MIN_WIDTH,
+  WORKSPACE_TABS_RAIL_MAX_WIDTH,
+} from "@/otto/workspace/tab-preferences";
 export const HEADER_TOP_PADDING_MOBILE = 8;
 
 // Measured composer width; independent of the window's compact/wide breakpoint.

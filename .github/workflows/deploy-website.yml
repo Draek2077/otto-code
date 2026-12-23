@@ -21,9 +21,11 @@ permissions:
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft) }}
+    # OTTO(build-only): permit a main build without making a production change.
+    if: >-
+      ${{ (github.event_name != 'push' || !contains(github.event.head_commit.message, '[build only]')) &&
+          (github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)) }}
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v7.0.1
 

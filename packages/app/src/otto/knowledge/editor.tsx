@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { ScrollView, View, Text } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
 import {
   KnowledgeDeliverySchema,
   KnowledgeDispositionSchema,
@@ -7,7 +8,7 @@ import {
   KnowledgeReviewSchema,
   type KnowledgeScope,
 } from "@getpaseo/plugin/otto/project-knowledge";
-import { SettingsCard, SettingsSection, SettingsSelect } from "@/components/settings";
+import { SettingsCard, SettingsSelect } from "@/components/settings";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -157,9 +158,11 @@ function EditorFields({ model }: { model: KnowledgeEditorModel }) {
   const body = new Set(["create", "truth", "root", "evidence"]).has(action);
   return (
     <>
-      <SettingsCard>
-        <SelectFields model={model} fields={state.fields} busy={state.busy} />
-      </SettingsCard>
+      {["create", "review", "delivery", "reference"].includes(action) ? (
+        <SettingsCard>
+          <SelectFields model={model} fields={state.fields} busy={state.busy} />
+        </SettingsCard>
+      ) : null}
       {action === "create" ? <TextField model={model} field="id" label="Page ID" /> : null}
       {named ? (
         <>
@@ -270,32 +273,82 @@ export function KnowledgeEditor({
   );
   const saveLabel = destructive ? "Delete permanently" : "Save";
   return (
-    <SettingsSection
-      title={seed.page?.title ?? (seed.root ? `Edit ${seed.root.slug}` : "New entry")}
-      testID="knowledge-editor"
-    >
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {state.lockBlocked ? (
-        <KnowledgeLockRecovery scope={scope} active={retained && visible} />
-      ) : null}
-      <EditorFields key={state.reloadVersion} model={model} />
-      <View style={styles.actions}>
-        <Button onPress={cancel} disabled={state.busy} variant="outline">
-          Cancel
-        </Button>
-        {model.supportsReload() ? (
-          <Button onPress={reload} disabled={state.busy} variant="outline">
-            {state.reloading ? "Reloading..." : "Reload saved page"}
-          </Button>
-        ) : null}
-        <Button
-          onPress={save}
-          disabled={state.busy || state.blocked}
-          variant={destructive ? "destructive" : "secondary"}
+    <View style={editorStyles.frame}>
+      <View style={editorStyles.form} testID="knowledge-editor">
+        <View style={editorStyles.heading}>
+          <Text style={editorStyles.title} accessibilityRole="header" numberOfLines={2}>
+            {seed.page?.title ?? (seed.root ? `Edit ${seed.root.slug}` : "New entry")}
+          </Text>
+          {destructive ? (
+            <Text style={styles.hint}>
+              This will remove the page and its history. Deletion requires a reason and
+              confirmation.
+            </Text>
+          ) : null}
+          {state.fields.action === "create" ? (
+            <Text style={styles.hint}>
+              Save a draft for review. Use lowercase letters, numbers and hyphens for the page ID.
+            </Text>
+          ) : null}
+        </View>
+        {state.error ? <Alert variant="error" description={state.error} /> : null}
+        <ScrollView
+          style={styles.page}
+          contentContainerStyle={editorStyles.fields}
+          keyboardShouldPersistTaps="handled"
         >
-          {state.busy && !state.reloading ? "Saving..." : saveLabel}
-        </Button>
+          {state.lockBlocked ? (
+            <KnowledgeLockRecovery scope={scope} active={retained && visible} />
+          ) : null}
+          <EditorFields key={state.reloadVersion} model={model} />
+        </ScrollView>
+        <View style={editorStyles.actions}>
+          {model.supportsReload() ? (
+            <Button onPress={reload} disabled={state.busy} size="sm" variant="ghost">
+              {state.reloading ? "Reloading..." : "Reload saved page"}
+            </Button>
+          ) : null}
+          <View style={styles.toolbarSpacer} />
+          <View style={styles.controls}>
+            <Button onPress={cancel} disabled={state.busy} size="sm" variant="ghost">
+              Cancel
+            </Button>
+            <Button
+              onPress={save}
+              size="sm"
+              disabled={state.busy || state.blocked}
+              variant={destructive ? "destructive" : "default"}
+            >
+              {state.busy && !state.reloading ? "Saving..." : saveLabel}
+            </Button>
+          </View>
+        </View>
       </View>
-    </SettingsSection>
+    </View>
   );
 }
+const editorStyles = StyleSheet.create((theme) => ({
+  frame: { flex: 1, minHeight: 0, paddingHorizontal: theme.spacing[4] },
+  form: { flex: 1, minHeight: 0, width: "100%", maxWidth: 720, alignSelf: "center" },
+  heading: { paddingTop: theme.spacing[4], paddingBottom: theme.spacing[3], gap: theme.spacing[1] },
+  title: {
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foreground,
+  },
+  fields: {
+    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[1],
+    paddingVertical: theme.spacing[2],
+  },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: theme.spacing[1],
+    paddingVertical: theme.spacing[2],
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+    justifyContent: "flex-end",
+  },
+}));

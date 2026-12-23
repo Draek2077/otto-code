@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { en, type TranslationResources } from "./en";
@@ -844,6 +845,7 @@ export const ar: TranslationResources = {
       openAsTab: "فتح كعلامة تبويب",
     },
     tabs: {
+      orientation: tabStrings.ar.actions, // OTTO(workspace-tabs)
       loading: "تحميل...",
       modified: "تغييرات غير محفوظة",
       loadingAgentTitle: "جارٍ تحميل عنوان الوكيل",
@@ -3360,6 +3362,7 @@ export const ar: TranslationResources = {
         codeSizeAccessibility: "حجم خط الكود",
       },
       layout: {
+        tabOrientation: tabStrings.ar.setting, // OTTO(workspace-tabs)
         title: "التخطيط",
         contentWidth: "عرض المحتوى",
         contentWidthHint: "عرض المحادثة ومحرر الرسائل ومعاينات Markdown",

@@ -92,6 +92,8 @@ for (const compact of [false, true]) {
       const surface = await waitForOttoSurface(page, "otto-preview-servers");
       const start = surface.getByRole("button", { name: "Start or reuse", exact: true });
       await expect(start).toBeVisible();
+      await expect(surface.getByTestId("preview-sidebar")).toBeVisible({ visible: !compact });
+      await expect(surface.getByTestId("preview-splitter")).toBeVisible({ visible: !compact });
       expect((await inspect()).servers).toEqual([]);
       if (!compact) {
         // The gutter has one play trigger. Management is the final server-menu action,
@@ -128,7 +130,9 @@ for (const compact of [false, true]) {
       page.once("dialog", (dialog) => void dialog.accept());
       await start.click();
       await expect.poll(async () => (await inspect()).servers[0]?.status).toBe("ready");
-      await surface.getByRole("button", { name: "Logs and actions", exact: true }).click();
+      // The launched server is selected in place. Its output is immediately accessible.
+      await expect(surface.getByTestId("preview-output")).toBeVisible();
+      await expect(surface.getByRole("button", { name: "Start or reuse" })).toHaveCount(0);
       await expect(
         surface.getByText("[stdout] PREVIEW_READY_PROOF", { exact: false }),
       ).toBeVisible();

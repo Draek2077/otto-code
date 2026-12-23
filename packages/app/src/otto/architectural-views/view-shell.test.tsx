@@ -35,6 +35,7 @@ const draft = {
   starter: false,
 };
 const library = { views: [view], drafts: [draft], diagnostics: [], origins: [] };
+const readLibrary = vi.fn(() => ({ data: library }));
 const call = vi.fn(() => {
   throw new Error("Unexpected host request");
 });
@@ -42,7 +43,7 @@ const commands = vi.fn<(message: ViewFrameMessage) => void>();
 let frame: ViewFrameProps;
 vi.mock("./data", () => ({
   useViewClient: () => ({ call }),
-  useViewLibrary: () => ({ data: library }),
+  useViewLibrary: () => readLibrary(),
   useViewDocument: (_scope: unknown, _identity: unknown, selection: { kind: string }) => ({
     data:
       selection.kind === "draft"
@@ -115,8 +116,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   observed.clear();
+  readLibrary.mockReset();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+});
+
+test("keeps the empty library and its actions visible in compact panes", async () => {
+  readLibrary.mockReturnValue({ data: { ...library, views: [], drafts: [] } });
+  const props: React.ComponentProps<typeof ViewLibrary> = {
+    active: true,
+    scope: { hostId: "fixture", target: { kind: "project", id: "fixture" } },
+    workspaceId: "",
+    workspaces: [],
+    destination: { reference: { kind: "root", id: "architecture" } },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ViewLibrary {...props} />
+    </QueryClientProvider>,
+  );
+  await resize(320);
+  expect(screen.getByText("No linked Views")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear source filter" }));
+  expect(screen.getByText("No Views yet")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "New View" })).toBeTruthy();
+  expect(screen.queryByTestId("architectural-view-list")).toBeNull();
+  expect(call).not.toHaveBeenCalled();
 });
 
 test.each(["published", "draft"] as const)(
@@ -153,6 +178,17 @@ test.each(["published", "draft"] as const)(
       expect(header.getByRole("button", { name: label })).toBeTruthy();
     }
     expect(guest.parentElement?.style.minHeight).toBe("0px");
+    const drawer = header.getByRole("button", {
+      name: kind === "draft" ? "Source and draft actions" : "Revisions",
+    });
+    expect(drawer.getAttribute("aria-expanded")).toBe("false");
+    if (kind === "draft") {
+      fireEvent.click(drawer);
+      expect(header.getByLabelText("JSON specification")).toBeTruthy();
+      fireEvent.click(drawer);
+      expect(header.queryByLabelText("JSON specification")).toBeNull();
+      expect(screen.getByTestId("fixture-frame")).toBe(guest);
+    }
     for (const id of ["architectural-view-heading", "architectural-view-renderer"]) {
       const { style } = screen.getByTestId(id);
       expect(style.paddingLeft).toBe("16px");
@@ -167,8 +203,8 @@ test.each(["published", "draft"] as const)(
             type: "ready",
             state: {
               scale: 1,
-              components: 10,
-              relationships: 10,
+              components: kind === "draft" ? 1 : 2,
+              relationships: kind === "draft" ? 0 : 1,
               motion: kind === "draft" ? "live" : null,
               finderOpen: false,
               lensOpen: false,
@@ -179,6 +215,13 @@ test.each(["published", "draft"] as const)(
           }),
       );
     });
+    expect(
+      screen.getByText(
+        kind === "draft"
+          ? "100% · 1 component · 0 relationships"
+          : "100% · 2 components · 1 relationship",
+      ),
+    ).toBeTruthy();
     const explore = within(toolbar.getByRole("group", { name: "Explore diagram" }));
     for (const name of ["Find", "Semantic lens", "Trace route", "Overview map", "Diagram guide"]) {
       expect(explore.getByRole("button", { name })).toBeTruthy();
@@ -188,9 +231,17 @@ test.each(["published", "draft"] as const)(
       expect(zoom.getByRole("button", { name })).toBeTruthy();
     expect(toolbar.getByRole("button", { name: "Export diagram" })).toBeTruthy();
     expect(!!toolbar.queryByRole("button", { name: "Pause motion" })).toBe(kind === "draft");
+    const navigator = screen.getByTestId("architectural-view-list");
+    const list = within(navigator);
+    const search = list.getByLabelText("Search Views") as HTMLInputElement;
+    const selectedTitle = kind === "draft" ? draft.title : view.title;
+    expect(list.getByText("1 published · 1 draft")).toBeTruthy();
+    fireEvent.change(search, { target: { value: selectedTitle } });
     for (const width of [800, 600, 599, 320, 800]) {
       await resize(width);
-      expect(!!screen.queryByTestId("architectural-view-list")).toBe(width >= 600);
+      expect(screen.getByTestId("architectural-view-list")).toBe(navigator);
+      expect(!!list.queryByRole("button", { name: selectedTitle })).toBe(width >= 600);
+      expect(search.value).toBe(selectedTitle);
       expect(!!screen.queryByRole("button", { name: "Views" })).toBe(width < 600);
       expect(screen.getByTestId("fixture-frame")).toBe(guest);
       expect(frame.channel).toBe(channel);
@@ -201,8 +252,13 @@ test.each(["published", "draft"] as const)(
     );
     await resize(320);
     fireEvent.click(screen.getByRole("button", { name: "Views" }));
-    const list = within(screen.getByTestId("architectural-view-list"));
+    expect(list.getByLabelText("Search Views")).toBe(search);
     expect(screen.queryByTestId("fixture-frame")).toBeNull();
+    expect(list.queryByRole("button", { name: "Previous" })).toBeNull();
+    expect(list.queryByRole("button", { name: "Next" })).toBeNull();
+    fireEvent.change(search, { target: { value: "sequence" } });
+    fireEvent.click(list.getByRole("button", { name: "Clear View search" }));
+    expect(search.value).toBe("");
     for (const name of [view.title, draft.title]) {
       expect(list.getByRole("button", { name })).toBeTruthy();
     }

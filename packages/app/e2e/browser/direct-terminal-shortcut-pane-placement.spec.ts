@@ -4,7 +4,10 @@ import { expect, test } from "../support/fixtures";
 import { runWorkspaceActionFromCommandCenter } from "../support/helpers/command-center-workspace-actions";
 import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
 import { seedWorkspace } from "../support/helpers/seed-client";
-import { waitForWorkspaceTabsVisible } from "../support/helpers/workspace-tabs";
+import {
+  waitForWorkspaceTabsVisible,
+  WORKSPACE_TAB_STRIP,
+} from "../support/helpers/workspace-tabs";
 
 test.describe("Direct terminal shortcut pane placement", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
@@ -72,7 +75,8 @@ async function prepareNarrowSplit(page: Page, workspaceId: string) {
 
 async function expectPanesKeepTabRails(page: Page, panes: Locator[]) {
   for (const pane of panes) {
-    await expect(pane.getByTestId("workspace-tabs-row")).toBeVisible();
+    // OTTO(workspace-tabs): Verify the terminal in the target pane in either orientation.
+    await expect(pane.getByTestId(WORKSPACE_TAB_STRIP)).toBeVisible();
   }
   await expect(
     page.getByTestId("workspace-tab-switcher-trigger").filter({ visible: true }),

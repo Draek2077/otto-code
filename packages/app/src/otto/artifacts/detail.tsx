@@ -7,7 +7,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Text, View } from "react-native";
+import { Text, View, ScrollView } from "react-native";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import { featureBrowserStyles as browser } from "../ui/feature-browser";
 import { usePaseo, useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
   readArtifact,
@@ -258,6 +260,7 @@ function ArtifactLifecycleActions({
       )}
       {artifact.repairAvailable ? (
         <Button
+          style={styles.inline}
           variant="outline"
           disabled={disabled || artifact.status === "generating"}
           onPress={actions.repair}
@@ -267,6 +270,7 @@ function ArtifactLifecycleActions({
       ) : null}
       {artifact.location !== "host" ? (
         <Button
+          style={styles.inline}
           variant="outline"
           disabled={disabled || artifact.status === "generating"}
           onPress={actions.moveHost}
@@ -276,6 +280,7 @@ function ArtifactLifecycleActions({
       ) : null}
       {artifact.location !== "repository" ? (
         <Button
+          style={styles.inline}
           variant="outline"
           disabled={disabled || artifact.status === "generating"}
           onPress={actions.moveRepo}
@@ -394,114 +399,134 @@ function ArtifactDetailBody(props: DetailProps & { document: ArtifactDocument })
     }
   }, [saved.html, artifact.id]);
   return (
-    <View style={styles.content} testID="artifact-detail">
-      <Text style={styles.title}>{artifact.name}</Text>
-      <Text style={styles.muted}>
-        {[artifact.status, artifact.location, props.projectLabel].filter(Boolean).join(" · ")}
-      </Text>
-      <Text
-        selectable
-        style={styles.muted}
-      >{`Stored on the selected daemon host: ${saved.path}`}</Text>
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {state.notice ? <Alert description={state.notice} /> : null}
-      {artifact.error ? <Alert variant="warning" description={artifact.error} /> : null}
-      {saved.lock ? (
-        <View style={styles.card}>
-          <Alert
-            variant="warning"
-            description="This artifact has a write lock. Age does not prove abandonment. Verify that ALL writers using this store have stopped before recovering it."
-          />
-          <Button variant="outline" disabled={disabled || !saved.lock.canRecover} onPress={recover}>
-            Recover inspected empty lock
-          </Button>
-        </View>
-      ) : null}
-      <View style={styles.actions}>
-        <Button variant="outline" size="sm" disabled={state.busy} onPress={reload}>
-          Reload saved output
-        </Button>
-        <Button variant="outline" size="sm" disabled={disabled} onPress={star}>
+    <View style={styles.column} testID="artifact-detail">
+      <View style={browser.toolbar}>
+        <Text style={styles.heading} numberOfLines={1}>
+          {artifact.name}
+        </Text>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={state.busy}
+          onPress={reload}
+          leftIcon={RefreshCw}
+          accessibilityLabel="Reload saved output"
+        />
+        <Button variant="ghost" size="sm" disabled={disabled} onPress={star}>
           {artifact.starred ? "Unstar" : "Star"}
         </Button>
-        <Button variant="outline" size="sm" disabled={!saved.html} onPress={copy}>
+        <Button variant="ghost" size="sm" disabled={!saved.html} onPress={copy}>
           Copy HTML
         </Button>
         <Button variant="outline" size="sm" disabled={!saved.html} onPress={download}>
           Export HTML
         </Button>
       </View>
-      {feedback ? (
-        <Text accessibilityLiveRegion="polite" style={styles.muted}>
-          {feedback}
-        </Text>
-      ) : null}
-      <ArtifactSourceDisclosure
-        source={artifact.source}
-        reference={props.reference}
-        revision={artifact.revision}
-        active={props.active}
-        navigation={props.navigation}
-      />
-      {saved.html ? (
-        <View style={styles.preview}>
-          <ArtifactHtmlView key={state.epoch} html={saved.html} />
-        </View>
-      ) : (
-        <Text accessibilityLiveRegion="polite" style={styles.muted}>
-          {previewPending
-            ? "Generating artifact. No preview yet."
-            : "No safe preview is available."}
-        </Text>
-      )}
-      <DraftField draft={draft} field="name" label="Artifact name" />
-      <DraftField draft={draft} field="description" label="Description" multiline />
-      <Button
-        variant="outline"
-        disabled={disabled || artifact.status === "generating"}
-        onPress={save}
+      <ScrollView
+        style={styles.column}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
       >
-        Save details
-      </Button>
-      {artifact.hasData ? (
-        <>
-          <DraftField draft={draft} field="json" label="Artifact data (JSON)" multiline />
-          <Button
-            variant="outline"
-            disabled={disabled || artifact.status === "generating"}
-            onPress={data}
-          >
-            Update data only
-          </Button>
-        </>
-      ) : (
         <Text style={styles.muted}>
-          This artifact has no editable data contract. Regeneration can change its design.
+          {[artifact.status, artifact.location, props.projectLabel].filter(Boolean).join(" · ")}
         </Text>
-      )}
-      <DraftField draft={draft} field="instruction" label="Regeneration instructions" multiline />
-      <ReviewModelPicker
-        artificer="edit"
-        model={draft}
-        hostId={props.reference.scope.hostId}
-        active={props.active}
-      />
-      <ArtifactLifecycleActions
-        artifact={artifact}
-        disabled={disabled}
-        actions={lifecycleActions}
-      />
-      <Text style={styles.title}>Recent runs</Text>
-      {saved.runs.map((run) => (
         <Text
-          key={run.id}
+          selectable
           style={styles.muted}
-        >{`${run.trigger} · ${run.status} · ${run.startedAt}${run.error ? ` · ${run.error}` : ""}`}</Text>
-      ))}
-      <Text style={styles.title}>Generation log</Text>
-      <Text selectable style={styles.muted}>
-        {saved.transcript}
-      </Text>
+        >{`Stored on the selected daemon host: ${saved.path}`}</Text>
+        {state.error ? <Alert variant="error" description={state.error} /> : null}
+        {state.notice ? <Alert description={state.notice} /> : null}
+        {artifact.error ? <Alert variant="warning" description={artifact.error} /> : null}
+        {saved.lock ? (
+          <View style={styles.card}>
+            <Alert
+              variant="warning"
+              description="This artifact has a write lock. Age does not prove abandonment. Verify that ALL writers using this store have stopped before recovering it."
+            />
+            <Button
+              style={styles.inline}
+              variant="outline"
+              disabled={disabled || !saved.lock.canRecover}
+              onPress={recover}
+            >
+              Recover inspected empty lock
+            </Button>
+          </View>
+        ) : null}
+        {feedback ? (
+          <Text accessibilityLiveRegion="polite" style={styles.muted}>
+            {feedback}
+          </Text>
+        ) : null}
+        <ArtifactSourceDisclosure
+          source={artifact.source}
+          reference={props.reference}
+          revision={artifact.revision}
+          active={props.active}
+          navigation={props.navigation}
+        />
+        {saved.html ? (
+          <View style={styles.preview}>
+            <ArtifactHtmlView key={state.epoch} html={saved.html} />
+          </View>
+        ) : (
+          <Text accessibilityLiveRegion="polite" style={styles.muted}>
+            {previewPending
+              ? "Generating artifact. No preview yet."
+              : "No safe preview is available."}
+          </Text>
+        )}
+        <DraftField draft={draft} field="name" label="Artifact name" />
+        <DraftField draft={draft} field="description" label="Description" multiline />
+        <Button
+          style={styles.inline}
+          variant="outline"
+          disabled={disabled || artifact.status === "generating"}
+          onPress={save}
+        >
+          Save details
+        </Button>
+        {artifact.hasData ? (
+          <>
+            <DraftField draft={draft} field="json" label="Artifact data (JSON)" multiline />
+            <Button
+              style={styles.inline}
+              variant="outline"
+              disabled={disabled || artifact.status === "generating"}
+              onPress={data}
+            >
+              Update data only
+            </Button>
+          </>
+        ) : (
+          <Text style={styles.muted}>
+            This artifact has no editable data contract. Regeneration can change its design.
+          </Text>
+        )}
+        <DraftField draft={draft} field="instruction" label="Regeneration instructions" multiline />
+        <ReviewModelPicker
+          artificer="edit"
+          model={draft}
+          hostId={props.reference.scope.hostId}
+          active={props.active}
+        />
+        <ArtifactLifecycleActions
+          artifact={artifact}
+          disabled={disabled}
+          actions={lifecycleActions}
+        />
+        <Text style={styles.title}>Recent runs</Text>
+        {saved.runs.map((run) => (
+          <Text
+            key={run.id}
+            style={styles.muted}
+          >{`${run.trigger} · ${run.status} · ${run.startedAt}${run.error ? ` · ${run.error}` : ""}`}</Text>
+        ))}
+        <Text style={styles.title}>Generation log</Text>
+        <Text selectable style={styles.muted}>
+          {saved.transcript}
+        </Text>
+      </ScrollView>
     </View>
   );
 }

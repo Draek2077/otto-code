@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ScrollView, View, Text } from "react-native";
+import { featureBrowserStyles as browser } from "../ui/feature-browser";
 import { ScheduleDraft, type ScheduleDocument } from "@getpaseo/plugin/otto/schedules";
 import { CadenceEditor } from "@/components/schedules/cadence-editor";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,13 @@ function CadenceFields({ model }: { model: ScheduleEditorModel }) {
     return (
       <View style={styles.contentGap}>
         <Text style={styles.text}>{`Every ${state.fields.cadence.everyMs / 1000} seconds`}</Text>
-        <Button variant="outline" size="sm" onPress={change} disabled={state.busy || state.blocked}>
+        <Button
+          style={styles.inline}
+          variant="outline"
+          size="sm"
+          onPress={change}
+          disabled={state.busy || state.blocked}
+        >
           Change cadence
         </Button>
       </View>
@@ -267,25 +274,28 @@ export function ScheduleEditor({
       close();
   }, [close]);
   return (
-    <ScrollView
-      testID="schedule-editor"
-      style={styles.pane}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.title}>{document ? "Edit Schedule" : "New Schedule"}</Text>
-      <Text style={styles.muted}>{`${project.target.serverName} · ${project.label}`}</Text>
-      <EditorFields key={state.generation} model={model} />
-      <ScheduleTargetFields
-        key={`target-${state.generation}`}
-        editor={model}
-        project={project}
-        sources={sources}
-        agents={agents}
-      />
-      <EditorReview model={model} />
-      <View style={styles.actions}>
+    <View testID="schedule-editor" style={styles.pane}>
+      <ScrollView
+        style={styles.pane}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.title}>{document ? "Edit Schedule" : "New Schedule"}</Text>
+        <Text style={styles.muted}>{`${project.target.serverName} · ${project.label}`}</Text>
+        <EditorFields key={state.generation} model={model} />
+        <ScheduleTargetFields
+          key={`target-${state.generation}`}
+          editor={model}
+          project={project}
+          sources={sources}
+          agents={agents}
+        />
+        <EditorReview model={model} />
+      </ScrollView>
+      <View style={browser.toolbar}>
         <Button
+          size="sm"
+          variant="default"
           onPress={submit}
           disabled={!active || !scheduleEditorCanSave(state)}
           loading={state.busy}
@@ -293,10 +303,10 @@ export function ScheduleEditor({
         >
           {state.document ? "Save changes" : "Create schedule"}
         </Button>
-        <Button variant="ghost" onPress={requestClose} disabled={state.busy}>
+        <Button size="sm" variant="ghost" onPress={requestClose} disabled={state.busy}>
           Close draft
         </Button>
       </View>
-    </ScrollView>
+    </View>
   );
 }

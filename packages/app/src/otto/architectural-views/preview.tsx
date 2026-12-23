@@ -17,8 +17,8 @@ interface ViewPreviewProps {
   revision: string;
   active: boolean;
 }
-/** The header scrolls independently of the guest. Collapsible rows supply
- * their own standard inset, shared by the heading and the renderer below. */
+/** Source, authoring and history controls scroll independently. Keep the
+ * guest mounted in the same position while these sections open and close. */
 export function ViewDetailShell({
   heading,
   children,

@@ -4,11 +4,17 @@ Context Management inspects the fixed context carried by a workspace's agent.
 It is separate from conversation usage, billing, and Knowledge record management.
 Open it from the workspace action menu, Command Center, or the registered sidebar
 screen. The global screen requires an explicit workspace on the selected host.
-The page uses Paseo controls and gutters, with the original summary, dependency
-tree and source/prompt inspection arrangement. Compact layouts drill into the
-selected preview and provide Back to context. Desktop source and preview columns
-scroll independently, so selecting a source far down the graph keeps its preview
-visible in the other column.
+The summary shows fixed tokens, the budget remaining and each visible category.
+Inspection options opens the chat selector and composer warning preference.
+The list below the summary switches between Context, Memory (on supported hosts)
+and Issues. Expand Dependencies on a source with more than five links or imports.
+Select a file to inspect it. The control beside a dependency changes how the
+parent loads it, subject to confirmation.
+
+Desktop opens the largest loaded project instruction source when available.
+The list and preview scroll independently. Compact layouts start with the list
+and open the selected file on its own page. Back to context returns to the list.
+Prompt preview and Current source distinguish captured input from editable files.
 
 Desktop uses the existing Paseo pointer/touch splitters for reading width and
 summary-versus-tree height. Both are app-local user preferences under

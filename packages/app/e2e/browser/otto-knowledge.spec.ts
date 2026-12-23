@@ -122,9 +122,10 @@ async function proveConfirmedPurge(
   expect(result.ok).toBe(true);
   await surface
     .getByTestId(`knowledge-record-${id}`)
-    .getByRole("button", { name: "Open", exact: true })
+    .getByRole("button", { name: "Open Accidental fixture", exact: true })
     .click();
-  await surface.getByRole("button", { name: "Permanently delete", exact: true }).click();
+  await surface.getByRole("button", { name: "More entry actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Permanently delete", exact: true }).click();
   const editor = surface.getByTestId("knowledge-editor");
   await editor
     .getByRole("textbox", { name: "Reason", exact: true })
@@ -403,14 +404,18 @@ for (const compact of [false, true]) {
       const box = await editor.boundingBox();
       expect(box!.width).toBeLessThanOrEqual(720);
       expect(box!.x).toBeGreaterThanOrEqual(16);
+      await expect(editor.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
       await editor.getByRole("button", { name: "Save", exact: true }).click();
       await surface
         .getByTestId(`knowledge-record-${id}`)
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Knowledge proof", exact: true })
         .click();
       await expect(
         surface.getByText("Original source-backed draft.", { exact: true }),
       ).toBeVisible();
+      await expect(surface.getByTestId("knowledge-document-toolbar")).toBeInViewport();
+      await expect(surface.getByTestId("knowledge-document-footer")).toHaveText(`${id}.md`);
+      await expect(surface.getByTestId("knowledge-document-footer")).toBeInViewport();
       const catalog = readKnowledgeCatalog.output.parse(
         await callKnowledgeMcp("list_project_knowledge", {
           workspaceId: project.workspaceId,
@@ -518,10 +523,12 @@ for (const compact of [false, true]) {
         .toBe("host");
       expect(await readFile(sourcePath)).toEqual(original);
       await page.screenshot({ path: testInfo.outputPath("knowledge-host-settings.png") });
+      if (compact)
+        await surface.getByRole("button", { name: "Back to pages", exact: true }).click();
       await proveConfirmedPurge(page, surface, client, scope, `${id}-purge`);
       await surface
         .getByTestId(`knowledge-record-${id}`)
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Knowledge proof", exact: true })
         .click();
       const hosted = readKnowledgeCatalog.output.parse(
         await client.invokePluginRpc("otto-project-knowledge", readKnowledgeCatalog.name, {

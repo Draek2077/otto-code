@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { pressNewTabShortcut } from "./launcher";
+import { WORKSPACE_TAB_SELECTOR } from "./workspace-tabs";
 
 export async function createWorkspaceTabs(page: Page, count: number) {
   for (let index = 0; index < count; index += 1) {
@@ -7,11 +8,12 @@ export async function createWorkspaceTabs(page: Page, count: number) {
   }
 }
 
+// OTTO(workspace-tabs): Count selectable chips independently of toolbar buttons.
 function workspaceTabs(page: Page) {
   return page
+    .getByTestId("workspace-pane-main")
     .getByTestId("workspace-tabs-scroll")
-    .getByRole("button")
-    .and(page.locator("[aria-selected]"));
+    .locator(WORKSPACE_TAB_SELECTOR);
 }
 
 export async function openWorkspaceTabTarget(page: Page, target: "Diff" | "Agent") {

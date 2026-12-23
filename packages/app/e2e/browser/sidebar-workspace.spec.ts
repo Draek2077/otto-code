@@ -26,7 +26,7 @@ import { getServerId } from "../support/helpers/server-id";
 import { getE2EDaemonPort } from "../support/helpers/daemon-port";
 import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { escapeRegex } from "../support/helpers/regex";
-import { openFilesPanel } from "../support/helpers/workspace-tabs";
+import { openFilesPanel, WORKSPACE_TAB_STRIP } from "../support/helpers/workspace-tabs";
 import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import {
   readSharedStylesheetChanges,
@@ -813,7 +813,7 @@ test.describe("Half-screen desktop layout", () => {
       await expect(
         page
           .locator('[data-testid^="workspace-pane-"]')
-          .getByTestId("workspace-tabs-row")
+          .getByTestId(WORKSPACE_TAB_STRIP)
           .filter({ visible: true }),
       ).toHaveCount(0);
       await expect(

@@ -38,6 +38,8 @@ concurrency:
 
 jobs:
   sync-release-notes:
+    # OTTO(build-only): leave release notes alone for a development build of main.
+    if: ${{ github.ref != 'refs/heads/main' || github.event_name != 'push' || !contains(github.event.head_commit.message, '[build only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

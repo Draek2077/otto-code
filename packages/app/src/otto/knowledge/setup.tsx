@@ -86,8 +86,8 @@ export function KnowledgeStorageSetup({
     <SettingsSection title="Knowledge storage setup" testID="knowledge-storage-setup">
       <SettingsCard>
         <SettingsRow
-          label="Inspect saved host stores"
-          hint="Choose storage explicitly before initializing this project. Inspection does not initialize or rewrite Knowledge."
+          label="Find existing Knowledge"
+          hint="Check this host for a saved store you can reconnect. Inspection leaves all files unchanged."
         >
           <Button
             variant="outline"

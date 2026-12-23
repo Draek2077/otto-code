@@ -2,8 +2,37 @@ import { StyleSheet } from "react-native-unistyles";
 export const styles = StyleSheet.create((theme) => ({
   page: { flex: 1, minHeight: 0 },
   toolbarSpacer: { flex: 1 },
-  projectLabel: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.base },
+  projectLabel: {
+    minWidth: 0,
+    flexShrink: 1,
+    color: theme.colors.foreground,
+    fontWeight: theme.fontWeight.medium,
+    fontSize: theme.fontSize.base,
+  },
+  controls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: theme.spacing[1] },
+  hint: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
   contentGap: { gap: theme.spacing[3] },
+  body: { fontSize: theme.fontSize.base, color: theme.colors.foreground },
+  quote: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+    paddingHorizontal: theme.spacing[2],
+    borderLeftWidth: 2,
+    borderColor: theme.colors.border,
+  },
+  note: {
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+    paddingTop: theme.spacing[2],
+    gap: theme.spacing[1],
+  },
+  endActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: theme.spacing[2],
+  },
   content: {
     width: "100%",
     maxWidth: 720,

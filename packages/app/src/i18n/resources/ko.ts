@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { en, type TranslationResources } from "./en";
@@ -837,6 +838,7 @@ export const ko: TranslationResources = {
       openAsTab: "탭으로 열기",
     },
     tabs: {
+      orientation: tabStrings.ko.actions, // OTTO(workspace-tabs)
       loading: "불러오는 중...",
       modified: "저장되지 않은 변경사항",
       loadingAgentTitle: "에이전트 제목 불러오는 중",
@@ -3383,6 +3385,7 @@ export const ko: TranslationResources = {
         codeSizeAccessibility: "코드 글꼴 크기",
       },
       layout: {
+        tabOrientation: tabStrings.ko.setting, // OTTO(workspace-tabs)
         title: "레이아웃",
         contentWidth: "콘텐츠 너비",
         contentWidthHint: "채팅, 메시지 입력란, Markdown 미리보기의 너비",

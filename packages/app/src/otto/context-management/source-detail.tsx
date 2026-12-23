@@ -10,6 +10,10 @@ import type { ContextEdgeEdit, ContextEdgeEditState } from "./edge-edit";
 
 export function ContextSelectedDetail(props: {
   compact: boolean;
+  onViewChange(view: "preview" | "source"): void;
+  compaction: { disabled: boolean; open(): void };
+  refresh(): void;
+  refreshing: boolean;
   scope: ContextSelection;
   selection: ContextSourceSelection | null;
   drafts: ContextSourceDrafts;
@@ -54,13 +58,16 @@ export function ContextSelectedDetail(props: {
     <ContextDetail
       key={`${selection?.nodeId}/${selection?.findingId ?? "source"}`}
       compact={props.compact}
+      compaction={props.compaction}
+      refresh={props.refresh}
+      refreshing={props.refreshing}
       selection={selection}
       onBack={props.onBack}
       preview={props.preview}
       error={props.error}
       fetching={props.fetching}
       editor={editor}
-      editInitially={Boolean(selection?.findingId)}
+      onViewChange={props.onViewChange}
     />
   );
 }

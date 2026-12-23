@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
+import Bot from "lucide-react-native/icons/bot";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { KnowledgeIcon } from "./chrome";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import {
@@ -58,8 +61,10 @@ function NoteForm({
     if (model.note(note.selection, kind, value, note.id)) close();
   }, [model, note, kind, value, close]);
   return (
-    <SettingsCard>
-      <Text selectable>{note.selection.selectedText}</Text>
+    <View style={styles.contentGap}>
+      <Text selectable style={styles.quote} numberOfLines={4}>
+        {note.selection.selectedText}
+      </Text>
       <SettingsSelect label="Review note" value={kind} options={kinds} onValueChange={changeKind} />
       <Field label={kind === "replace" ? "Exact replacement" : "Refinement instruction"}>
         <FormTextInput
@@ -70,15 +75,15 @@ function NoteForm({
           testID="knowledge-review-note-value"
         />
       </Field>
-      <View style={styles.actions}>
-        <Button onPress={close} variant="outline">
+      <View style={styles.endActions}>
+        <Button onPress={close} variant="ghost" size="sm">
           Cancel note
         </Button>
-        <Button onPress={save} disabled={kind === "refine" && !value.trim()}>
+        <Button onPress={save} size="sm" disabled={kind === "refine" && !value.trim()}>
           Save note
         </Button>
       </View>
-    </SettingsCard>
+    </View>
   );
 }
 function Hunk({
@@ -117,20 +122,22 @@ function ReviewNote({
   const open = useCallback(() => edit(note.id), [edit, note.id]);
   const remove = useCallback(() => model.remove(note.id), [model, note.id]);
   return (
-    <SettingsCard>
-      <Text selectable>
+    <View style={styles.note}>
+      <Text selectable style={styles.hint}>
         {note.kind === "replace" ? "Replace" : "Refine"}: {note.selectedText}
       </Text>
-      <Text selectable>{note.value || "Remove selected text"}</Text>
-      <View style={styles.actions}>
-        <Button onPress={open} variant="outline" size="sm">
+      <Text selectable style={styles.body}>
+        {note.value || "Remove selected text"}
+      </Text>
+      <View style={styles.endActions}>
+        <Button onPress={open} variant="ghost" size="sm">
           Edit note
         </Button>
-        <Button onPress={remove} variant="outline" size="sm">
+        <Button onPress={remove} variant="ghost" size="sm">
           Remove note
         </Button>
       </View>
-    </SettingsCard>
+    </View>
   );
 }
 function ReviewBody({
@@ -211,23 +218,30 @@ function ReviewBody({
       ) : null,
     [editing, model, close],
   );
+  const reviewError = state.error || selectionError;
+  const blocked = state.busy || state.blocked;
   return (
     <View testID="knowledge-review" style={styles.contentGap}>
-      {state.error || selectionError ? (
-        <Alert variant="error" description={state.error || selectionError} />
+      {reviewError ? <Alert variant="error" description={reviewError} /> : null}
+      {!state.diff && !state.notes.length ? (
+        <Text style={styles.hint}>
+          Select a passage to replace it or request a refinement. Review the proposed changes before
+          saving.
+        </Text>
       ) : null}
-      <View style={styles.actions}>
-        <Button onPress={cancel} disabled={state.busy} variant="outline">
+      <View style={styles.endActions}>
+        <Button onPress={cancel} disabled={state.busy} variant="ghost" size="sm">
           Discard review
         </Button>
         {state.diff ? (
-          <Button onPress={annotate} disabled={state.busy || state.blocked} variant="outline">
+          <Button onPress={annotate} size="sm" disabled={blocked} variant="outline">
             Refine kept result
           </Button>
         ) : (
           <Button
             onPress={generate}
-            disabled={state.busy || state.blocked || !state.notes.length || Boolean(editing)}
+            size="sm"
+            disabled={blocked || !state.notes.length || Boolean(editing)}
           >
             {state.busy ? "Generating proposal..." : "Generate proposal"}
           </Button>
@@ -235,13 +249,15 @@ function ReviewBody({
       </View>
       {state.diff ? (
         <>
-          <Text>
+          <Text style={styles.hint}>
             Review changes against the original saved article. Nothing is written until you apply.
           </Text>
           {state.diff.hunks.map((hunk) => (
             <Hunk key={hunk.id} hunk={hunk} model={model} kept={state.kept.has(hunk.id)} />
           ))}
-          {!state.diff.hunks.length ? <Text>The proposal contains no changes.</Text> : null}
+          {!state.diff.hunks.length ? (
+            <Text style={styles.hint}>The proposal contains no changes.</Text>
+          ) : null}
           <Field label="Reason">
             <FormTextInput
               initialValue={state.reason}
@@ -250,12 +266,15 @@ function ReviewBody({
               testID="knowledge-review-reason"
             />
           </Field>
-          <Button
-            onPress={apply}
-            disabled={state.busy || state.blocked || !state.kept.size || !state.reason.trim()}
-          >
-            Apply kept changes
-          </Button>
+          <View style={styles.endActions}>
+            <Button
+              size="sm"
+              onPress={apply}
+              disabled={blocked || !state.kept.size || !state.reason.trim()}
+            >
+              Apply kept changes
+            </Button>
+          </View>
         </>
       ) : (
         <>
@@ -277,14 +296,14 @@ function ReviewBody({
     </View>
   );
 }
-export function KnowledgeArticleReview({
+export function useKnowledgeArticleReview({
   scope,
   target,
   body,
   active,
 }: {
   scope: KnowledgeScope;
-  target: KnowledgeRefinementTarget;
+  target: KnowledgeRefinementTarget | null;
   body: string;
   active: boolean;
 }) {
@@ -292,13 +311,17 @@ export function KnowledgeArticleReview({
   const available = useHostFeature(scope.hostId, "ottoKnowledgeRefinement");
   const installation = usePaseo();
   const owner = useMemo(() => knowledgeReviewsFor(installation), [installation]);
-  const readReview = useCallback(() => owner.get(scope, target) ?? null, [owner, scope, target]);
+  const readReview = useCallback(
+    () => (target ? (owner.get(scope, target) ?? null) : null),
+    [owner, scope, target],
+  );
   const model = useSyncExternalStore(owner.subscribe, readReview);
   const propose = useRpc(proposeKnowledgeRefinement);
   const mutate = useRpc(mutateKnowledge);
   const cache = useQueryClient();
   const [error, setError] = useState("");
   const open = useCallback(() => {
+    if (!target) return;
     try {
       owner.open(scope, target, body, {
         propose: async (input) => {
@@ -337,35 +360,54 @@ export function KnowledgeArticleReview({
     if (model) owner.discard(scope, model);
   }, [owner, scope, model]);
   useEffect(() => {
-    model?.peerRevision(target.revision);
-  }, [model, target.revision]);
+    if (target) model?.peerRevision(target.revision);
+  }, [model, target]);
   useEffect(() => {
     if (!model) return;
     return model.subscribe(() => {
       if (model.getSnapshot().applied) owner.discard(scope, model);
     });
   }, [model, owner, scope]);
+  if (!target)
+    return {
+      action: null,
+      content: (
+        <Text style={styles.hint}>
+          This root has not been written yet. Use Edit root to start it, or initialize missing pages
+          in Storage and maintenance.
+        </Text>
+      ),
+    };
   if (!available)
-    return (
+    return {
+      action: null,
+      content: (
+        <>
+          <MarkdownRenderer text={body} serverId={scope.hostId} />
+          <Alert description="Update the host to review Knowledge with AI." />
+        </>
+      ),
+    };
+  if (model)
+    return {
+      action: null,
+      content: <ReviewBody model={model} scope={scope} active={active} discard={discard} />,
+    };
+  return {
+    action: (
+      <ToolbarButton
+        label="Review article"
+        onPress={open}
+        disabled={!body.trim() || body.length > 80000}
+      >
+        <KnowledgeIcon icon={Bot} />
+      </ToolbarButton>
+    ),
+    content: (
       <>
-        <MarkdownRenderer text={body} serverId={scope.hostId} />
-        <Alert description="Update the host to review Knowledge with AI." />
-      </>
-    );
-  if (!model)
-    return (
-      <View style={styles.contentGap}>
         {error ? <Alert variant="error" description={error} /> : null}
-        <Button
-          onPress={open}
-          disabled={!body.trim() || body.length > 80000}
-          variant="outline"
-          size="sm"
-        >
-          Review article
-        </Button>
         <MarkdownRenderer text={body} serverId={scope.hostId} />
-      </View>
-    );
-  return <ReviewBody model={model} scope={scope} active={active} discard={discard} />;
+      </>
+    ),
+  };
 }

@@ -26,14 +26,25 @@ vi.mock("@/components/adaptive-modal-sheet", () => ({
 vi.mock("@/components/ui/switch", () => ({ Switch: () => null }));
 vi.mock("@/components/ui/dropdown-menu", () => ({}));
 vi.mock("@/components/ui/dropdown-trigger", () => ({}));
-vi.mock("@/components/ui/tooltip", () => ({}));
-vi.mock("../ui/feature-browser", () => ({ featureBrowserStyles: {} }));
+vi.mock("@/components/ui/tooltip", async () => {
+  const { Pressable } = await import("react-native");
+  return {
+    Tooltip: ({ children }: { children: React.ReactNode }) => children,
+    TooltipTrigger: Pressable,
+    TooltipContent: () => null,
+  };
+});
+vi.mock("@/components/resize-handle", () => ({ ResizeHandle: () => null }));
+vi.mock("../ui/feature-browser", () => ({
+  featureBrowserStyles: {},
+  FeatureEmptyState: () => null,
+}));
 
 let ProjectKnowledgeWorkspace: typeof import("./plugin-ui").ProjectKnowledgeWorkspace;
 beforeAll(async () => {
   vi.stubGlobal("React", React);
   ({ ProjectKnowledgeWorkspace } = await import("./plugin-ui"));
-});
+}, 60_000);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -122,6 +133,9 @@ it.each([false, true])(
     const search = await screen.findByRole<HTMLInputElement>("textbox", {
       name: "Search titles and tags",
     });
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
     search.focus();
     expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: "z" } });
@@ -130,7 +144,7 @@ it.each([false, true])(
     expect(screen.queryByText("Loading Knowledge...")).toBeNull();
     fireEvent.change(search, { target: { value: "ze" } });
     (await request("ze")).resolve(catalog("zebra"));
-    await screen.findByTestId("knowledge-record-zebra");
+    await screen.findByRole("button", { name: "Open zebra" });
     first.resolve(catalog("zinc"));
     await waitFor(() => expect(cache.isFetching()).toBe(0));
     expect(screen.queryByTestId("knowledge-record-zinc")).toBeNull();

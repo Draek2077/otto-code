@@ -82,6 +82,7 @@ export {
   resolveContentMaxWidth,
   sanitizeFontFamily,
 };
+export type { TabOrientation } from "@/otto/workspace/tab-preferences"; // OTTO(workspace-tabs)
 export type {
   AppSettings,
   AppSettingsUpdate,

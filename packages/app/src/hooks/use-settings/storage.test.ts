@@ -65,6 +65,76 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
+  // OTTO(workspace-tabs): these 0.9 preferences belong to the device, including a manual rail width.
+  it("defaults new devices to vertical tabs and automatic width", async () => {
+    const deps = makeDeps();
+    expect(await loadSettingsFromStorage(deps)).toMatchObject({
+      defaultTabOrientation: "vertical",
+      verticalTabRailWidth: null,
+    });
+  });
+  it.each([APP_SETTINGS_KEY, LEGACY_SETTINGS_KEY])(
+    "restores saved tab preferences from %s and preserves unrelated settings",
+    async (key) => {
+      const deps = makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [key]: JSON.stringify({
+            defaultTabOrientation: "horizontal",
+            verticalTabRailWidth: 301,
+            theme: "dark",
+            otherFeature: { retained: true },
+          }),
+        }),
+      });
+      const queryClient = new QueryClient();
+      expect(await loadSettingsFromStorage(deps)).toMatchObject({
+        defaultTabOrientation: "horizontal",
+        verticalTabRailWidth: 301,
+      });
+      await saveAppSettings({ queryClient, deps, updates: { defaultTabOrientation: "vertical" } });
+      expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+        defaultTabOrientation: "vertical",
+        verticalTabRailWidth: 301,
+      });
+      await saveAppSettings({ queryClient, deps, updates: { verticalTabRailWidth: 375 } });
+      expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+        defaultTabOrientation: "vertical",
+        verticalTabRailWidth: 375,
+      });
+      await saveAppSettings({ queryClient, deps, updates: { verticalTabRailWidth: null } });
+      expect(JSON.parse(deps.storage.entries.get(APP_SETTINGS_KEY)!)).toMatchObject({
+        defaultTabOrientation: "vertical",
+        verticalTabRailWidth: null,
+        theme: "dark",
+        otherFeature: { retained: true },
+      });
+    },
+  );
+  it.each([
+    [100, 180],
+    [4000, 450],
+    [251.8, 252],
+    ["wide", null],
+    [null, null],
+  ] as const)(
+    "normalizes the saved tab width %s independently of an invalid orientation",
+    async (width, expected) => {
+      const deps = makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [APP_SETTINGS_KEY]: JSON.stringify({
+            defaultTabOrientation: "diagonal",
+            verticalTabRailWidth: width,
+            theme: "light",
+          }),
+        }),
+      });
+      expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+        defaultTabOrientation: "vertical",
+        verticalTabRailWidth: expected,
+        theme: "light",
+      });
+    },
+  );
   // OTTO(autonomous): original device keys include explicit off choices.
   it("round-trips Autonomous mode defaults, bounds and per-chat choices", async () => {
     const deps = makeDeps({

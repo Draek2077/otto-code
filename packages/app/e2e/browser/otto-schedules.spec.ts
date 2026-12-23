@@ -241,6 +241,8 @@ for (const compact of [false, true]) {
         before = await artifact.read();
       const surface = await openSchedules(page, workspace);
       const editor = await begin(page, surface, "Report refresh", "Artifact update");
+      await expect(surface.getByTestId("schedules-sidebar")).toBeVisible({ visible: !compact });
+      await expect(surface.getByTestId("schedules-splitter")).toBeVisible({ visible: !compact });
       await editor.getByTestId("schedule-saved-target").click();
       await page
         .getByText(/^Schedule report ·/)
@@ -295,7 +297,7 @@ for (const compact of [false, true]) {
       );
       await surface
         .getByTestId(`otto-schedule-${saved.ref.id}`)
-        .getByRole("button", { name: "Open Schedule", exact: true })
+        .getByRole("button", { name: /^Open schedule / })
         .click();
       await surface
         .getByRole("button", { name: "Refresh Schedule and history", exact: true })
@@ -393,7 +395,7 @@ async function legacyNativeControls(input: {
   await surface.getByRole("button", { name: "Refresh Schedules", exact: true }).click();
   await surface
     .getByTestId(`otto-schedule-${row.ref.id}`)
-    .getByRole("button", { name: "Open Schedule", exact: true })
+    .getByRole("button", { name: /^Open schedule / })
     .click();
   await confirm(
     page,

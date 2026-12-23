@@ -501,6 +501,9 @@ test("eight Playwright shards share three-worker coverage", () => {
     /cd packages\/app && PASEO_WEB_PROFILING=1 npx expo export --platform web/,
   );
   assert.match(webBundle, /name: e2e-build-outputs/);
+  // OTTO(brain): the browser fixture imports the compiled host directly on a fresh shard.
+  const archive = /tar -cf -([\s\S]*?)\| gzip/.exec(webBundle)?.[1] ?? "";
+  assert.match(archive, /^\s*packages\/otto-brain\/dist\s*\\$/m);
   for (let shard = 1; shard <= 8; shard++) {
     const job = jobs.get(`playwright-${shard}`).join("\n");
     assert.match(job, /^    needs: \[changes, web-bundle\]$/m);

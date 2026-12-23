@@ -108,6 +108,12 @@ function resolveVariant(appVariant) {
         fallbackRelativePath: "./.secrets/GoogleService-Info.debug.plist",
       }),
     },
+    // OTTO(identity): standalone QA installs must coexist with both Otto and the Metro client.
+    "development-apk": {
+      name: "Otto Development",
+      packageId: "me.ottocode.mobile.development",
+      scheme: "otto-development",
+    },
   };
 
   return variants[appVariant] ?? variants.production;
@@ -122,6 +128,9 @@ module.exports = ({ config } = {}) => {
   if (process.env.PASEO_IOS_NIGHTLY === "1" || process.env.PASEO_ANDROID_NIGHTLY === "1") {
     throw new Error("Otto mobile builds support Stable and Beta only.");
   }
+  if (appVariant === "development-apk" && isFdroidBuild) {
+    throw new Error("development-apk requires QR pairing. Unset PASEO_FDROID_BUILD.");
+  }
   const buildProfile = resolveBuildProfile(isFdroidBuild);
   const variant = resolveVariant(appVariant);
   const appConfigVersion = getAppConfigVersion(config?.version ?? pkg.version);
@@ -135,7 +144,7 @@ module.exports = ({ config } = {}) => {
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
-    scheme: "otto", // OTTO(identity)
+    scheme: variant.scheme ?? "otto", // OTTO(identity)
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
@@ -183,6 +192,10 @@ module.exports = ({ config } = {}) => {
     plugins: [
       "./modules/paseo-hardware-keyboard/app.plugin",
       "expo-router",
+      // Keep exp+otto-code-mobile links with the local Metro client.
+      ...(appVariant === "development-apk"
+        ? [["expo-dev-client", { addGeneratedScheme: false }]]
+        : []),
       withPasteInput,
       withAndroidScroll,
       withAndroidDisplayMetrics,

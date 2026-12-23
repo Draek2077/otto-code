@@ -58,11 +58,15 @@ test("standalone Context keeps the warning and actions above the summary divider
     const sidebar = surface.getByTestId("context-reading-sidebar");
     await expect(surface.getByRole("button", { name: "Profile: Everyone" })).toBeVisible();
     await expect(divider).toBeVisible();
-    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(400);
+    await surface.getByRole("button", { name: "Inspection options" }).click();
+    const available = await sidebar.evaluate((element) => element.parentElement!.clientWidth - 1);
+    await expect
+      .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
+      .toBe(Math.min(400, Math.round(available * 0.34)));
     await expect
       .poll(async () => {
         const warning = await hint.boundingBox();
-        const action = await surface.getByRole("button", { name: "Compact with AI" }).boundingBox();
+        const action = await surface.getByRole("button", { name: "Refresh context" }).boundingBox();
         const handle = await divider.boundingBox();
         return (
           !!warning &&
@@ -74,7 +78,13 @@ test("standalone Context keeps the warning and actions above the summary divider
       .toBe(true);
     await page.setViewportSize({ width: 1024, height: 662 });
     await expect(divider).toHaveCount(0);
+    if (!(await hint.isVisible()))
+      await surface.getByRole("button", { name: "Inspection options" }).click();
     await expect(hint).toBeInViewport({ ratio: 1 });
+    await surface
+      .getByRole("button", { name: /^Inspect source .*AGENTS\.md$/ })
+      .first()
+      .click();
     await expect(surface.getByRole("button", { name: "Compact with AI" })).toBeVisible();
     expect(await saved(page)).toEqual(preference);
   } finally {
@@ -109,7 +119,7 @@ test("Context reading width and pane height persist; compact geometry does not r
     await expect
       .poll(async () => (await summary.boundingBox())!.height)
       .toBeGreaterThan(initialHeight + 30);
-    await expect.poll(async () => (await saved(page)).summaryRatio).toBeGreaterThan(0.5);
+    await expect.poll(async () => (await saved(page)).summaryRatio).toBeGreaterThan(0.3);
     const preference = await saved(page);
     const width = (await sidebar.boundingBox())!.width;
     const height = (await summary.boundingBox())!.height;

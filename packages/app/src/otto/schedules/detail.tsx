@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ScrollView, View, Text } from "react-native";
 import { Buffer } from "buffer";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import { featureBrowserStyles as browser } from "../ui/feature-browser";
 import type {
   ScheduleDocument,
   ScheduleRef,
@@ -177,11 +179,11 @@ function RunContent({ model }: { model: ScheduleDetailModel }) {
 function DetailActions({
   model,
   edit,
-  transferred,
+  title,
 }: {
   model: ScheduleDetailModel;
   edit(document: ScheduleDocument): void;
-  transferred(document: ScheduleDocument): void;
+  title: string;
 }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot),
     lane = useSyncExternalStore(model.lane.subscribe, model.lane.getSnapshot);
@@ -230,62 +232,48 @@ function DetailActions({
       ),
     [model],
   );
-  const remove = useCallback(
-    () =>
-      model.control(
-        { type: "delete" },
-        confirmation(
-          "Delete Schedule?",
-          "Remove future scheduling. Retained recovery records remain on the owning host.",
-          true,
-        ),
-      ),
-    [model],
-  );
   const editing = useCallback(() => {
     if (state.document) edit(state.document);
   }, [state.document, edit]);
-  const transfer = useCallback(() => {
-    if (state.document) transferred(state.document);
-  }, [state.document, transferred]);
   const disabled = lane.busy || lane.blocked || !state.document;
   // Background observation must not disable a navigation press between pointer
   // down and up. A transfer/editor captures this document and the host still
   // checks its revision; pending writes and unknown outcomes remain fenced.
   const navigationDisabled = lane.writing || lane.blocked || !state.document;
   return (
-    <View style={styles.contentGap}>
-      <View style={styles.actions}>
-        <Button variant="outline" onPress={refresh} disabled={lane.busy}>
-          Refresh Schedule and history
+    <View style={browser.toolbar}>
+      <Text style={styles.heading} numberOfLines={1}>
+        {title}
+      </Text>
+      <Button
+        variant="ghost"
+        size="sm"
+        onPress={refresh}
+        disabled={lane.busy}
+        leftIcon={RefreshCw}
+        accessibilityLabel="Refresh Schedule and history"
+      />
+      <Button
+        variant="ghost"
+        size="sm"
+        onPress={editing}
+        disabled={navigationDisabled}
+        accessibilityLabel="Edit or repair target"
+      >
+        Edit or repair target
+      </Button>
+      {state.document?.schedule.status === "active" ? (
+        <Button variant="outline" size="sm" onPress={pause} disabled={disabled}>
+          Pause
         </Button>
-        <Button variant="outline" onPress={editing} disabled={navigationDisabled}>
-          Edit or repair target
+      ) : (
+        <Button variant="outline" size="sm" onPress={resume} disabled={disabled}>
+          Resume
         </Button>
-        {state.document?.schedule.status === "active" ? (
-          <Button variant="outline" onPress={pause} disabled={disabled}>
-            Pause
-          </Button>
-        ) : (
-          <Button variant="outline" onPress={resume} disabled={disabled}>
-            Resume
-          </Button>
-        )}
-        <Button variant="outline" onPress={run} disabled={disabled}>
-          Run once
-        </Button>
-        <Button variant="outline" onPress={transfer} disabled={navigationDisabled}>
-          Copy or move
-        </Button>
-        <Button variant="destructive" onPress={remove} disabled={disabled}>
-          Delete
-        </Button>
-      </View>
-      {lane.error ? <Alert variant="error" description={lane.error} /> : null}
-      {lane.message ? <Alert description={lane.message} /> : null}
-      {state.acceptedRunId ? (
-        <Text selectable style={styles.code}>{`Accepted run ${state.acceptedRunId}`}</Text>
-      ) : null}
+      )}
+      <Button variant="default" size="sm" onPress={run} disabled={disabled}>
+        Run once
+      </Button>
     </View>
   );
 }
@@ -333,62 +321,102 @@ export function ScheduleDetail({
     [model, state.offset, state.pageSize],
   );
   const pageSize = useCallback((value: string) => model.pageSize(Number(value)), [model]);
+  const remove = useCallback(
+    () =>
+      model.control(
+        { type: "delete" },
+        confirmation(
+          "Delete Schedule?",
+          "Remove future scheduling. Retained recovery records remain on the owning host.",
+          true,
+        ),
+      ),
+    [model],
+  );
+  const transfer = useCallback(() => {
+    if (state.document) transferred(state.document);
+  }, [state.document, transferred]);
   if (state.deleted) return null;
   const document = state.document;
   return (
-    <ScrollView style={styles.pane} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{document?.schedule.name ?? reference.id}</Text>
-      <Text
-        selectable
-        style={styles.muted}
-      >{`${reference.scope.hostId} · ${reference.scope.projectId ?? "Unassigned legacy"} · ${reference.location}`}</Text>
-      <DetailActions model={model} edit={edit} transferred={transferred} />
-      {document ? (
-        <View style={styles.card}>
-          <StatusBadge label={document.schedule.status} />
-          <Text style={styles.text}>{formatCadence(document.schedule.cadence)}</Text>
-          <Text style={styles.text}>{document.schedule.prompt}</Text>
-          <Text
-            style={styles.muted}
-          >{`Next ${document.schedule.nextRunAt ?? "not scheduled"} · Last ${document.schedule.lastRunAt ?? "never"}`}</Text>
-          {document.schedule.otto?.repairReason ? (
-            <Alert variant="error" description={document.schedule.otto.repairReason} />
-          ) : null}
+    <View style={styles.pane}>
+      <DetailActions model={model} edit={edit} title={document?.schedule.name ?? reference.id} />
+      <ScrollView style={styles.pane} contentContainerStyle={styles.content}>
+        <Text
+          selectable
+          style={styles.muted}
+        >{`${reference.scope.hostId} · ${reference.scope.projectId ?? "Unassigned legacy"} · ${reference.location}`}</Text>
+        {lane.error ? <Alert variant="error" description={lane.error} /> : null}
+        {lane.message ? <Alert description={lane.message} /> : null}
+        {state.acceptedRunId ? (
+          <Text selectable style={styles.code}>{`Accepted run ${state.acceptedRunId}`}</Text>
+        ) : null}
+
+        {document ? (
+          <View style={styles.card}>
+            <StatusBadge label={document.schedule.status} />
+            <Text style={styles.text}>{formatCadence(document.schedule.cadence)}</Text>
+            <Text style={styles.text}>{document.schedule.prompt}</Text>
+            <Text
+              style={styles.muted}
+            >{`Next ${document.schedule.nextRunAt ?? "not scheduled"} · Last ${document.schedule.lastRunAt ?? "never"}`}</Text>
+            {document.schedule.otto?.repairReason ? (
+              <Alert variant="error" description={document.schedule.otto.repairReason} />
+            ) : null}
+          </View>
+        ) : null}
+        {document ? (
+          <ScheduleEvidence label="Target details" value={document.schedule.target} />
+        ) : null}
+        <View style={styles.actions}>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={transfer}
+            disabled={lane.writing || lane.blocked || !document}
+          >
+            Copy or move
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onPress={remove}
+            disabled={lane.busy || lane.blocked || !document}
+          >
+            Delete
+          </Button>
         </View>
-      ) : null}
-      {document ? (
-        <ScheduleEvidence label="Target details" value={document.schedule.target} />
-      ) : null}
-      <Text style={styles.title}>{`Run history · ${state.total}`}</Text>
-      <ScheduleChoice
-        label="Runs per page"
-        value={String(state.pageSize)}
-        options={HISTORY_PAGE_SIZES}
-        change={pageSize}
-        disabled={lane.busy}
-      />
-      {state.history.map((run) => (
-        <RunRow key={run.id} model={model} run={run} disabled={lane.busy || lane.blocked} />
-      ))}
-      <View style={styles.actions}>
-        <Button
-          variant="outline"
-          size="sm"
-          onPress={previous}
-          disabled={lane.busy || state.offset === 0}
-        >
-          Previous runs
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onPress={next}
-          disabled={lane.busy || state.offset + state.pageSize >= state.total}
-        >
-          More runs
-        </Button>
-      </View>
-      <RunContent model={model} />
-    </ScrollView>
+        <Text style={styles.title}>{`Run history · ${state.total}`}</Text>
+        <ScheduleChoice
+          label="Runs per page"
+          value={String(state.pageSize)}
+          options={HISTORY_PAGE_SIZES}
+          change={pageSize}
+          disabled={lane.busy}
+        />
+        {state.history.map((run) => (
+          <RunRow key={run.id} model={model} run={run} disabled={lane.busy || lane.blocked} />
+        ))}
+        <View style={styles.actions}>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={previous}
+            disabled={lane.busy || state.offset === 0}
+          >
+            Previous runs
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={next}
+            disabled={lane.busy || state.offset + state.pageSize >= state.total}
+          >
+            More runs
+          </Button>
+        </View>
+        <RunContent model={model} />
+      </ScrollView>
+    </View>
   );
 }

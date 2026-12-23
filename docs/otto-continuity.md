@@ -3,6 +3,53 @@
 Otto keeps its existing app IDs, desktop renderer origin (`otto://app`), home folder
 (`~/.otto`), and daemon identity when moving to the Paseo base.
 
+## Checking a 0.9.35 home on Windows
+
+From the checkout root, inspect the saved registries and chat links without
+launching either desktop or writing a migration.
+
+```powershell
+node --import tsx scripts/otto/check-upgrade-home.mjs "$env:USERPROFILE\.otto"
+```
+
+Exit code 1 means there are issues to review, including an existing daemon PID
+file. Exit code 2 means inspection could not finish. A running daemon can change
+records during the check. Repeat after exiting Otto and its daemon normally.
+Keep the PID file intact if the ownership of a home is unclear.
+
+Paseo 0.22 supports workspaces without a project. The 0.9.35 reader requires a
+project ID on every row, so a single projectless record could invalidate the
+whole list. On first use the new daemon imports `projects/workspaces.json` into
+`projects/workspaces.v2.json`. Later starts use only v2. Edits made through the
+old desktop after that import do not appear in v2. The check compares the old
+file with Otto's original snapshot when both registries exist. Resolve any
+divergence with both copies preserved.
+
+Before switching, keep an independent offline backup of the home, desktop
+profile, provider sessions, repositories and worktrees, including project
+Knowledge. Test the packaged update with a disposable copy in an isolated
+Windows profile or VM. Copied metadata can still refer to real directories,
+integrations and scheduled jobs. Check a long and an archived conversation,
+an attachment, an unsent draft and a Knowledge document. Restart and check
+again. The metadata check alone cannot establish transcript recovery.
+
+For the actual switch, install the verified Otto desktop update under the
+same Windows account and start Otto normally with the old version stopped.
+The installed app keeps the `otto://app` profile. The development command
+`npm run dev:win:desktop` uses its own Electron profile and localhost origin.
+In a fresh PowerShell session in the **disposable test environment only**,
+an explicit home selects a copy for testing the development daemon.
+
+```powershell
+$env:OTTO_HOME = 'C:\OttoReview\home-copy'
+node --import tsx scripts/otto/check-upgrade-home.mjs "$env:OTTO_HOME"
+if ($LASTEXITCODE -eq 0) { npm run dev:win:desktop }
+```
+
+An inherited `PASEO_HOME` takes precedence over `OTTO_HOME`. The managed
+daemon can use the saved endpoint and relay settings from the selected home.
+Changing the launcher's requested port alone does not isolate a copy.
+
 ## Daemon stores
 
 Before loading an existing home, Otto takes a private, one-time copy of the stores

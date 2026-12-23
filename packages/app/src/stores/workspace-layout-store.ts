@@ -248,6 +248,12 @@ export interface WorkspaceLayoutStore {
   restorePaneFocus: (workspaceKey: string, token: string) => void;
   resizeSplit: (workspaceKey: string, groupId: string, sizes: number[]) => void;
   resizeExplorerSidebar: (workspaceKey: string, width: number) => void;
+  // OTTO(tab-orientation): null clears the override, including an old Otto 0.9 preference.
+  setPaneTabOrientation: (
+    workspaceKey: string,
+    paneId: string,
+    orientation: "horizontal" | "vertical" | null,
+  ) => void;
   reorderTabsInPane: (workspaceKey: string, paneId: string, tabIds: string[]) => void;
   unpinAgent: (workspaceKey: string, agentId: string) => void;
   hideAgent: (workspaceKey: string, agentId: string) => void;
@@ -2380,6 +2386,20 @@ export function createWorkspaceLayoutStore(
               [normalizedWorkspaceKey]: width,
             },
           }));
+        },
+        // OTTO(tab-orientation): this only changes presentation, never selection or focus.
+        setPaneTabOrientation: (workspaceKey, paneId, orientation) => {
+          const key = trimNonEmpty(workspaceKey);
+          const id = trimNonEmpty(paneId);
+          if (!key || !id) return;
+          const layout = get().layoutByWorkspace[key] ?? createWorkspaceLayoutWithExplorerSidebar();
+          const pane = findPaneById(layout.root, id);
+          if (!pane || (pane.tabOrientation ?? null) === orientation) return;
+          const updated = { ...pane };
+          if (orientation === null) delete updated.tabOrientation;
+          else updated.tabOrientation = orientation;
+          const root = replacePaneInNode(layout.root, id, updated);
+          set((state) => withUpdatedWorkspaceLayout(state, key, { ...layout, root }));
         },
         reorderTabsInPane: (workspaceKey, paneId, tabIds) => {
           const normalizedWorkspaceKey = trimNonEmpty(workspaceKey);

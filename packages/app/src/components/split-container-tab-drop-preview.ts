@@ -6,31 +6,40 @@ export interface TabDropPreview {
   indicatorIndex: number;
 }
 
+// OTTO(workspace-tabs): A drop uses the target strip’s axis.
+export type TabStripOrientation = "horizontal" | "vertical";
+
+interface TabDropRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 interface ComputeTabDropPreviewInput {
   activePaneId: string;
   activeTabId: string;
   overPaneId: string;
   overTabId: string;
   targetTabs: WorkspaceTabDescriptor[];
-  activeRect: {
-    left: number;
-    width: number;
-  };
-  overRect: {
-    left: number;
-    width: number;
-  };
+  orientation: TabStripOrientation;
+  activeRect: TabDropRect;
+  overRect: TabDropRect;
 }
 
 export function computeTabDropPreview(input: ComputeTabDropPreviewInput): TabDropPreview | null {
   const targetIndex = input.targetTabs.findIndex((tab) => tab.tabId === input.overTabId);
-  if (targetIndex < 0 || input.overRect.width <= 0) {
+  // The destination strip controls insertion even when the source uses the other axis.
+  const vertical = input.orientation === "vertical";
+  const start = vertical ? "top" : "left";
+  const extent = vertical ? "height" : "width";
+  if (targetIndex < 0 || input.overRect[extent] <= 0) {
     return null;
   }
 
-  const activeCenterX = input.activeRect.left + input.activeRect.width / 2;
-  const overCenterX = input.overRect.left + input.overRect.width / 2;
-  const insertAfterTarget = activeCenterX >= overCenterX;
+  const activeCenter = input.activeRect[start] + input.activeRect[extent] / 2;
+  const overCenter = input.overRect[start] + input.overRect[extent] / 2;
+  const insertAfterTarget = activeCenter >= overCenter;
 
   const indicatorIndex = targetIndex + (insertAfterTarget ? 1 : 0);
   let insertionIndex = indicatorIndex;

@@ -15,6 +15,8 @@ export function SortableInlineList<T>({
   externalDndContext?: boolean;
   activeId?: string | null;
   getItemData?: (item: T, index: number) => Record<string, unknown>;
+  // OTTO(workspace-tabs): Both native lists use the parent scroll direction.
+  orientation?: "horizontal" | "vertical";
 }): ReactElement {
   return (
     <>

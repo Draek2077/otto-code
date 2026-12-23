@@ -37,10 +37,14 @@ export function WorkflowDraftList({
     },
     [discarded],
   );
+  const drafts = workflowDrafts(owner, scope, surface);
   return (
     <View style={styles.content}>
-      <Text style={styles.title}>Retained local drafts</Text>
-      {workflowDrafts(owner, scope, surface).map((model) => (
+      <Text style={styles.title}>Local drafts</Text>
+      {drafts.length === 0 ? (
+        <Text style={styles.muted}>No drafts on this device for this project.</Text>
+      ) : null}
+      {drafts.map((model) => (
         <DraftRow
           key={model.localKey}
           model={model}
@@ -94,15 +98,20 @@ function DraftRow({
     }
   }, [active, model, owner, changed]);
   return (
-    <View style={styles.card}>
-      <Text
-        style={styles.text}
-      >{`${state.document.value.id} · ${state.dirty ? "unsaved edits" : "saved"}${state.blocked ? " · inspect before another write" : ""}`}</Text>
+    <View style={styles.draftRow}>
+      <View style={styles.draftText}>
+        <Text style={styles.text} numberOfLines={1}>
+          {state.document.kind === "ai" ? state.document.value.title : state.document.value.name}
+        </Text>
+        <Text
+          style={styles.muted}
+        >{`${state.document.value.id} · ${state.dirty ? "unsaved edits" : "saved"}${state.blocked ? " · inspect before another write" : ""}`}</Text>
+      </View>
       <View style={styles.actions}>
-        <Button onPress={select} variant="outline">
+        <Button onPress={select} size="sm" variant="secondary">
           Open draft
         </Button>
-        <Button onPress={discard} disabled={!active || state.busy} variant="ghost">
+        <Button size="sm" onPress={discard} disabled={!active || state.busy} variant="ghost">
           Discard local draft
         </Button>
       </View>

@@ -51,7 +51,7 @@ for (const compact of [false, true]) {
       const root = initial.nodes.find((node) => node.label === "AGENTS.md")!;
       await surface
         .getByTestId(`context-source-${root.id}`)
-        .getByRole("button", { name: "Inspect source", exact: true })
+        .getByRole("button", { name: /^Inspect source / })
         .click();
       await expect(surface.getByTestId("context-source-preview")).toHaveText(
         "ORIGINAL_CONTEXT_SOURCE\n",

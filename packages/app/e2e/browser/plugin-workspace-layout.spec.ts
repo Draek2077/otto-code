@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "../support/fixtures";
+import { WORKSPACE_TAB_STRIP, WORKSPACE_TAB_SELECTOR } from "../support/helpers/workspace-tabs";
 import { openCommandCenter } from "../support/helpers/command-center";
 import { runWorkspaceActionFromCommandCenter } from "../support/helpers/command-center-workspace-actions";
 import { submitMessageWithButton } from "../support/helpers/composer";
@@ -169,8 +170,9 @@ async function tabsByPane(page: Page): Promise<string[][]> {
   return Promise.all(
     scopes.map((scope) =>
       scope
-        .getByTestId("workspace-tabs-row")
-        .locator('[data-testid^="workspace-tab-"]:not([data-testid^="workspace-tab-tooltip"])')
+        // OTTO(workspace-tabs): Count plugin tabs in both orientations.
+        .getByTestId(WORKSPACE_TAB_STRIP)
+        .locator(WORKSPACE_TAB_SELECTOR)
         .evaluateAll((chips) => chips.map((chip) => chip.getAttribute("data-testid") ?? "")),
     ),
   );
@@ -492,7 +494,7 @@ async function expectDecisionsPanel(
 ): Promise<void> {
   await expect(
     explorer(page)
-      .getByTestId("workspace-tabs-row")
+      .getByTestId(WORKSPACE_TAB_STRIP)
       .getByRole("button", { name: "Decisions", exact: true }),
   ).toHaveCount(input.tabs);
   await expect(
@@ -520,7 +522,7 @@ async function expectPrPanel(
   await expect(
     mainPanes(page)
       .first()
-      .getByTestId("workspace-tabs-row")
+      .getByTestId(WORKSPACE_TAB_STRIP)
       .getByRole("button", { name: "PR", exact: true }),
   ).toHaveCount(input.tabs);
   await expect(
@@ -810,7 +812,7 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
           .click();
         await expectExplorerWidth(page, 560);
         await explorer(page)
-          .getByTestId("workspace-tabs-row")
+          .getByTestId(WORKSPACE_TAB_STRIP)
           .getByRole("button", { name: "sample.specfile", exact: true })
           .click();
         await expectExplorerWidth(page, 600);
@@ -822,7 +824,7 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
 
       await test.step("narrow desktop viewport keeps at least 360px for the workspace body", async () => {
         await explorer(page)
-          .getByTestId("workspace-tabs-row")
+          .getByTestId(WORKSPACE_TAB_STRIP)
           .getByRole("button", { name: "sample.specfile", exact: true })
           .click();
         await expectExplorerWidth(page, 600);
@@ -844,7 +846,7 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
           .click();
         await expectMobileExplorerVisible(page);
         await explorer(page)
-          .getByTestId("workspace-tabs-row")
+          .getByTestId(WORKSPACE_TAB_STRIP)
           .getByRole("button", { name: "Wide board", exact: true })
           .click();
         await expect(

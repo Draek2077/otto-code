@@ -18,6 +18,8 @@ import {
   openFilesPanel,
   waitForWorkspaceTabsVisible,
   dragTabIntoExplorer,
+  WORKSPACE_TAB_STRIP,
+  WORKSPACE_TAB_SELECTOR,
 } from "../support/helpers/workspace-tabs";
 
 function explorerSidebar(page: Parameters<typeof ensureExplorerSidebar>[0]) {
@@ -46,7 +48,8 @@ async function expectExplorerActiveTabForeground(
   const main = page.getByTestId("workspace-pane-main");
   await main.hover();
   const activeMainLabel = main
-    .getByTestId("workspace-tabs-row")
+    // OTTO(workspace-tabs): Match tab strips independently of the pane preference.
+    .getByTestId(WORKSPACE_TAB_STRIP)
     .locator('[aria-selected="true"]')
     .getByText("New tab", { exact: true });
   const foreground = await activeMainLabel.evaluate((element) => getComputedStyle(element).color);
@@ -69,7 +72,7 @@ test.describe("Explorer sidebar", () => {
       await waitForWorkspaceTabsVisible(page);
       const mainTabsBefore = await page
         .getByTestId("workspace-pane-main")
-        .locator('[data-testid^="workspace-tab-"]')
+        .locator(WORKSPACE_TAB_SELECTOR)
         .count();
 
       const explorer = await ensureExplorerSidebar(page);
@@ -86,7 +89,7 @@ test.describe("Explorer sidebar", () => {
       await page.getByTestId("workspace-explorer-toggle").first().click();
       await expect(explorerSidebar(page)).toHaveCount(0);
       await expect(
-        page.getByTestId("workspace-pane-main").locator('[data-testid^="workspace-tab-"]'),
+        page.getByTestId("workspace-pane-main").locator(WORKSPACE_TAB_SELECTOR),
       ).toHaveCount(mainTabsBefore);
     } finally {
       await workspace.cleanup();
@@ -152,7 +155,7 @@ test("Explorer keeps Files and Changes close actions in the context menu", async
     await gotoWorkspace(page, workspace.workspaceId);
     await waitForWorkspaceTabsVisible(page);
     const main = page.getByTestId("workspace-pane-main");
-    const mainTabsBefore = await main.getByTestId("workspace-tabs-row").getByRole("button").count();
+    const mainTabsBefore = await main.locator(WORKSPACE_TAB_SELECTOR).count();
     const explorer = await ensureExplorerSidebar(page);
     await expectTabTitleFits(page, "Files", { min: 64, max: 90 });
 
@@ -190,9 +193,7 @@ test("Explorer keeps Files and Changes close actions in the context menu", async
       await closeOtherExplorerTabs(page);
       await expect(explorer.getByTestId("workspace-tab-changes_tree")).toHaveCount(0);
       await expect(explorer.getByTestId("workspace-tab-files")).toBeVisible();
-      await expect(main.getByTestId("workspace-tabs-row").getByRole("button")).toHaveCount(
-        mainTabsBefore,
-      );
+      await expect(main.locator(WORKSPACE_TAB_SELECTOR)).toHaveCount(mainTabsBefore);
       await launchExplorerPanel(page, "Changes");
       await expect(explorer.getByTestId("changes-tree-panel")).toBeVisible();
     });

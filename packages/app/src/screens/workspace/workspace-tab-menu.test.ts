@@ -54,9 +54,80 @@ describe("buildWorkspaceTabMenuEntries", () => {
     ]);
   });
 
+  it.each([
+    {
+      // OTTO(workspace-tabs): Vertical close actions refer to tabs above and below.
+      orientation: "vertical",
+      before: "above",
+      after: "below",
+      labelBefore: "Close tabs above",
+      labelAfter: "Close tabs below",
+      iconBefore: "arrow-up-to-line",
+      iconAfter: "arrow-down-to-line",
+    },
+    {
+      orientation: "horizontal",
+      before: "left",
+      after: "right",
+      labelBefore: "Close to the left",
+      labelAfter: "Close to the right",
+      iconBefore: "arrow-left-to-line",
+      iconAfter: "arrow-right-to-line",
+    },
+  ] as const)(
+    "maps $orientation close labels, icons and automation IDs to the existing before and after actions",
+    ({ orientation, before, after, labelBefore, labelAfter, iconBefore, iconAfter }) => {
+      const input = {
+        orientation,
+        tab: createAgentTab(),
+        tabCount: 3,
+        onCopyResumeCommand: vi.fn(),
+        onCopyAgentId: vi.fn(),
+        onCopyTerminalId: vi.fn(),
+        onReloadAgent: vi.fn(),
+        onRenameTab: vi.fn(),
+        onCloseTab: vi.fn(),
+        onCloseTabsToLeft: vi.fn(),
+        onCloseTabsToRight: vi.fn(),
+        onCloseOtherTabs: vi.fn(),
+      };
+      const { menuEntries, contextMenuTestId } = buildWorkspaceDesktopTabActions({
+        ...input,
+        index: 1,
+      });
+      const first = menuEntries.find((entry) => entry.key === "close-before");
+      const last = menuEntries.find((entry) => entry.key === "close-after");
+      if (first?.kind !== "item" || last?.kind !== "item")
+        throw new Error("Missing directional close actions");
+      expect(first).toMatchObject({
+        label: labelBefore,
+        icon: iconBefore,
+        testID: contextMenuTestId + "-close-" + before,
+        disabled: false,
+      });
+      expect(last).toMatchObject({
+        label: labelAfter,
+        icon: iconAfter,
+        testID: contextMenuTestId + "-close-" + after,
+        disabled: false,
+      });
+      first.onSelect();
+      last.onSelect();
+      expect(input.onCloseTabsToLeft).toHaveBeenCalledExactlyOnceWith(input.tab.tabId);
+      expect(input.onCloseTabsToRight).toHaveBeenCalledExactlyOnceWith(input.tab.tabId);
+      expect(buildWorkspaceDesktopTabActions({ ...input, index: 0 }).menuEntries).toContainEqual(
+        expect.objectContaining({ key: "close-before", disabled: true }),
+      );
+      expect(buildWorkspaceDesktopTabActions({ ...input, index: 2 }).menuEntries).toContainEqual(
+        expect.objectContaining({ key: "close-after", disabled: true }),
+      );
+    },
+  );
+
   it("uses stacked ordering labels for mobile menus", () => {
     const entries = buildWorkspaceTabMenuEntries({
       surface: "mobile",
+      orientation: "horizontal",
       tab: createAgentTab(),
       index: 1,
       tabCount: 3,
@@ -82,6 +153,12 @@ describe("buildWorkspaceTabMenuEntries", () => {
       "Reload agent",
       "Close",
     ]);
+    expect(entries).toContainEqual(
+      expect.objectContaining({ key: "close-before", icon: "arrow-up-to-line" }),
+    );
+    expect(entries).toContainEqual(
+      expect.objectContaining({ key: "close-after", icon: "arrow-down-to-line" }),
+    );
   });
 
   it("omits agent copy actions and rename for draft tabs", () => {

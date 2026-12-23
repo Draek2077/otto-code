@@ -87,7 +87,7 @@ for (const compact of [false, true]) {
       const surface = page.getByTestId("otto-context-management").filter({ visible: true });
       await surface
         .getByTestId(`context-source-${rootId}`)
-        .getByRole("button", { name: "Inspect source", exact: true })
+        .getByRole("button", { name: "Inspect source AGENTS.md", exact: true })
         .click();
       await surface.getByRole("button", { name: "Compact with AI", exact: true }).click();
       const review = surface.getByTestId("context-compaction");

@@ -27,7 +27,7 @@ test("old Context width is restored without writing panel-state or unrelated pre
   await f.model.load();
   expect(f.model.getSnapshot()).toMatchObject({
     width: 410,
-    summaryRatio: 0.5,
+    summaryRatio: 0.3,
     loaded: true,
     error: "",
   });
@@ -103,8 +103,8 @@ test("a narrow saved sidebar leaves room for controls and a readable preview wit
   // A 1024px window with a 256px app sidebar, two 16px gutters and a 1px divider.
   const available = 1024 - 256 - 32 - 1;
   expect(contextRestoredWidth(width, available)).toBe(360);
-  expect(contextRestoredWidth(width, 1000)).toBe(450);
-  expect(contextRestoredWidth(width, 1240)).toBe(520);
+  expect(contextRestoredWidth(width, 1000)).toBe(360);
+  expect(contextRestoredWidth(width, 1240)).toBe(400);
   expect(contextRestoredWidth(410, 1240)).toBe(410);
   expect(contextRestoredWidth(360, 1240)).toBe(360);
   expect(available - contextReadingWidth(720, available)).toBe(360);

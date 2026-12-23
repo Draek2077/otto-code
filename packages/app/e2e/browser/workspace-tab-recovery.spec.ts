@@ -465,7 +465,7 @@ test.describe("tab recovery reconciliation", () => {
     }
   });
 
-  test("bulk Close to the right across mixed normal and cross-workspace sub-agent tabs fires one close_items_request and immediate Alt+Shift+T reopens last closed tab", async ({
+  test("bulk close of following tabs across mixed normal and cross-workspace sub-agent tabs fires one close_items_request and immediate Alt+Shift+T reopens last closed tab", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -526,14 +526,26 @@ test.describe("tab recovery reconciliation", () => {
           `workspace-tab-agent_${child.id}`,
         ]);
 
-      gate.holdNextClientRequest("close_items_request");
-      const confirmBulk = acceptNextDialog(page);
-      await page
+      // OTTO(workspace-tabs): The following tabs are below the anchor in a rail.
+      const anchor = page
+        .getByTestId(`workspace-tab-agent_${anchorLeft.id}`)
+        .filter({ visible: true })
+        .first();
+      const stacked = await page
+        .getByTestId("workspace-tabs-rail")
         .getByTestId(`workspace-tab-agent_${anchorLeft.id}`)
         .filter({ visible: true })
         .first()
-        .click({ button: "right" });
-      await page.getByRole("menuitem", { name: "Close to the right", exact: true }).click();
+        .isVisible();
+      gate.holdNextClientRequest("close_items_request");
+      const confirmBulk = acceptNextDialog(page);
+      await anchor.click({ button: "right" });
+      await page
+        .getByRole("menuitem", {
+          name: stacked ? "Close tabs below" : "Close to the right",
+          exact: true,
+        })
+        .click();
       await confirmBulk;
 
       await expectWorkspaceTabHidden(page, middleNormal.id);

@@ -10,7 +10,7 @@ import {
   openPreviewBrowser,
   type PreviewServer,
 } from "@getpaseo/plugin/otto/preview";
-import type { PreviewCommand } from "./cards";
+import { commandToStart, previewEntries, type PreviewCommand } from "./inventory";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -158,6 +158,12 @@ function AvailablePreviewGutterMenu({
     [actions, invoke, refresh, scope, revealBrowser],
   );
   const busy = !active || action.busy;
+  const launches = useMemo(() => {
+    if (!config.data) return [];
+    return previewEntries(config.data.commands, config.data.servers)
+      .map(commandToStart)
+      .filter((command) => command !== null);
+  }, [config.data]);
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <ToolbarButton
@@ -189,7 +195,7 @@ function AvailablePreviewGutterMenu({
           .map((server) => (
             <ServerMenu key={server.id} server={server} busy={busy} open={open} stop={end} />
           ))}
-        {config.data?.commands.map((command) => (
+        {launches.map((command) => (
           <StartItem key={command.name} command={command} busy={busy} start={begin} />
         ))}
         <DropdownMenuSeparator />

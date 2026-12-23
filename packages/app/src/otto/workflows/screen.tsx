@@ -19,9 +19,23 @@ import {
   type PromptTemplate,
   type WorkflowKind,
 } from "@getpaseo/plugin/otto/workflows";
-import { SettingsSelect } from "@/components/settings";
-import { FeatureScopeSelect } from "../ui/feature-browser";
-import { Button } from "@/components/ui/button";
+import {
+  FeatureScopeSelect,
+  FeatureListRow,
+  FeatureEmptyState,
+  featureBrowserStyles as browser,
+} from "../ui/feature-browser";
+import { useContainerWidthBelow } from "@/hooks/use-container-width";
+import { LoadingState } from "@/components/ui/loading-state";
+import {
+  LibraryToolbar,
+  LibrarySummary,
+  workflowIcons,
+  type LibraryKind,
+  type ProjectPicker,
+  type LibraryPanel,
+} from "./library-toolbar";
+import { FeatureSplit } from "../ui/feature-split";
 import { Alert } from "@/components/ui/alert";
 import { useFetchQuery } from "@/data/query";
 import { useRetainedPanelActive } from "@/components/retained-panel";
@@ -48,22 +62,32 @@ type Selection =
   | { kind: "entry"; ref: WorkflowRef }
   | { kind: "draft"; document: WorkflowAuthoredDocument; key: string }
   | null;
-type LibraryKind = "definition" | "run" | "template";
-const kinds: { value: LibraryKind; label: string }[] = [
-  { value: "definition", label: "AI and Graph definitions" },
-  { value: "run", label: "Run history" },
-  { value: "template", label: "Prompt templates" },
-];
 function libraryKind(kind: WorkflowKind): LibraryKind {
   return kind === "ai" || kind === "graph" ? "definition" : kind;
 }
-function selectionPrompt(kind: LibraryKind, hasItems: boolean) {
-  if (kind !== "run")
-    return "Select a saved Workflow, or create an AI Workflow, Graph or prompt template.";
-  return hasItems
-    ? "Select a run to inspect its status and results."
-    : "Runs appear here when a Workflow starts.";
-}
+const empty = {
+  definition: {
+    title: "No workflows yet",
+    description:
+      "Choose New to create an AI workflow or a graph, start from an example, or import a file.",
+    icon: workflowIcons.graph,
+  },
+  template: {
+    title: "No prompt templates yet",
+    description: "Choose New to write a reusable prompt or copy a starter template.",
+    icon: workflowIcons.template,
+  },
+  run: {
+    title: "No runs yet",
+    description: "Run a saved workflow to see its progress and results here.",
+    icon: workflowIcons.run,
+  },
+};
+const prompts = {
+  definition: "Select a workflow",
+  template: "Select a prompt template",
+  run: "Select a run",
+};
 function newDocument(kind: "ai" | "graph" | "template"): WorkflowAuthoredDocument {
   const id = `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     now = new Date().toISOString();
@@ -124,17 +148,17 @@ function LibraryRow({
   selected: boolean;
 }) {
   const open = useCallback(() => select(item.ref), [select, item.ref]);
+  const labels = { ai: "AI", graph: "Graph", run: "Run", template: "Template" };
+  const info = [labels[item.ref.kind], item.status, item.ref.location].filter(Boolean).join(" · ");
   return (
-    <View style={styles.card}>
-      <Button variant={selected ? "secondary" : "ghost"} onPress={open}>
-        {item.title}
-      </Button>
-      <Text numberOfLines={2} style={styles.muted}>
-        {item.description}
-      </Text>
-      <Text style={styles.muted}>
-        {[item.ref.kind, item.status, item.ref.location].filter(Boolean).join(" · ")}
-      </Text>
+    <View>
+      <FeatureListRow
+        label={item.title}
+        icon={workflowIcons[item.ref.kind]}
+        description={[info, item.description].filter(Boolean).join(" — ")}
+        selected={selected}
+        onPress={open}
+      />
       {item.error ? <Text style={styles.muted}>{item.error}</Text> : null}
     </View>
   );
@@ -145,8 +169,11 @@ const galleryDocuments: WorkflowAuthoredDocument[] = [
 ];
 function Gallery({ copy }: { copy(document: WorkflowAuthoredDocument): void }) {
   return (
-    <View style={styles.content}>
+    <View style={styles.settings}>
       <Text style={styles.title}>Starter gallery</Text>
+      <Text style={styles.muted}>
+        Select a graph or prompt template to copy it into a local draft.
+      </Text>
       {galleryDocuments.map((document) => (
         <GalleryItem key={document.value.id} document={document} copy={copy} />
       ))}
@@ -167,16 +194,16 @@ function GalleryItem({
     delete value.value.workflowStorage;
     copy(value);
   }, [document, copy]);
+  const label = document.kind === "ai" ? document.value.title : document.value.name;
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>
-        {document.kind === "ai" ? document.value.title : document.value.name}
-      </Text>
-      <Text style={styles.muted}>{document.value.description ?? ""}</Text>
-      <Button onPress={open} variant="outline">
-        Copy into a local draft
-      </Button>
-    </View>
+    <FeatureListRow
+      label={label}
+      icon={workflowIcons[document.kind]}
+      description={document.value.description}
+      accessibilityLabel={`Copy ${label} into a local draft`}
+      selected={false}
+      onPress={open}
+    />
   );
 }
 function SavedDetail({
@@ -209,18 +236,33 @@ function SavedDetail({
   });
   if (reference.kind === "run")
     return (
-      <WorkflowRun reference={reference} active={active} navigation={navigation} changed={saved} />
+      <ScrollView
+        key={workflowRefKey(reference)}
+        style={styles.column}
+        keyboardShouldPersistTaps="handled"
+      >
+        <WorkflowRun
+          reference={reference}
+          active={active}
+          navigation={navigation}
+          changed={saved}
+        />
+      </ScrollView>
     );
   if (!query.data)
     return (
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.column}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {query.error ? (
           <Alert variant="error" description={query.error.message} />
         ) : (
-          <Text style={styles.muted}>Loading Workflow document...</Text>
+          <LoadingState accessibilityLabel="Opening workflow" />
         )}
         <Recovery reference={reference} active={active} changed={saved} />
-      </View>
+      </ScrollView>
     );
   return (
     <DocumentEditor
@@ -291,6 +333,7 @@ function useTemplates(scope: WorkflowScope, active: boolean) {
   });
 }
 function WorkflowLibrary({
+  picker,
   scope,
   workspaceId,
   workspaces,
@@ -303,21 +346,22 @@ function WorkflowLibrary({
   workspaces: { value: string; label: string }[];
   active: boolean;
   navigation: Navigation;
+  picker: ProjectPicker | null;
   initial?: WorkflowRef;
 }) {
   const owner = usePaseo(),
     api = useWorkflowApi(),
-    compact = useIsCompactFormFactor(),
+    small = useIsCompactFormFactor(),
     refresh = useWorkflowObservation(scope, active);
+  const { isBelow, onLayout } = useContainerWidthBelow(700, { initialIsBelow: false });
+  const compact = small || isBelow;
   const [kind, setKind] = useState<LibraryKind>(initial ? libraryKind(initial.kind) : "definition"),
     [offset, setOffset] = useState(0),
     [selection, setSelection] = useState<Selection>(
       initial ? { kind: "entry", ref: initial } : null,
     ),
     [launch, setLaunch] = useState<WorkflowEntry | null>(null),
-    [importing, setImporting] = useState(false),
-    [gallery, setGallery] = useState(false),
-    [storage, setStorage] = useState(false),
+    [panel, setPanel] = useState<LibraryPanel | null>(null),
     [drafts, setDrafts] = useState(false);
   const surface = workspaceId ? `workspace:${workspaceId}` : "library";
   const showDrafts = useCallback(() => setDrafts((value) => !value), []);
@@ -335,6 +379,7 @@ function WorkflowLibrary({
   // Navigation changes the visible detail. Drafts remain owned by the surface's draft store.
   const showLibrary = useCallback(
     (target: LibraryKind, item: Selection) => {
+      setPanel(null);
       if (target === kind && !item) return;
       if (target !== kind) {
         setKind(target);
@@ -342,10 +387,7 @@ function WorkflowLibrary({
       }
       setSelection(item);
       setLaunch(null);
-      if (item) {
-        setImporting(false);
-        setGallery(false);
-      }
+      if (item?.kind === "draft") setDrafts(false);
     },
     [kind],
   );
@@ -397,20 +439,19 @@ function WorkflowLibrary({
     [select, refresh],
   );
   const closeLaunch = useCallback(() => setLaunch(null), []),
-    showImport = useCallback(() => {
-      setImporting((value) => !value);
-      setGallery(false);
+    showPanel = useCallback((targetPanel: LibraryPanel) => {
+      setDrafts(false);
+      setPanel((current) => (current === targetPanel ? null : targetPanel));
     }, []),
-    showGallery = useCallback(() => {
-      setGallery((value) => !value);
-      setImporting(false);
-    }, []),
-    showStorage = useCallback(() => setStorage((value) => !value), []),
+    closePanel = useCallback(() => setPanel(null), []),
     back = useCallback(() => {
       setSelection(null);
       setLaunch(null);
     }, []);
-  const emptyMessage = selectionPrompt(kind, !!library.data?.items.length);
+  const hasDetail = !!selection || !!launch;
+  const closeDetail = compact && hasDetail ? back : undefined;
+  const returnAction = panel ? closePanel : closeDetail;
+  const emptyMessage = prompts[kind];
   const detail = useMemo(
     () => (
       <LibraryDetail
@@ -450,92 +491,90 @@ function WorkflowLibrary({
   );
   const list = useMemo(
     () => (
-      <View style={styles.content}>
-        {library.error ? <Alert variant="error" description={library.error.message} /> : null}
-        {library.data?.diagnostics.map((message) => (
-          <Alert key={message} variant="warning" description={message} />
-        ))}
-        {library.data?.items.length === 0 ? (
-          <Text style={styles.muted}>
-            {kind === "run" ? "No Workflow runs in this scope." : "No saved items in this scope."}
-          </Text>
-        ) : null}
-        {library.data?.items.map((item) => (
-          <LibraryRow
-            key={workflowRefKey(item.ref)}
-            item={item}
-            select={select}
-            selected={
-              selection?.kind === "entry" &&
-              workflowRefKey(selection.ref) === workflowRefKey(item.ref)
-            }
-          />
-        ))}
-        <View style={styles.actions}>
-          <Button variant="ghost" disabled={offset === 0} onPress={previous}>
-            Previous results
-          </Button>
-          <Button variant="ghost" disabled={library.data?.nextOffset === null} onPress={next}>
-            More results
-          </Button>
-        </View>
+      <View style={styles.column} testID="workflow-library-list">
+        <LibrarySummary
+          kind={kind}
+          offset={offset}
+          count={library.data?.items.length}
+          hasNext={library.data?.nextOffset != null}
+          previous={previous}
+          next={next}
+        />
+        <ScrollView
+          key={kind + offset}
+          style={styles.column}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          testID="workflow-library-items"
+        >
+          {library.error ? <Alert variant="error" description={library.error.message} /> : null}
+          {library.data?.diagnostics.map((message) => (
+            <Alert key={message} variant="warning" description={message} />
+          ))}
+          {!library.data && !library.error ? (
+            <LoadingState accessibilityLabel="Loading workflows" />
+          ) : null}
+          {library.data?.items.length === 0 ? (
+            <Text style={styles.muted}>{empty[kind].title}</Text>
+          ) : null}
+          {library.data?.items.map((item) => (
+            <LibraryRow
+              key={workflowRefKey(item.ref)}
+              item={item}
+              select={select}
+              selected={
+                selection?.kind === "entry" &&
+                workflowRefKey(selection.ref) === workflowRefKey(item.ref)
+              }
+            />
+          ))}
+        </ScrollView>
       </View>
     ),
     [kind, library.error, library.data, select, selection, offset, previous, next],
   );
+  const showEmpty =
+    !hasDetail && library.data?.items.length === 0 && !library.error && offset === 0;
   return (
     <WorkflowDraftSurface.Provider value={surface}>
-      <View style={styles.page}>
-        <View style={styles.toolbar}>
-          <View style={styles.actions}>
-            <Button variant="outline" onPress={ai}>
-              New AI Workflow
-            </Button>
-            <Button variant="outline" onPress={graph}>
-              New Graph
-            </Button>
-            <Button variant="outline" onPress={template}>
-              New template
-            </Button>
-            <Button variant="ghost" onPress={showGallery}>
-              Starters
-            </Button>
-            <Button variant="ghost" onPress={showImport}>
-              Import
-            </Button>
-            <Button variant="ghost" onPress={showStorage}>
-              Storage
-            </Button>
-            <Button variant="ghost" onPress={showDrafts}>
-              Drafts
-            </Button>
-            <Button variant="ghost" onPress={refresh}>
-              Refresh
-            </Button>
-          </View>
-          <SettingsSelect label="Library" value={kind} options={kinds} onValueChange={changeKind} />
-        </View>
-        {storage ? <WorkflowProjectStorage scope={scope} active={active} /> : null}
+      <View style={styles.page} onLayout={onLayout}>
+        <LibraryToolbar
+          picker={picker}
+          kind={kind}
+          onChange={changeKind}
+          back={returnAction}
+          panel={panel}
+          showPanel={showPanel}
+          drafts={drafts}
+          showDrafts={showDrafts}
+          ai={ai}
+          graph={graph}
+          template={template}
+          refresh={refresh}
+          compact={compact}
+        />
         {drafts ? (
-          <WorkflowDraftList
-            owner={owner}
-            scope={scope}
-            surface={surface}
-            active={active}
-            open={openDraft}
-            discarded={discarded}
-          />
+          <ScrollView style={styles.drafts} keyboardShouldPersistTaps="handled">
+            <WorkflowDraftList
+              owner={owner}
+              scope={scope}
+              surface={surface}
+              active={active}
+              open={openDraft}
+              discarded={discarded}
+            />
+          </ScrollView>
         ) : null}
         <LibraryBody
-          importing={importing}
-          gallery={gallery}
+          panel={panel}
+          emptyKind={showEmpty ? kind : null}
+          diagnostics={library.data?.diagnostics}
           compact={compact}
-          hasDetail={!!selection || !!launch}
+          hasDetail={hasDetail}
           scope={scope}
           active={active}
           started={started}
           copy={copy}
-          back={back}
           detail={detail}
           list={list}
         />
@@ -612,6 +651,10 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
     () => ({ hostId: props.host.id, projectId }),
     [props.host.id, projectId],
   );
+  const picker = useMemo(
+    () => (showProjectPicker ? { value: projectId, options, onChange: setProject } : null),
+    [showProjectPicker, projectId, options],
+  );
   const initial = WorkflowRef.safeParse({
     scope,
     id: params.runId,
@@ -621,16 +664,6 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
   });
   return (
     <View testID="otto-workflows-page" style={styles.page}>
-      {showProjectPicker ? (
-        <View style={styles.toolbar}>
-          <FeatureScopeSelect
-            label="Project"
-            value={projectId}
-            options={options}
-            onChange={setProject}
-          />
-        </View>
-      ) : null}
       {projects.error || workspaces.error ? (
         <Alert
           variant="error"
@@ -639,6 +672,7 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
       ) : null}
       {projectId ? (
         <WorkflowLibrary
+          picker={picker}
           key={`${props.host.id}/${projectId}`}
           scope={scope}
           workspaceId={workspaceId}
@@ -648,9 +682,18 @@ function Directory(props: PluginScreenProps | PluginWorkspacePanelProps) {
           initial={initial.success ? initial.data : undefined}
         />
       ) : (
-        <View style={styles.content}>
-          <Text style={styles.muted}>Choose the owning project to browse Workflows.</Text>
-        </View>
+        <>
+          {picker ? (
+            <View style={browser.toolbar}>
+              <FeatureScopeSelect label="Project" {...picker} />
+            </View>
+          ) : null}
+          <FeatureEmptyState
+            icon={workflowIcons.graph}
+            title="Choose a project"
+            description="Select the project whose workflows, templates and run history you want to browse."
+          />
+        </>
       )}
     </View>
   );
@@ -713,15 +756,17 @@ function LibraryDetail({
 }) {
   if (launch)
     return (
-      <WorkflowLaunch
-        key={launch.revision}
-        entry={launch}
-        workspaceId={workspaceId}
-        workspaces={workspaces}
-        active={active}
-        started={started}
-        close={closeLaunch}
-      />
+      <ScrollView style={styles.column} keyboardShouldPersistTaps="handled">
+        <WorkflowLaunch
+          key={launch.revision}
+          entry={launch}
+          workspaceId={workspaceId}
+          workspaces={workspaces}
+          active={active}
+          started={started}
+          close={closeLaunch}
+        />
+      </ScrollView>
     );
   if (selection?.kind === "draft")
     return (
@@ -764,72 +809,75 @@ function LibraryDetail({
       />
     );
   return (
-    <View style={styles.content}>
-      <Text style={styles.muted}>{emptyMessage}</Text>
-    </View>
+    <FeatureEmptyState
+      icon={workflowIcons.graph}
+      title={emptyMessage}
+      description="Choose an item from the library to see its details."
+    />
   );
 }
 
 function LibraryBody({
-  importing,
-  gallery,
+  panel,
+  emptyKind,
+  diagnostics,
   compact,
   hasDetail,
   scope,
   active,
   started,
   copy,
-  back,
   detail,
   list,
 }: {
-  importing: boolean;
-  gallery: boolean;
+  panel: LibraryPanel | null;
+  emptyKind: LibraryKind | null;
+  diagnostics?: readonly string[];
   compact: boolean;
   hasDetail: boolean;
   scope: WorkflowScope;
   active: boolean;
   started(entry: WorkflowEntry): void;
   copy(document: WorkflowAuthoredDocument): void;
-  back(): void;
   detail: ReactNode;
   list: ReactNode;
 }) {
-  if (importing)
+  if (panel) {
     return (
-      <ScrollView>
-        <WorkflowImport scope={scope} active={active} imported={started} />
-      </ScrollView>
-    );
-  if (gallery)
-    return (
-      <ScrollView>
-        <Gallery copy={copy} />
-      </ScrollView>
-    );
-  if (compact)
-    return (
-      <ScrollView>
-        {hasDetail ? (
-          <View>
-            <Button variant="ghost" onPress={back}>
-              Workflows library
-            </Button>
-            {detail}
+      <ScrollView style={styles.column} keyboardShouldPersistTaps="handled">
+        {panel === "storage" ? <WorkflowProjectStorage scope={scope} active={active} /> : null}
+        {panel === "import" ? (
+          <View style={styles.form}>
+            <WorkflowImport scope={scope} active={active} imported={started} />
           </View>
-        ) : (
-          list
-        )}
+        ) : null}
+        {panel === "gallery" ? <Gallery copy={copy} /> : null}
       </ScrollView>
     );
+  }
+  if (emptyKind)
+    return (
+      <ScrollView
+        testID="workflow-library-empty"
+        style={styles.column}
+        contentContainerStyle={styles.grow}
+      >
+        {diagnostics?.map((message) => (
+          <Alert key={message} variant="warning" description={message} />
+        ))}
+        <FeatureEmptyState {...empty[emptyKind]} />
+      </ScrollView>
+    );
+  const listVisible = !compact || !hasDetail;
+  const detailVisible = !compact || hasDetail;
   return (
-    <View style={styles.columns}>
-      <ScrollView testID="workflow-library-list" style={styles.list}>
-        {list}
-      </ScrollView>
-      <ScrollView testID="workflow-library-detail" style={styles.column}>
-        {detail}
-      </ScrollView>
-    </View>
+    <FeatureSplit name="workflows" listVisible={listVisible} detailVisible={detailVisible}>
+      {list}
+      {detailVisible ? (
+        <View style={styles.column} testID="workflow-library-detail">
+          {detail}
+        </View>
+      ) : null}
+    </FeatureSplit>
   );
 }

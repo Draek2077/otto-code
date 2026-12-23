@@ -154,7 +154,7 @@ test("a real Schedule creates an Artifact with an exact inspectable source run",
     const card = surface
       .locator('[data-testid^="artifact-card-"]')
       .filter({ hasText: "Scheduled report" });
-    await card.getByRole("button", { name: "Open artifact", exact: true }).click();
+    await card.getByRole("button", { name: /^Open artifact / }).click();
     await surface.getByRole("button", { name: "Inspect source Schedule", exact: true }).click();
     const source = surface.getByTestId("artifact-schedule-source");
     await expect(source.getByText(`Schedule ${id} · Run ${run.id}`, { exact: true })).toBeVisible();
@@ -292,6 +292,8 @@ for (const compact of [false, true])
         .toEqual({ status: "ready", error: null });
       await surface.getByRole("button", { name: "Reload saved output", exact: true }).click();
       const detail = surface.getByTestId("artifact-detail");
+      await expect(surface.getByTestId("artifacts-sidebar")).toBeVisible({ visible: !compact });
+      await expect(surface.getByTestId("artifacts-splitter")).toBeVisible({ visible: !compact });
       if (!compact) {
         const listBounds = await surface.getByTestId("artifact-library-list").boundingBox(),
           detailBounds = await detail.boundingBox();
@@ -366,7 +368,7 @@ for (const compact of [false, true])
       await expect.poll(() => readFile(original.path, "utf8")).toBe(updated);
       await page.reload();
       await expect(surface).toBeVisible();
-      await surface.getByRole("button", { name: "Open artifact", exact: true }).click();
+      await surface.getByRole("button", { name: /^Open artifact / }).click();
       await expect(
         surface.getByTestId("artifact-detail").getByLabel("Artifact data (JSON)"),
       ).toHaveValue(/"value": 2/);
@@ -408,7 +410,7 @@ for (const compact of [false, true])
       page.once("dialog", (dialog) => void dialog.accept());
       await reopened.getByRole("button", { name: "Move to host", exact: true }).click();
       await expect(surface.getByText(/ready · host ·/)).toBeVisible();
-      await surface.getByRole("button", { name: "Open artifact", exact: true }).click();
+      await surface.getByRole("button", { name: /^Open artifact / }).click();
       const moved = surface.getByTestId("artifact-detail");
       const readMoved = async () => {
         const result = readArtifact.output.parse(

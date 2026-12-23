@@ -196,6 +196,10 @@ On a narrow window using the wide layout, app navigation yields when the remaini
 
 Electron window controls are top-corner obstructions, not a compact-layout condition. Rendered surfaces declare which top corners they physically occupy; only those corners receive clearance. Full-window overlays redeclare both corners. A focused split pane owns both corners; if focus restoration temporarily exposes the full split tree, the split boundary reserves one top strip instead of assigning a control rectangle to an arbitrarily narrow leaf.
 
+Desktop workspace panes inherit **Settings → Appearance → Layout → Default tab orientation** until the user switches that pane. Vertical is the initial default. Put the orientation toggle first in either layout. Keep the same tabs, active panel and draft when switching between the top row and the left rail. Use above and below for vertical close commands and left and right for horizontal ones.
+
+The vertical rail fits its longest title until the user drags its inner edge. Share the saved width across panes on the device (180–450 px). Cap the visible rail at 60% of its pane without changing the saved width. Double-clicking or double-tapping the divider restores automatic sizing. Keep the controls pinned above the scrolling list. Wide single-pane native windows follow the same preference. Compact screens keep their tab switcher and Explorer keeps its own strip.
+
 Windows and Linux controls are fixed window chrome, outside scrolling header content. A tab rail that reaches them ends at their obstruction and shows the shared overflow fade. On macOS, the Explorer toggle occupies a fixed top-right window slot so opening and closing Explorer does not move the pointer target.
 
 Each window edge has one safe-area owner. `WindowLayoutProvider` publishes the bottom inset that every surface reads through `useSafeAreaInsets()`: on iOS 27.1 and later it is UIKit's bottom-bar clearance, which refines the rectangular home-indicator inset to the screen's corners, and elsewhere the system inset. Surfaces apply that value once and never stack their own spacing under it; `WindowLayoutSurface` owns the horizontal insets the same way, and on wide web layouts it also owns the top inset: it pads the status bar of an iOS Home Screen web app once and gives its content a top inset of 0. Content inside the surface that draws against the window instead of the padded content reads the window's insets; see Gotcha 8 in `docs/floating-panels.md`.
@@ -304,6 +308,27 @@ New status pills use `<StatusBadge>`. Identity icon badges use `<IdentityIconBad
 - Importing `ActivityIndicator` directly. `<LoadingSpinner>` is the loading primitive.
 
 ---
+
+<!-- OTTO(feature-browser): shared layout for Otto lists, readers and editors. -->
+
+## Otto browsing and editing
+
+Knowledge, Architecture, Workflows, Preview Servers, Schedules, Artifacts and
+the Teams editor use `src/otto/ui/feature-split.tsx`. Context follows the
+same layout with a second divider for its token budget and source tree.
+
+- Put host or project scope and creation actions above the panes. Keep search,
+  counts and filters with the list. Show useful differences between items,
+  such as a draft's source, a server's port or a file's token cost.
+- Use `surfaceSidebar` for the list, its matching hover and selection tokens
+  for rows, and `surface0` for the detail pane. Nested page wrappers should
+  let the parent surface show through.
+- Keep document actions with the selected item, outside scrolling content.
+  Let people resize the list without losing their selection or unsaved input.
+  Remember the width per tool on the device. A temporary layout constraint
+  should never become a saved width.
+- At compact widths show one pane with an explicit way back. Verify with long
+  labels, a scrolled document, and an unsaved draft across a width change.
 
 <!-- OTTO(chat-identity): product artwork is isolated from Paseo's session and theme owners. -->
 

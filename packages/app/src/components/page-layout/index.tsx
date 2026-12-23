@@ -29,6 +29,7 @@ interface PageLayoutProps {
   testID?: string;
   titleTestID?: string;
   // OTTO(settings-search): let a canonical row measure against its actual page on native.
+  transparent?: boolean; // OTTO(settings): let a split pane own its background.
   viewport?: { scroll: React.RefObject<ScrollView | null>; content: React.RefObject<View | null> };
   descriptionTestID?: string;
   /** Controls for the whole page: right of the title on desktop, in the back header on compact. */
@@ -49,6 +50,7 @@ export function PageLayout({
   onBack,
   testID,
   titleTestID,
+  transparent, // OTTO(settings)
   viewport, // OTTO(settings-search)
   descriptionTestID,
   actions,
@@ -85,7 +87,7 @@ export function PageLayout({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, transparent && styles.transparent]}>
       {isCompact ? (
         <BackHeader title={title} onBack={onBack} rightContent={actions} />
       ) : (
@@ -196,6 +198,7 @@ const ThemedChevronRight = withUnistyles(ChevronRight);
 const separatorColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
 const styles = StyleSheet.create((theme) => ({
+  transparent: { backgroundColor: "transparent" }, // OTTO(settings)
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface0,

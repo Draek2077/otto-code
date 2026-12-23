@@ -32,7 +32,8 @@ vi.mock("@/components/ui/combobox", () => ({}));
 vi.mock("./source", () => ({ ArtifactSourceDisclosure: () => null }));
 vi.mock("./settings", () => ({}));
 vi.mock("@/utils/copy-to-clipboard", () => ({}));
-vi.mock("../ui/feature-browser", () => ({
+vi.mock("../ui/feature-browser", async (original) => ({
+  ...(await original<typeof import("../ui/feature-browser")>()),
   FeatureScopeSelect: ({
     value,
     options,
@@ -54,10 +55,14 @@ vi.mock("../ui/feature-browser", () => ({
   },
 }));
 vi.mock("@/stores/session-store", () => ({
-  useSessionStore: (select: (state: HostFeatureSessionState) => unknown) =>
-    select({
-      sessions: { host: { serverInfo: hostInfo() }, other: { serverInfo: hostInfo(false) } },
-    }),
+  useSessionStore: Object.assign(
+    (select: (state: HostFeatureSessionState) => unknown) =>
+      select({
+        sessions: { host: { serverInfo: hostInfo() }, other: { serverInfo: hostInfo(false) } },
+      }),
+    // Draft attachment GC reads live sessions. These capability fixtures have no chat streams.
+    { getState: () => ({ sessions: {} }) },
+  ),
 }));
 
 beforeEach(() => {
@@ -216,7 +221,7 @@ function fixture(aggregate = false, listItems?: () => Promise<ArtifactSummary[]>
 
 async function selectReport() {
   const card = await screen.findByTestId("artifact-card-report");
-  fireEvent.click(within(card).getByRole("button", { name: "Open artifact" }));
+  fireEvent.click(within(card).getByRole("button", { name: /^Open artifact / }));
   const detail = await screen.findByTestId("artifact-detail");
   expect(card.textContent).toContain("generating");
   expect(detail.textContent).toContain("create · running");
@@ -230,7 +235,7 @@ it("distinguishes a loading read from a pending preview and then shows the compl
   const { read } = fixture();
   const first = Promise.withResolvers<ArtifactDocument>();
   read.mockReturnValueOnce(first.promise);
-  fireEvent.click(await screen.findByRole("button", { name: "Open artifact" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Open artifact / }));
   await screen.findByText("Loading artifact...");
   expect(screen.queryByText(previewPending)).toBeNull();
   expect(screen.queryByText(previewUnavailable)).toBeNull();
@@ -257,7 +262,7 @@ it("distinguishes a loading read from a pending preview and then shows the compl
 it("does not infer preview state from a generating card when the document read fails", async () => {
   const { read } = fixture();
   read.mockRejectedValueOnce(new Error("Artifact read failed"));
-  fireEvent.click(await screen.findByRole("button", { name: "Open artifact" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Open artifact / }));
   await screen.findByText("Artifact read failed");
   expect(screen.queryByText(previewPending)).toBeNull();
   expect(screen.queryByText(previewUnavailable)).toBeNull();
@@ -270,7 +275,7 @@ it.each(["generating", "ready"] as const)(
     const valid = report("ready");
     const { read } = fixture(false, async () => [valid.artifact]);
     read.mockResolvedValue(valid);
-    fireEvent.click(await screen.findByRole("button", { name: "Open artifact" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Open artifact / }));
     await screen.findByTitle("Artifact preview");
 
     // The host withholds the rejected bytes and reports a warning even during generation.
@@ -301,7 +306,7 @@ it.each(["create", "regenerate"] as const)(
     }
     const { read } = fixture(false, async () => [running.artifact]);
     read.mockResolvedValue(running);
-    fireEvent.click(await screen.findByRole("button", { name: "Open artifact" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Open artifact / }));
     const detail = within(await screen.findByTestId("artifact-detail"));
     if (trigger === "regenerate") {
       expect(detail.getByTitle("Artifact preview").getAttribute("srcdoc")).toContain("OK");
@@ -394,7 +399,7 @@ it("reopening a refreshed card cannot publish an older cached document while rea
 
   const pending = Promise.withResolvers<ArtifactDocument>();
   read.mockReturnValueOnce(pending.promise);
-  fireEvent.click(within(card).getByRole("button", { name: "Open artifact" }));
+  fireEvent.click(within(card).getByRole("button", { name: /^Open artifact / }));
   await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   expect(card.textContent).toContain("ready");
   expect(screen.queryByText(/create · running/)).toBeNull();
@@ -406,7 +411,7 @@ it("reopening a refreshed card cannot publish an older cached document while rea
 it("only updates the exact project, location and id in the all-projects list", async () => {
   const { read } = fixture(true);
   const [card, otherProject, otherStore] = await screen.findAllByTestId("artifact-card-report");
-  fireEvent.click(within(card).getByRole("button", { name: "Open artifact" }));
+  fireEvent.click(within(card).getByRole("button", { name: /^Open artifact / }));
   const detail = await screen.findByTestId("artifact-detail");
   read.mockResolvedValue(report("ready"));
   fireEvent.click(within(detail).getByRole("button", { name: "Reload saved output" }));
@@ -442,9 +447,10 @@ const resultRange = /\d+–\d+ of \d+/;
 it("shows the empty library without a fictitious result range", async () => {
   fixture(true, async () => []);
   await screen.findByText("No artifacts yet");
+  expect(screen.queryByText("Select an artifact")).toBeNull();
   expect(screen.queryByText(resultRange)).toBeNull();
-  expect(screen.queryByText("Previous results")).toBeNull();
-  expect(screen.queryByText("Next results")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Previous results" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next results" })).toBeNull();
 });
 
 it("waits for rows before showing a range, including after a failed read", async () => {
@@ -458,7 +464,7 @@ it("waits for rows before showing a range, including after a failed read", async
   expect(screen.queryByText("No artifacts yet")).toBeNull();
 
   list.mockResolvedValue([report("ready").artifact]);
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await screen.findByText("1–1 of 1");
   expect(screen.queryByText("Artifact library unavailable")).toBeNull();
 });
@@ -472,7 +478,7 @@ it("distinguishes an empty search from an empty library and restores the range o
   expect(screen.queryByText(resultRange)).toBeNull();
   expect(screen.queryByText("No artifacts yet")).toBeNull();
 
-  fireEvent.click(screen.getByText("Clear search"));
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   await screen.findByText("1–3 of 3");
   expect(screen.getAllByTestId("artifact-card-report")).toHaveLength(3);
 });
@@ -486,23 +492,23 @@ function reports(count: number, status: "ready" | "generating" = "ready") {
   }));
 }
 
+function pageControl(name: "Next results" | "Previous results") {
+  return within(screen.getByTestId("artifact-pages")).getByRole("button", { name });
+}
+
 it("pages through full and partial results and starts a new search on the first page", async () => {
   fixture(true, async () => reports(205));
   await screen.findByText("1–100 of 205");
-  expect(screen.getAllByText("Open artifact")).toHaveLength(100);
-  expect(
-    screen.getByRole("button", { name: "Previous results" }).getAttribute("aria-disabled"),
-  ).toBe("true");
-  fireEvent.click(screen.getByText("Next results"));
+  expect(screen.getAllByTestId(/^artifact-card-/)).toHaveLength(100);
+  expect(pageControl("Previous results").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–200 of 205");
   expect(screen.getByTestId("artifact-card-report-101")).toBeTruthy();
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("201–205 of 205");
-  expect(screen.getAllByText("Open artifact")).toHaveLength(5);
-  expect(screen.getByRole("button", { name: "Next results" }).getAttribute("aria-disabled")).toBe(
-    "true",
-  );
-  fireEvent.click(screen.getByText("Previous results"));
+  expect(screen.getAllByTestId(/^artifact-card-/)).toHaveLength(5);
+  expect(pageControl("Next results").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(pageControl("Previous results"));
   await screen.findByText("101–200 of 205");
   fireEvent.change(screen.getByLabelText("Search artifacts"), { target: { value: "Report 205" } });
   await screen.findByText("1–1 of 1");
@@ -514,19 +520,17 @@ it.each([2, 0])(
   async (remaining) => {
     const { list } = fixture(false, async () => reports(101));
     await screen.findByText("1–100 of 101");
-    fireEvent.click(screen.getByText("Next results"));
+    fireEvent.click(pageControl("Next results"));
     await screen.findByText("101–101 of 101");
 
     list.mockResolvedValue(reports(remaining));
-    fireEvent.click(screen.getByText("Refresh artifacts"));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
     await screen.findByText(remaining ? "No artifacts on this page" : "No artifacts yet");
     expect(screen.queryByText(resultRange)).toBeNull();
-    expect(screen.getByRole("button", { name: "Next results" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    fireEvent.click(screen.getByText("Previous results"));
+    expect(pageControl("Next results").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(pageControl("Previous results"));
     await screen.findByText(remaining ? "1–2 of 2" : "No artifacts yet");
-    expect(screen.queryAllByText("Open artifact")).toHaveLength(remaining);
+    expect(screen.queryAllByTestId(/^artifact-card-/)).toHaveLength(remaining);
     expect(screen.queryByText(resultRange)?.textContent).toBe(remaining ? "1–2 of 2" : undefined);
   },
 );
@@ -536,16 +540,16 @@ it("keeps Previous available while a later page loads and after its read fails",
   await screen.findByText("1–100 of 101");
   const pending = Promise.withResolvers<ArtifactSummary[]>();
   list.mockReturnValueOnce(pending.promise);
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("Loading Artifacts...");
   expect(screen.queryByText(resultRange)).toBeNull();
-  expect(screen.getByText("Previous results")).toBeTruthy();
+  expect(pageControl("Previous results")).toBeTruthy();
 
   pending.reject(new Error("Second page unavailable"));
   await screen.findByText("Second page unavailable");
   expect(screen.queryByText(resultRange)).toBeNull();
   expect(screen.queryByText("No artifacts yet")).toBeNull();
-  fireEvent.click(screen.getByText("Previous results"));
+  fireEvent.click(pageControl("Previous results"));
   await screen.findByText("1–100 of 101");
   expect(screen.queryByText("Second page unavailable")).toBeNull();
 });
@@ -576,11 +580,11 @@ it("combines status and search across projects, resetting pages and ignoring a l
     report("generating").artifact,
   ]);
   await screen.findByText("1–100 of 103");
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–103 of 103");
   fireEvent.click(screen.getByText("Generated"));
   await screen.findByText("1–100 of 102");
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–102 of 102");
   fireEvent.change(screen.getByLabelText("Search artifacts"), { target: { value: "sECOND" } });
   await screen.findByText("1–1 of 1");
@@ -603,9 +607,9 @@ it("combines status and search across projects, resetting pages and ignoring a l
   });
   expect(screen.queryByText(resultRange)).toBeNull();
   expect(screen.getByLabelText<HTMLInputElement>("Search artifacts").value).toBe("sECOND");
-  fireEvent.click(screen.getByText("Clear search"));
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   await screen.findByText("1–100 of 101");
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–101 of 101");
   fireEvent.change(screen.getByLabelText("Project"), { target: { value: "second" } });
   await screen.findByText("1–1 of 1");
@@ -629,9 +633,9 @@ it("keeps status while recovering a failed read, ignores a late filter and refre
   expect(screen.getByText("Filtered read failed")).toBeTruthy();
   expect(screen.queryByText(resultRange)).toBeNull();
   expect(screen.queryByText("No failed artifacts")).toBeNull();
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await screen.findByText("No failed artifacts");
-  expect(screen.queryByText("Previous results")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Previous results" })).toBeNull();
   expect(invoke).toHaveBeenLastCalledWith(filterArtifacts.name, {
     scope: { hostId: "host", target: { kind: "workspace", id: "one" } },
     query: "",
@@ -639,7 +643,7 @@ it("keeps status while recovering a failed read, ignores a late filter and refre
     offset: 0,
   });
   list.mockResolvedValue([{ ...report("ready").artifact, status: "error" }]);
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await screen.findByText("1–1 of 1");
   expect(screen.getByTestId("artifact-card-report").textContent).toContain("error");
 });
@@ -650,13 +654,13 @@ it("recovers from a filtered page shrinking without returning cached counts or c
   await screen.findByText("1–100 of 102");
   fireEvent.click(screen.getByText("Generated"));
   await screen.findByText("1–100 of 101");
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–101 of 101");
   list.mockResolvedValue([...reports(2), running]);
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await screen.findByText("No artifacts on this page");
   expect(screen.queryByText(resultRange)).toBeNull();
-  fireEvent.click(screen.getByText("Previous results"));
+  fireEvent.click(pageControl("Previous results"));
   await screen.findByText("1–2 of 2");
   expect(screen.queryByTestId("artifact-card-report")).toBeNull();
 });
@@ -718,14 +722,14 @@ it("drops a selected status if the same host no longer advertises filtering", as
   await screen.findByText("1–100 of 102");
   fireEvent.click(screen.getByText("Generated"));
   await screen.findByText("1–100 of 101");
-  fireEvent.click(screen.getByText("Next results"));
+  fireEvent.click(pageControl("Next results"));
   await screen.findByText("101–101 of 101");
   invoke.mockClear();
   hostInfo.mockReturnValue({ features: { ottoArtifacts: true } });
   rerender();
   await screen.findByText("1–100 of 102");
   expect(screen.queryByTestId("artifacts-status-filter")).toBeNull();
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
   expect(invoke.mock.calls.every(([method]) => method === listArtifacts.name)).toBe(true);
 });
@@ -764,14 +768,14 @@ it("refreshes the selected run and fills a vacated filtered slot from the next p
   const document = Promise.withResolvers<ArtifactDocument>();
   read.mockReturnValueOnce(document.promise);
   list.mockResolvedValue([report("ready").artifact, ...others]);
-  fireEvent.click(screen.getByText("Refresh artifacts"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh artifacts" }));
   await screen.findByText("1–100 of 100");
   expect(screen.queryByTestId("artifact-card-report")).toBeNull();
   expect(screen.getByTestId("artifact-card-report-100")).toBeTruthy();
   document.resolve(report("ready"));
   await waitFor(() => expect(detail.textContent).toContain("create · succeeded"));
   await screen.findByText("1–100 of 100");
-  expect(screen.getAllByText("Open artifact")).toHaveLength(100);
+  expect(screen.getAllByTestId(/^artifact-card-/)).toHaveLength(100);
   expect(within(detail).getByTitle("Artifact preview")).toBeTruthy();
   fireEvent.click(screen.getByText("Generated"));
   await screen.findByText("1–1 of 1");

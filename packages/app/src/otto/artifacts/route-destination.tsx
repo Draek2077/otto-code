@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { ArtifactRef } from "@getpaseo/plugin/otto/artifacts";
@@ -48,11 +48,7 @@ export function ArtifactRouteDestination({
       />
     );
   return (
-    <ScrollView
-      testID="otto-artifact-result"
-      style={styles.column}
-      contentContainerStyle={styles.content}
-    >
+    <View testID="otto-artifact-result" style={styles.column}>
       <ArtifactDetail
         key={revision}
         reference={reference}
@@ -62,6 +58,6 @@ export function ArtifactRouteDestination({
         closed={closed}
         navigation={props.navigation}
       />
-    </ScrollView>
+    </View>
   );
 }

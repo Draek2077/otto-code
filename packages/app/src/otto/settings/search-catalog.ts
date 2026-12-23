@@ -172,6 +172,17 @@ export function settingsCatalog({
   );
   row(
     "appearance",
+    "app-appearance-layout-default-tab-orientation",
+    t("settings.appearance.layout.tabOrientation.label"),
+    t("settings.appearance.layout.tabOrientation.hint"),
+    [
+      "workspace tabs tab strip rail alignment orientation layout horizontal vertical defaultTabOrientation",
+      t("settings.appearance.layout.tabOrientation.horizontal"),
+      t("settings.appearance.layout.tabOrientation.vertical"),
+    ].join(" "),
+  );
+  row(
+    "appearance",
     "app-editor-syntax-highlighting-highlight-theme",
     t("settings.appearance.syntax.highlightTheme"),
     t("settings.appearance.syntax.highlightThemeHint"),

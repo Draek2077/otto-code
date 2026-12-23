@@ -50,6 +50,27 @@ test.each(ViewKind.options)(
     expect(await readdir(path.join(f.root, "renders"))).toEqual([]);
   },
 );
+test("architecture starter centers the source above its legend and grows with new nodes", async () => {
+  const f = await fixture();
+  const specification = viewStarter("architecture", "System");
+  const render = () =>
+    f.renderer.render({ diagramType: "architecture", specification, projectRoot: f.root });
+  const initial = await render();
+  // A 220 × 92 source, equal 40-unit margins and a 28-unit legend.
+  expect(initial.html).toContain('<svg viewBox="0 0 300 200"');
+  expect(initial.html).toContain('<rect x="40" y="40" width="220" height="92"');
+  if (!Array.isArray(specification.components)) throw new Error("Missing source component");
+  specification.components.push({
+    id: "consumer",
+    type: "backend",
+    label: "Consumer",
+    pos: [390, 40],
+    size: [220, 72],
+  });
+  const extended = await render();
+  expect(extended.html).toContain('<svg viewBox="0 0 650 200"');
+  expect(extended.html).toContain('<rect x="390" y="40" width="220" height="72"');
+});
 test("mismatched types and external brand requests never reach rendering", async () => {
   const f = await fixture();
   await expect(

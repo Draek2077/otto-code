@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import { PageLayout } from "@/components/page-layout";
+import { FeatureSplit } from "../ui/feature-split";
 import { useContainerWidthBelow } from "@/hooks/use-container-width";
 import { SearchField } from "@/components/ui/search-field";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
@@ -41,8 +42,6 @@ type Register = (guard: Guard | null) => void;
 const styles = StyleSheet.create((theme) => ({
   split: { flex: 1, flexDirection: "row", minHeight: 0 },
   pane: { flex: 1, minWidth: 0, minHeight: 0 },
-  editor: { flex: 1.4, minWidth: 0, minHeight: 0 },
-  divider: { borderLeftWidth: 1, borderLeftColor: theme.colors.border },
   order: { flexDirection: "row", alignItems: "center", gap: theme.spacing[1] },
   roster: { gap: theme.spacing[4] },
   fields: { gap: theme.spacing[3] },
@@ -78,7 +77,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   hover: { backgroundColor: theme.colors.surface2 },
   hint: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
-  selectedTeam: { backgroundColor: theme.colors.surface2 },
+  selectedTeam: { backgroundColor: theme.colors.surfaceSidebarSelected },
 }));
 function Swatch({
   name,
@@ -567,9 +566,10 @@ export function TeamsPage({
   );
   return (
     <View style={styles.split} onLayout={onLayout}>
-      {!edit || !isBelow ? (
+      <FeatureSplit name="teams" listVisible={!edit || !isBelow} detailVisible={!!edit}>
         <View style={styles.pane}>
           <PageLayout
+            transparent={!!edit && !isBelow}
             title="Teams"
             titleTestID="settings-detail-header-title"
             onBack={onBack}
@@ -620,9 +620,7 @@ export function TeamsPage({
             )}
           </PageLayout>
         </View>
-      ) : null}
-      {edit ? (
-        <View key="editor" style={[styles.editor, !isBelow && styles.divider]}>
+        {edit ? (
           <Editor
             key={edit.team.id}
             edit={edit}
@@ -631,8 +629,8 @@ export function TeamsPage({
             close={close}
             register={register}
           />
-        </View>
-      ) : null}
+        ) : null}
+      </FeatureSplit>
     </View>
   );
 }

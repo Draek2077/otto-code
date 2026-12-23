@@ -16,6 +16,8 @@ export interface WorkspaceCenterColumnProps {
   headerHeight?: number;
   /** Optional compact sheet stack mounted beside the content host without changing body ancestry. */
   sheets?: ReactNode;
+  /** OTTO(workspace-tabs): optional side rail for the single-pane native layout. */
+  rail?: ReactNode;
   /** Persistent workspace body (chat timeline, composer, terminal, or split container). */
   children: ReactNode;
 }
@@ -32,6 +34,7 @@ export function WorkspaceCenterColumn({
   floating,
   headerHeight,
   sheets,
+  rail,
   children,
 }: WorkspaceCenterColumnProps) {
   return (
@@ -42,6 +45,7 @@ export function WorkspaceCenterColumn({
             {(topOverlayInset) => (
               <StreamTopOverlayProvider value={topOverlayInset}>
                 <View style={styles.centerContent}>
+                  {rail}
                   <View style={styles.content}>{children}</View>
                 </View>
               </StreamTopOverlayProvider>
@@ -60,10 +64,12 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   centerContent: {
+    flexDirection: "row",
     flex: 1,
     minHeight: 0,
   },
   content: {
+    minWidth: 0,
     flex: 1,
     minHeight: 0,
   },

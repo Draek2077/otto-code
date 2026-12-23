@@ -6,6 +6,7 @@ import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useFetchQuery } from "@/data/query";
 import { Button } from "@/components/ui/button";
 import { Field, FormTextInput } from "@/components/ui/form-field";
+import { ContextPicker } from "../context-management/scope-picker";
 import { SettingsSelect } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
 import { confirmDialog } from "@/utils/confirm-dialog";
@@ -34,9 +35,7 @@ export function ProfileMemorySelector({
     ],
     [profiles],
   );
-  return (
-    <SettingsSelect label="Profile" value={profileId} options={options} onValueChange={select} />
-  );
+  return <ContextPicker label="Profile" value={profileId} options={options} onChange={select} />;
 }
 export function ProfileMemoryPane({
   hostId,

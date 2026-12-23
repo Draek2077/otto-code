@@ -11,6 +11,11 @@ The single app boundary checks `server_info.features.ottoKnowledge` before loadi
 operational surfaces. An older host receives an update-host message; it does not
 fan out across older operations to simulate this feature.
 
+The library keeps project map pages and typed entries together. Search by title
+or tag, then select a row to open it. The document toolbar stays above the
+article. On narrow screens, Back to pages returns to the library. Storage and
+maintenance opens the project tools separately from the document.
+
 ## Ownership and resolution
 
 The daemon resolves a workspace through the canonical registry to its project ID

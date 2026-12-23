@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { en, type TranslationResources } from "./en";
@@ -846,6 +847,7 @@ export const ru: TranslationResources = {
       openAsTab: "Открыть во вкладке",
     },
     tabs: {
+      orientation: tabStrings.ru.actions, // OTTO(workspace-tabs)
       loading: "Загрузка...",
       modified: "Несохранённые изменения",
       loadingAgentTitle: "Загрузка названия агента",
@@ -3406,6 +3408,7 @@ export const ru: TranslationResources = {
         codeSizeAccessibility: "Размер шрифта кода",
       },
       layout: {
+        tabOrientation: tabStrings.ru.setting, // OTTO(workspace-tabs)
         title: "Макет",
         contentWidth: "Ширина содержимого",
         contentWidthHint: "Ширина чата, поля ввода и предпросмотра Markdown",

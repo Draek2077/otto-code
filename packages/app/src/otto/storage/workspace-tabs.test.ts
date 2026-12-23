@@ -109,6 +109,8 @@ it("restores mixed 0.9.35 layouts without losing other workspaces, chat, draft, 
     expect(Object.keys(layouts).sort()).toEqual([otherKey, workspaceKey]);
     const { root } = layouts[workspaceKey];
     expect(findPaneById(root, "main")?.focusedTabId).toBe("main-0");
+    expect(findPaneById(root, "main")?.tabOrientation).toBe("vertical");
+    expect(findPaneById(root, "tools")?.tabOrientation).toBe("vertical");
     const targets = collectAllTabs(root).map((tab) => tab.target);
     expect(targets).toEqual(
       expect.arrayContaining([
@@ -141,6 +143,71 @@ it("restores mixed 0.9.35 layouts without losing other workspaces, chat, draft, 
   expect(
     rewritten.state.layoutByWorkspace[workspaceKey].root.group.children[0].pane.tabOrientation,
   ).toBe("vertical");
+});
+
+it("keeps alignment local to a pane across splits, empty tabs and host changes", async () => {
+  const storage = createOttoStorageContinuity(RawStorage);
+  const store = createWorkspaceLayoutStore(undefined, storage);
+  await store.persist.rehydrate();
+  const state = store.getState();
+  const localKey = "local:project";
+  state.setPaneTabOrientation(workspaceKey, "main", "horizontal");
+  state.setPaneTabOrientation(localKey, "main", "vertical");
+  const moved = state.openTab({
+    workspaceKey,
+    target: { kind: "agent", agentId: "chat" },
+    intent: "reveal",
+  });
+  const side = state.splitPane(workspaceKey, {
+    targetPaneId: "main",
+    tabId: moved!,
+    position: "right",
+  });
+  expect(side).toBeTruthy();
+  const split = store.getState().layoutByWorkspace[workspaceKey];
+  expect(findPaneById(split.root, "main")?.tabOrientation).toBe("horizontal");
+  expect(findPaneById(split.root, side)).not.toHaveProperty("tabOrientation");
+  state.setPaneTabOrientation(workspaceKey, side!, "vertical");
+  state.setPaneTabOrientation(workspaceKey, "main", "horizontal");
+  state.setPaneTabOrientation(workspaceKey, "missing", "horizontal");
+  expect(store.getState().layoutByWorkspace[workspaceKey].focusedPaneId).toBe(side);
+  const restored = createWorkspaceLayoutStore(undefined, storage);
+  await restored.persist.rehydrate();
+  const layouts = restored.getState().layoutByWorkspace;
+  const root = layouts[workspaceKey].root;
+  expect(findPaneById(root, "main")?.tabOrientation).toBe("horizontal");
+  expect(findPaneById(root, side)).toMatchObject({
+    tabOrientation: "vertical",
+    focusedTabId: moved,
+  });
+  expect(findPaneById(layouts[localKey].root, "main")?.tabOrientation).toBe("vertical");
+
+  restored.getState().setPaneTabOrientation(workspaceKey, "main", null);
+  const cleared = createWorkspaceLayoutStore(undefined, storage);
+  await cleared.persist.rehydrate();
+  const next = cleared.getState().layoutByWorkspace[workspaceKey].root;
+  expect(findPaneById(next, "main")).not.toHaveProperty("tabOrientation");
+  expect(findPaneById(next, side)?.tabOrientation).toBe("vertical");
+});
+
+it("ignores invalid legacy tab alignment without losing the chat", async () => {
+  const root = pane("main", [{ kind: "agent", agentId: "retained" }]);
+  root.pane.tabOrientation = "unsupported";
+  await RawStorage.setItem(
+    name,
+    JSON.stringify({
+      version: 3,
+      state: { layoutByWorkspace: { [workspaceKey]: { root, focusedPaneId: "main" } } },
+    }),
+  );
+  const store = createWorkspaceLayoutStore(undefined, createOttoStorageContinuity(RawStorage));
+  await store.persist.rehydrate();
+  const restored = store.getState().layoutByWorkspace[workspaceKey].root;
+  expect(findPaneById(restored, "main")?.tabOrientation).toBeUndefined();
+  expect(collectAllTabs(restored).map((tab) => tab.target)).toContainEqual({
+    kind: "agent",
+    agentId: "retained",
+  });
 });
 
 it("persists a new draft profile and file history together and distinguishes changed profiles", async () => {

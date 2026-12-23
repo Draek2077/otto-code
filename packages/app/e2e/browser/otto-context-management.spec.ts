@@ -55,7 +55,7 @@ for (const compact of [false, true]) {
       const before = await report();
       const root = before.nodes.find((node) => node.label === "AGENTS.md")!;
       const rootCard = surface.getByTestId(`context-source-${root.id}`);
-      await rootCard.getByRole("button", { name: "Inspect source", exact: true }).click();
+      await rootCard.getByRole("button", { name: /^Inspect source / }).click();
       await expect(surface.getByTestId("context-source-preview")).toContainText(
         "CONTEXT_ROOT_PROOF",
       );
@@ -65,10 +65,16 @@ for (const compact of [false, true]) {
       if (compact)
         await surface.getByRole("button", { name: "Back to context", exact: true }).click();
       page.once("dialog", (dialog) => void dialog.dismiss());
-      await rootCard.getByRole("button", { name: "Change load mode", exact: true }).first().click();
+      await rootCard
+        .getByRole("button", { name: /^Change load mode for / })
+        .first()
+        .click();
       expect(await readFile(file, "utf8")).toBe(original);
       page.once("dialog", (dialog) => void dialog.accept());
-      await rootCard.getByRole("button", { name: "Change load mode", exact: true }).first().click();
+      await rootCard
+        .getByRole("button", { name: /^Change load mode for / })
+        .first()
+        .click();
       await expect.poll(() => readFile(file, "utf8")).toContain("[rules.md](rules.md)");
       await expect
         .poll(
@@ -77,10 +83,9 @@ for (const compact of [false, true]) {
         .toBe("referenced");
       const after = await report();
       expect(after.fixedTokens).toBeLessThan(before.fixedTokens);
-      const optional = after.nodes.find((node) => node.label === "optional.md")!;
-      await surface
-        .getByTestId(`context-source-${optional.id}`)
-        .getByRole("button", { name: "Inspect source", exact: true })
+      expect(after.nodes.some((node) => node.label === "optional.md")).toBe(true);
+      await rootCard
+        .getByRole("button", { name: "Inspect dependency optional.md, Link only", exact: true })
         .click();
       await expect(surface.getByTestId("context-source-preview")).toHaveText(
         "OPTIONAL_BODY_NOT_FIXED",
@@ -89,7 +94,7 @@ for (const compact of [false, true]) {
         await surface.getByRole("button", { name: "Back to context", exact: true }).click();
       await writeFile(file, "EXTERNAL_CONTEXT_CHANGE\n[Available](optional.md)\n");
       await surface.getByRole("button", { name: "Refresh context", exact: true }).click();
-      await rootCard.getByRole("button", { name: "Inspect source", exact: true }).click();
+      await rootCard.getByRole("button", { name: /^Inspect source / }).click();
       await expect(surface.getByTestId("context-source-preview")).toContainText(
         "EXTERNAL_CONTEXT_CHANGE",
       );

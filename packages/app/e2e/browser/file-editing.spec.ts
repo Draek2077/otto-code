@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "../support/fixtures";
+import { WORKSPACE_TAB_STRIP } from "../support/helpers/workspace-tabs";
 import {
   downloadFileFromPreview,
   expandFolder,
@@ -522,7 +523,7 @@ test.describe("CodeMirror workspace file editing", () => {
       await expect(
         page
           .locator('[data-testid^="workspace-pane-"]')
-          .getByTestId("workspace-tabs-row")
+          .getByTestId(WORKSPACE_TAB_STRIP)
           .filter({ visible: true }),
       ).toHaveCount(2);
 

@@ -1,21 +1,23 @@
-import {
-  Children,
-  lazy,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { lazy, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { withUnistyles } from "react-native-unistyles";
+import Plus from "lucide-react-native/icons/plus";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import Network from "lucide-react-native/icons/network";
+import FilePen from "lucide-react-native/icons/file-pen";
+import X from "lucide-react-native/icons/x";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ViewDraft, ViewScope, ViewSummary } from "@getpaseo/plugin/otto/architectural-views";
 import { Button } from "@/components/ui/button";
-import { FormTextInput } from "@/components/ui/form-field";
-import type { EditingTextInputHandle } from "@/components/ui/text-input";
+import { SearchField } from "@/components/ui/search-field";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Alert } from "@/components/ui/alert";
+import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { FeatureEmptyState, FeatureListRow, featureBrowserStyles } from "../ui/feature-browser";
+import { FeatureSplit } from "../ui/feature-split";
 import { useViewLibrary } from "./data";
 import { ViewChangeLease } from "./changes";
 import type { ViewTarget } from "./reader";
@@ -24,6 +26,13 @@ const CreateView = lazy(async () => ({ default: (await import("./create")).Creat
 import type { ViewDestination } from "./navigation";
 import { recoverableViewDrafts } from "./drafts";
 import { styles } from "./styles";
+const muted = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+const RefreshIcon = withUnistyles(RefreshCw);
+const ClearIcon = withUnistyles(X);
+
+export function LibraryMessage({ title, hint }: { title: string; hint: string }) {
+  return <FeatureEmptyState icon={Network} title={title} description={hint} />;
+}
 function targetFor(item: ViewDraft | ViewSummary): ViewTarget {
   return {
     identity: { viewId: item.viewId, origin: item.origin },
@@ -40,32 +49,106 @@ function LibraryRow({
   select(target: ViewTarget): void;
 }) {
   const press = useCallback(() => select(targetFor(item)), [select, item]);
+  const draft = "draftId" in item;
+  const location = item.origin.location === "repository" ? "Repository" : "Host";
+  const kind = item.diagramType[0]!.toUpperCase() + item.diagramType.slice(1);
+  let source: string | null = null;
+  if (item.sourceStatus === "stale") source = "Knowledge changed";
+  else if (item.sourceStatus !== "current") source = "Source status unknown";
+  const description = [source, kind, draft ? "Draft" : "Published", location]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <View style={styles.card}>
-      <Button variant={selected ? "secondary" : "ghost"} onPress={press} size="sm">
-        {item.title}
-      </Button>
-      <Text
-        style={styles.muted}
-      >{`${item.diagramType} · ${"draftId" in item ? "Draft" : "Published"} · ${item.origin.location}`}</Text>
-      {item.sourceStatus !== "current" ? (
-        <Text style={styles.muted}>{`Source ${item.sourceStatus}`}</Text>
+    <FeatureListRow
+      icon={draft ? FilePen : Network}
+      label={item.title}
+      description={description}
+      selected={selected}
+      onPress={press}
+    />
+  );
+}
+function LibraryToolbar({
+  leading,
+  reference,
+  compact,
+  creating,
+  detailOpen,
+  active,
+  refreshing,
+  clearReference,
+  refresh,
+  create,
+  close,
+}: {
+  leading?: ReactNode;
+  reference?: ViewDestination["reference"];
+  compact: boolean;
+  creating: boolean;
+  detailOpen: boolean;
+  active: boolean;
+  refreshing: boolean;
+  clearReference(): void;
+  refresh(): void;
+  create(): void;
+  close(): void;
+}) {
+  return (
+    <View style={featureBrowserStyles.toolbar}>
+      {compact && detailOpen ? (
+        <Button size="sm" variant="ghost" onPress={close} leftIcon={ChevronLeft}>
+          Views
+        </Button>
+      ) : null}
+      {leading ? <View style={styles.scope}>{leading}</View> : null}
+      {reference && !(compact && detailOpen) ? (
+        <View style={styles.reference}>
+          <Text style={styles.filterLabel} numberOfLines={1}>{`Linked to ${reference.id}`}</Text>
+          <ToolbarButton label="Clear source filter" compact onPress={clearReference}>
+            <ClearIcon size={ICON_SIZE.sm} uniProps={muted} />
+          </ToolbarButton>
+        </View>
+      ) : null}
+      {!compact || !detailOpen ? (
+        <View style={featureBrowserStyles.push}>
+          <ToolbarButton
+            label="Refresh"
+            compact={compact}
+            onPress={refresh}
+            disabled={!active || refreshing}
+          >
+            <RefreshIcon size={ICON_SIZE.sm} uniProps={muted} />
+          </ToolbarButton>
+          {!creating ? (
+            <Button size="sm" leftIcon={Plus} onPress={create} disabled={!active}>
+              New View
+            </Button>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
 }
+
+function libraryIsEmpty(library: ReturnType<typeof useViewLibrary>) {
+  const { data, error } = library;
+  return !!data && !error && !data.diagnostics.length && !data.views.length && !data.drafts.length;
+}
+
 export function ViewLibrary({
   scope,
   active,
   workspaceId,
   workspaces,
   destination,
+  leading,
 }: {
   scope: ViewScope;
   active: boolean;
   workspaceId: string;
   workspaces: { value: string; label: string }[];
   destination?: ViewDestination;
+  leading?: ReactNode;
 }) {
   const cache = useQueryClient();
   const [narrow, setNarrow] = useState(false);
@@ -86,9 +169,13 @@ export function ViewLibrary({
   );
   const [creating, setCreating] = useState(false),
     [query, setQuery] = useState(""),
-    [offset, setOffset] = useState(0);
-  const input = useRef<EditingTextInputHandle | null>(null);
+    [pages, setPages] = useState<number[]>([]);
+  // The server can end a page early to keep its metadata response bounded.
+  const offset = pages.at(-1) ?? 0;
+  const [reference, setReference] = useState(destination?.reference);
   useEffect(() => {
+    setReference(destination?.reference);
+    setPages([]);
     if (!destination) return;
     setSelected(
       destination.identity
@@ -100,7 +187,7 @@ export function ViewLibrary({
     );
     setCreating(false);
   }, [destination]);
-  const library = useViewLibrary(scope, active, destination?.reference, offset, query);
+  const library = useViewLibrary(scope, active, reference, offset, query);
   const select = useCallback((target: ViewTarget) => {
     setCreating(false);
     setSelected(target);
@@ -126,16 +213,16 @@ export function ViewLibrary({
   }, [cache, scope.hostId]);
   const search = useCallback((value: string) => {
     setQuery(value);
-    setOffset(0);
+    setPages([]);
   }, []);
-  const clear = useCallback(() => {
-    input.current?.replaceText("");
-    search("");
-  }, [search]);
-  const previous = useCallback(() => setOffset((value) => Math.max(0, value - 100)), []);
+  const clearReference = useCallback(() => {
+    setReference(undefined);
+    setPages([]);
+  }, []);
+  const previous = useCallback(() => setPages((values) => values.slice(0, -1)), []);
   const next = useCallback(() => {
-    if (library.data?.nextOffset !== null && library.data?.nextOffset !== undefined)
-      setOffset(library.data.nextOffset);
+    const page = library.data?.nextOffset;
+    if (page) setPages((values) => (values.at(-1) === page ? values : [...values, page]));
   }, [library.data]);
   const items = useMemo(
     () => [...(library.data?.views ?? []), ...(library.data?.drafts ?? [])],
@@ -152,6 +239,8 @@ export function ViewLibrary({
     <LibraryResults
       library={library}
       items={items}
+      query={query}
+      search={search}
       recovery={recovery}
       selected={selected}
       select={select}
@@ -164,7 +253,7 @@ export function ViewLibrary({
     <LibraryDetail
       creating={creating}
       scope={scope}
-      destination={destination}
+      reference={reference}
       active={active}
       created={created}
       close={close}
@@ -174,66 +263,65 @@ export function ViewLibrary({
       select={select}
     />
   );
+  const detailOpen = !!selected || creating;
+  const empty = !query && !offset && !recovery.length && libraryIsEmpty(library);
   return (
     <View style={styles.page} testID="architectural-view-library" onLayout={measure}>
-      <View style={styles.toolbar}>
-        <View style={styles.row}>
-          <View style={styles.search}>
-            <FormTextInput
-              ref={input}
-              initialValue=""
-              onChangeText={search}
-              accessibilityLabel="Search Views"
-              placeholder="Search Views"
-              size={compact ? "md" : "sm"}
-            />
-          </View>
-          <Button size="sm" variant="ghost" onPress={clear} disabled={!query}>
-            Clear
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onPress={refresh}
-            disabled={!active || library.isFetching}
-          >
-            Refresh
-          </Button>
-          <Button size="sm" onPress={create} disabled={!active}>
-            New View
-          </Button>
-          {compact && (selected || creating) ? (
-            <Button size="sm" variant="outline" onPress={close}>
-              Views
-            </Button>
-          ) : null}
-        </View>
-        {destination?.reference ? (
-          <Text
-            style={styles.muted}
-          >{`Linked to ${destination.reference.kind}: ${destination.reference.id}`}</Text>
-        ) : null}
-        {library.data?.origins.map((origin) => (
-          <ViewChangeLease
-            key={origin.storeKey}
-            hostId={scope.hostId}
-            projectId={library.data.projectId}
-            origin={origin}
-            active={active}
-          />
-        ))}
-      </View>
-      <LibraryLayout compact={compact} detailOpen={!!selected || creating}>
-        {rows}
-        {detail}
-      </LibraryLayout>
+      <LibraryToolbar
+        leading={leading}
+        reference={reference}
+        compact={compact}
+        creating={creating}
+        detailOpen={detailOpen}
+        active={active}
+        refreshing={library.isFetching}
+        clearReference={clearReference}
+        refresh={refresh}
+        create={create}
+        close={close}
+      />
+      {library.data?.origins.map((origin) => (
+        <ViewChangeLease
+          key={origin.storeKey}
+          hostId={scope.hostId}
+          projectId={library.data.projectId}
+          origin={origin}
+          active={active}
+        />
+      ))}
+      {empty && !detailOpen ? (
+        <EmptyLibrary linked={!!reference} />
+      ) : (
+        <FeatureSplit
+          name="architecture"
+          listVisible={!empty && (!compact || !detailOpen)}
+          detailVisible={!compact || detailOpen}
+        >
+          {rows}
+          {detail}
+        </FeatureSplit>
+      )}
     </View>
   );
 }
 
+function EmptyLibrary({ linked }: { linked: boolean }) {
+  return (
+    <LibraryMessage
+      title={linked ? "No linked Views" : "No Views yet"}
+      hint={
+        linked
+          ? "Create a draft from this Knowledge source or clear the filter to see the whole project."
+          : "Choose New View to turn project Knowledge into a diagram."
+      }
+    />
+  );
+}
 function LibraryResults({
   library,
   items,
+  query,
+  search,
   recovery,
   selected,
   select,
@@ -243,6 +331,8 @@ function LibraryResults({
 }: {
   library: ReturnType<typeof useViewLibrary>;
   items: Array<ViewDraft | ViewSummary>;
+  query: string;
+  search(value: string): void;
   recovery: ViewDraft[];
   selected: ViewTarget | null;
   select(target: ViewTarget): void;
@@ -250,59 +340,89 @@ function LibraryResults({
   previous(): void;
   next(): void;
 }) {
+  const { data } = library;
+  const paginated = offset > 0 || !!data?.nextOffset;
+  const drafts = data?.drafts.length ?? 0;
   return (
-    <View style={styles.content}>
-      {library.error ? <Alert variant="error" description={library.error.message} /> : null}
-      {!library.data && !library.error ? <Text style={styles.muted}>Loading Views...</Text> : null}
-      {library.data?.diagnostics.map((issue) => (
-        <Alert
-          key={`${issue.origin.storeKey}/${issue.viewId}`}
-          variant="warning"
-          description={`${issue.viewId}: ${issue.message}`}
+    <View style={featureBrowserStyles.fill} testID="architectural-view-list">
+      <View style={styles.search}>
+        <SearchField
+          value={query}
+          onChangeText={search}
+          placeholder="Search Views"
+          clearAccessibilityLabel="Clear View search"
+          fullWidth
+          clearOnEscape
+          focusOnClear
+          size="sm"
         />
-      ))}
-      {recovery.length ? (
-        <Text style={styles.muted}>Retained local drafts (copy or recover your edits)</Text>
-      ) : null}
-      {recovery.map((item) => (
-        <LibraryRow
-          key={`recovery/${item.origin.storeKey}/${item.draftId}`}
-          item={item}
-          selected={false}
-          select={select}
-        />
-      ))}
-      {items.map((item) => (
-        <LibraryRow
-          key={JSON.stringify(targetFor(item))}
-          item={item}
-          selected={!!selected && JSON.stringify(selected) === JSON.stringify(targetFor(item))}
-          select={select}
-        />
-      ))}
-      {library.data && !items.length ? (
-        <Text style={styles.muted}>No Views match this selection.</Text>
-      ) : null}
-      {library.data?.diagnosticsOmitted ? (
-        <Text
-          style={styles.muted}
-        >{`${library.data.diagnosticsOmitted} additional diagnostics remain on the owning host.`}</Text>
-      ) : null}
-      <View style={styles.row}>
-        <Button variant="outline" size="sm" onPress={previous} disabled={!offset}>
-          Previous
-        </Button>
-        <Button variant="outline" size="sm" onPress={next} disabled={!library.data?.nextOffset}>
-          Next
-        </Button>
+        {data && items.length ? (
+          <Text style={styles.summary}>
+            {`${paginated ? "This page · " : ""}${data.views.length} published · ${drafts} ${drafts === 1 ? "draft" : "drafts"}`}
+          </Text>
+        ) : null}
       </View>
+      <ScrollView
+        style={featureBrowserStyles.fill}
+        contentContainerStyle={styles.libraryContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {library.error ? <Alert variant="error" description={library.error.message} /> : null}
+        {!library.data && !library.error ? (
+          <LoadingSpinner color={styles.spinner.color} accessibilityLabel="Loading Views" />
+        ) : null}
+        {library.data?.diagnostics.map((issue) => (
+          <Alert
+            key={`${issue.origin.storeKey}/${issue.viewId}`}
+            variant="warning"
+            description={`${issue.viewId}: ${issue.message}`}
+          />
+        ))}
+        {recovery.length ? (
+          <Text style={styles.muted}>Retained local drafts (copy or recover your edits)</Text>
+        ) : null}
+        {recovery.map((item) => (
+          <LibraryRow
+            key={`recovery/${item.origin.storeKey}/${item.draftId}`}
+            item={item}
+            selected={false}
+            select={select}
+          />
+        ))}
+        {items.map((item) => (
+          <LibraryRow
+            key={JSON.stringify(targetFor(item))}
+            item={item}
+            selected={!!selected && JSON.stringify(selected) === JSON.stringify(targetFor(item))}
+            select={select}
+          />
+        ))}
+        {library.data && !items.length ? (
+          <Text style={styles.muted}>No Views match this selection.</Text>
+        ) : null}
+        {library.data?.diagnosticsOmitted ? (
+          <Text
+            style={styles.muted}
+          >{`${library.data.diagnosticsOmitted} additional diagnostics remain on the owning host.`}</Text>
+        ) : null}
+      </ScrollView>
+      {paginated ? (
+        <View style={styles.pagination}>
+          <Button variant="ghost" size="sm" onPress={previous} disabled={!offset}>
+            Previous
+          </Button>
+          <Button variant="ghost" size="sm" onPress={next} disabled={!data?.nextOffset}>
+            Next
+          </Button>
+        </View>
+      ) : null}
     </View>
   );
 }
 function LibraryDetail({
   creating,
   scope,
-  destination,
+  reference,
   active,
   created,
   close,
@@ -313,7 +433,7 @@ function LibraryDetail({
 }: {
   creating: boolean;
   scope: ViewScope;
-  destination?: ViewDestination;
+  reference?: ViewDestination["reference"];
   active: boolean;
   created(draft: ViewDraft): void;
   close(): void;
@@ -324,17 +444,13 @@ function LibraryDetail({
 }) {
   if (creating)
     return (
-      <ScrollView>
-        <View style={styles.content}>
-          <CreateView
-            scope={scope}
-            reference={destination?.reference}
-            active={active}
-            created={created}
-            close={close}
-          />
-        </View>
-      </ScrollView>
+      <CreateView
+        scope={scope}
+        reference={reference}
+        active={active}
+        created={created}
+        close={close}
+      />
     );
   if (selected)
     return (
@@ -350,30 +466,9 @@ function LibraryDetail({
       />
     );
   return (
-    <View style={styles.content}>
-      <Text style={styles.muted}>Choose a View or create a draft from Knowledge.</Text>
-    </View>
-  );
-}
-function LibraryLayout({
-  compact,
-  detailOpen,
-  children,
-}: {
-  compact: boolean;
-  detailOpen: boolean;
-  children: ReactNode;
-}) {
-  const [rows, detail] = Children.toArray(children);
-  // Keep the document and frame at the same React position across resizes.
-  return (
-    <View style={styles.columns}>
-      {!compact || !detailOpen ? (
-        <ScrollView style={compact ? styles.page : styles.list} testID="architectural-view-list">
-          {rows}
-        </ScrollView>
-      ) : null}
-      {!compact || detailOpen ? <View style={styles.page}>{detail}</View> : null}
-    </View>
+    <LibraryMessage
+      title="Select a View"
+      hint="Choose a diagram to explore it or open a draft to continue editing."
+    />
   );
 }

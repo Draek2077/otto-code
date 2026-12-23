@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { Text, View, ScrollView } from "react-native";
+import { featureBrowserStyles as browser } from "../ui/feature-browser";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import {
   createArtifact,
@@ -158,46 +159,58 @@ export function ArtifactCreate({
     }
   }, [owner, scope, close]);
   return (
-    <View style={styles.card} testID="artifact-create-form">
-      <Text style={styles.title}>New artifact</Text>
-      <ArtifactTextField
-        label="Artifact name"
-        value={state.name}
-        onChange={changeName}
-        disabled={state.busy}
-      />
-      <ArtifactTextField
-        label="Describe the artifact"
-        value={state.description}
-        onChange={changeDescription}
-        multiline
-        disabled={state.busy}
-      />
-      <ReviewModelPicker artificer="create" model={model} hostId={scope.hostId} active={active} />
-      {efforts.length > 1 || unavailable ? (
-        <CreationEffort
-          supported={supportsEffort}
-          options={efforts}
-          selected={effort}
-          value={state.thinkingOptionId}
-          disabled={disabled}
-          onChange={changeEffort}
+    <View style={styles.column} testID="artifact-create-form">
+      <ScrollView
+        style={styles.column}
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.title}>New artifact</Text>
+        <ArtifactTextField
+          label="Artifact name"
+          value={state.name}
+          onChange={changeName}
+          disabled={state.busy}
         />
-      ) : null}
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {state.created ? (
-        <Text
-          style={styles.muted}
-        >{`Created artifact: ${state.created.id}. Find it in the library.`}</Text>
-      ) : null}
-      <View style={styles.actions}>
-        <Button disabled={disabled || unavailable} loading={state.busy} onPress={submit}>
+        <ArtifactTextField
+          label="Describe the artifact"
+          value={state.description}
+          onChange={changeDescription}
+          multiline
+          disabled={state.busy}
+        />
+        <ReviewModelPicker artificer="create" model={model} hostId={scope.hostId} active={active} />
+        {efforts.length > 1 || unavailable ? (
+          <CreationEffort
+            supported={supportsEffort}
+            options={efforts}
+            selected={effort}
+            value={state.thinkingOptionId}
+            disabled={disabled}
+            onChange={changeEffort}
+          />
+        ) : null}
+        {state.error ? <Alert variant="error" description={state.error} /> : null}
+        {state.created ? (
+          <Text
+            style={styles.muted}
+          >{`Created artifact: ${state.created.id}. Find it in the library.`}</Text>
+        ) : null}
+      </ScrollView>
+      <View style={browser.toolbar}>
+        <Button
+          size="sm"
+          variant="default"
+          disabled={disabled || unavailable}
+          loading={state.busy}
+          onPress={submit}
+        >
           Create artifact
         </Button>
-        <Button variant="outline" disabled={state.busy} onPress={close}>
+        <Button size="sm" variant="outline" disabled={state.busy} onPress={close}>
           Keep draft and close
         </Button>
-        <Button variant="ghost" disabled={state.busy} onPress={discard}>
+        <Button size="sm" variant="ghost" disabled={state.busy} onPress={discard}>
           Discard draft
         </Button>
       </View>

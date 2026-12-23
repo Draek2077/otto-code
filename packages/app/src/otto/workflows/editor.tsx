@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import type {
   WorkflowEntry,
   WorkflowAuthoredDocument,
@@ -13,6 +13,14 @@ import {
 } from "@getpaseo/plugin/otto/workflows";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { WorkflowDraft, type WorkflowDraftState } from "./draft";
 import { DraftField, DraftToggle, DraftJson } from "./draft-fields";
@@ -25,7 +33,7 @@ import { DraftSeat } from "./seat-picker";
 import { TemplatePreview } from "./template-preview";
 function AiEditor({ model }: { model: WorkflowDraft }) {
   return (
-    <View style={styles.content}>
+    <View style={styles.contentGap}>
       <DraftField model={model} path="value.title" label="Workflow name" />
       <DraftField model={model} path="value.description" label="Description" multiline />
       <DraftField model={model} path="value.prompt" label="Task for the conductor" multiline />
@@ -39,7 +47,7 @@ function AiEditor({ model }: { model: WorkflowDraft }) {
 }
 function TemplateEditor({ model }: { model: WorkflowDraft }) {
   return (
-    <View style={styles.content}>
+    <View style={styles.contentGap}>
       <DraftField model={model} path="value.name" label="Template name" />
       <DraftField model={model} path="value.description" label="Description" />
       <DraftToggle model={model} path="value.snippet" label="Reusable include snippet" />
@@ -151,7 +159,7 @@ export function WorkflowEditor({
   const graphProblems =
     state.document.kind === "graph" ? validateOrchestrationGraph(state.document.value) : [];
   return (
-    <View style={styles.content}>
+    <View style={styles.column}>
       <EditorToolbar
         state={state}
         active={active}
@@ -163,60 +171,67 @@ export function WorkflowEditor({
         download={download}
         remove={remove}
       />
-      {state.origin ? (
-        <Text
-          style={styles.muted}
-        >{`${state.origin.ref.location} · ${state.origin.ref.storeKey ?? "project store"} · ${state.origin.revision.slice(0, 12)}`}</Text>
-      ) : (
-        <Text style={styles.muted}>
-          Unsaved document. Saving uses the selected project Workflow store.
-        </Text>
-      )}
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {message ? <Alert description={message} /> : null}
-      {graphProblems.length ? (
-        <Alert variant="warning" description={graphProblems.join("\n")} />
-      ) : null}
-      <DraftField model={model} path="value.id" label="Document ID" />
-      {state.document.kind === "ai" ? (
-        <View>
-          <AiEditor model={model} />
-          {(["conductor", "worker", "judge"] as const).map((role) => (
-            <DraftSeat key={role} role={role} model={model} active={active} />
-          ))}
-          <DraftField model={model} path="value.limits.maxAgents" label="Maximum agents" number />
-          <DraftField
-            model={model}
-            path="value.limits.maxConcurrency"
-            label="Concurrent Workflow turns"
-            number
-          />
-          <DraftField
-            model={model}
-            path="value.limits.maxLoopAttempts"
-            label="Quality-loop attempts"
-            number
-          />
-          <DraftField
-            model={model}
-            path="value.limits.timeoutMinutes"
-            label="Execution timeout in minutes"
-            number
-          />
-        </View>
-      ) : null}
-      {state.document.kind === "template" ? (
-        <View>
-          <TemplateEditor model={model} />
-          <TemplatePreview draft={model} active={active} />
-        </View>
-      ) : null}
-      {state.document.kind === "graph" ? (
-        <GraphDocument model={model} active={active} templates={templates} />
-      ) : null}
-      {state.origin ? (
-        <Recovery reference={state.origin.ref} active={active} changed={saved} />
-      ) : null}
+      <ScrollView
+        style={styles.column}
+        testID="workflow-editor-body"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={state.document.kind === "graph" ? styles.content : styles.settings}
+      >
+        {state.origin ? (
+          <Text
+            style={styles.muted}
+          >{`${state.origin.ref.location} · ${state.origin.ref.storeKey ?? "project store"} · ${state.origin.revision.slice(0, 12)}`}</Text>
+        ) : (
+          <Text style={styles.muted}>
+            Unsaved document. Saving uses the selected project Workflow store.
+          </Text>
+        )}
+        {state.error ? <Alert variant="error" description={state.error} /> : null}
+        {message ? <Alert description={message} /> : null}
+        {graphProblems.length ? (
+          <Alert variant="warning" description={graphProblems.join("\n")} />
+        ) : null}
+        <DraftField model={model} path="value.id" label="Document ID" />
+        {state.document.kind === "ai" ? (
+          <View style={styles.contentGap}>
+            <AiEditor model={model} />
+            {(["conductor", "worker", "judge"] as const).map((role) => (
+              <DraftSeat key={role} role={role} model={model} active={active} />
+            ))}
+            <DraftField model={model} path="value.limits.maxAgents" label="Maximum agents" number />
+            <DraftField
+              model={model}
+              path="value.limits.maxConcurrency"
+              label="Concurrent Workflow turns"
+              number
+            />
+            <DraftField
+              model={model}
+              path="value.limits.maxLoopAttempts"
+              label="Quality-loop attempts"
+              number
+            />
+            <DraftField
+              model={model}
+              path="value.limits.timeoutMinutes"
+              label="Execution timeout in minutes"
+              number
+            />
+          </View>
+        ) : null}
+        {state.document.kind === "template" ? (
+          <View style={styles.contentGap}>
+            <TemplateEditor model={model} />
+            <TemplatePreview draft={model} active={active} />
+          </View>
+        ) : null}
+        {state.document.kind === "graph" ? (
+          <GraphDocument model={model} active={active} templates={templates} />
+        ) : null}
+        {state.origin ? (
+          <Recovery reference={state.origin.ref} active={active} changed={saved} />
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
@@ -230,7 +245,7 @@ function GraphDocument({
   templates: PromptTemplate[];
 }) {
   return (
-    <View>
+    <View style={styles.contentGap}>
       <DraftField model={model} path="value.name" label="Graph name" />
       <DraftField model={model} path="value.description" label="Description" multiline />
       <GraphEditor model={model} active={active} templates={templates} />
@@ -269,39 +284,58 @@ function EditorToolbar({
   download(): void;
   remove(): void;
 }) {
+  const labels = { ai: "AI workflow", graph: "Graph", template: "Template" };
   return (
-    <View style={styles.actions}>
-      <Button onPress={save} disabled={!active || state.busy || state.blocked || !state.dirty}>
+    <View style={styles.paneToolbar} testID="workflow-editor-actions">
+      <Text numberOfLines={1} style={styles.paneTitle}>
+        {labels[state.document.kind]}
+      </Text>
+      <Button
+        size="sm"
+        onPress={save}
+        disabled={!active || state.busy || state.blocked || !state.dirty}
+      >
         Save
       </Button>
-      <Button variant="outline" onPress={validate} disabled={!active || state.busy}>
+      <Button variant="outline" size="sm" onPress={validate} disabled={!active || state.busy}>
         Validate
       </Button>
-      <Button
-        variant="outline"
-        onPress={start}
-        disabled={
-          !active ||
-          state.busy ||
-          state.dirty ||
-          !state.origin ||
-          state.document.kind === "template"
-        }
-      >
-        Run
-      </Button>
-      <Button variant="outline" onPress={duplicate} disabled={state.busy}>
-        Copy
-      </Button>
-      <Button variant="ghost" onPress={reload} disabled={!active || state.busy || !state.origin}>
-        Reload saved
-      </Button>
-      <Button variant="ghost" onPress={download} disabled={!active || !state.origin}>
-        Export
-      </Button>
-      <Button variant="ghost" onPress={remove} disabled={!active || !state.origin || state.busy}>
-        Delete
-      </Button>
+      {state.document.kind !== "template" ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onPress={start}
+          disabled={!active || state.busy || state.dirty || !state.origin}
+        >
+          Run
+        </Button>
+      ) : null}
+      <DropdownMenu>
+        <ToolbarButton label="More workflow actions" kind="menu">
+          <Ellipsis size={16} color={styles.text.color} />
+        </ToolbarButton>
+        <DropdownMenuContent side="bottom" align="end" width={204} sheetTitle="Document actions">
+          <DropdownMenuItem onSelect={duplicate} disabled={state.busy}>
+            Copy
+          </DropdownMenuItem>
+          {state.origin ? (
+            <DropdownMenuItem onSelect={reload} disabled={!active || state.busy}>
+              Reload saved
+            </DropdownMenuItem>
+          ) : null}
+          {state.origin ? (
+            <DropdownMenuItem onSelect={download} disabled={!active}>
+              Export
+            </DropdownMenuItem>
+          ) : null}
+          {state.origin ? <DropdownMenuSeparator /> : null}
+          {state.origin ? (
+            <DropdownMenuItem onSelect={remove} disabled={!active || state.busy} destructive>
+              Delete
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </View>
   );
 }

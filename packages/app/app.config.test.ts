@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Load the copies the Expo CLI uses for prebuild, not older hoisted ones.
 const requireFromExpo = createRequire(require.resolve("expo/package.json"));
@@ -14,16 +14,27 @@ interface ManifestEntry {
 }
 
 const originalFdroidFlag = process.env.PASEO_FDROID_BUILD;
+const directoryLinkType = process.platform === "win32" ? "junction" : "dir";
 
 async function resolveAndroidMods() {
-  const { exp } = await getPrebuildConfigAsync(__dirname, { platforms: ["android"] });
-  await compileModsAsync(exp, {
-    projectRoot: __dirname,
-    introspect: true,
-    platforms: ["android"],
-    assertMissingModProviders: false,
-  });
-  return exp._internal.modResults.android;
+  // CI generates a fresh native project. Local prebuilds may still have
+  // manifest entries from an earlier release or a different app identity.
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = await mkdtemp(join(tmpdir(), "otto-android-config-"));
+  try {
+    const { exp } = await getPrebuildConfigAsync(__dirname, { platforms: ["android"] });
+    await compileModsAsync(exp, {
+      projectRoot: root,
+      introspect: true,
+      platforms: ["android"],
+      assertMissingModProviders: false,
+    });
+    return exp._internal.modResults.android;
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 interface StyleItem {
@@ -37,17 +48,66 @@ interface StyleGroup {
 }
 
 async function resolveAndroidAppThemeItems(): Promise<Record<string, string>> {
-  const { exp } = await getPrebuildConfigAsync(__dirname, { platforms: ["android"] });
-  await compileModsAsync(exp, {
-    projectRoot: __dirname,
-    introspect: true,
-    platforms: ["android"],
-    assertMissingModProviders: false,
-  });
-  const styles: StyleGroup[] = exp._internal.modResults.android.styles.resources.style;
+  const styles: StyleGroup[] = (await resolveAndroidMods()).styles.resources.style;
   const appTheme = styles.find((style) => style.$.name === "AppTheme");
   return Object.fromEntries((appTheme?.item ?? []).map((item) => [item.$.name, item._]));
 }
+
+// OTTO(identity): the signed test APK must never replace Otto or claim its links.
+describe("Otto Android app identities", () => {
+  const appConfig = require("./app.config.js");
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the standalone Development APK separate and enables QR pairing", () => {
+    vi.stubEnv("APP_VARIANT", "development-apk");
+    vi.stubEnv("PASEO_FDROID_BUILD", "0");
+    vi.stubEnv("GOOGLE_SERVICES_FILE_PROD", "production.json");
+    vi.stubEnv("GOOGLE_SERVICES_FILE_DEBUG", "debug.json");
+    const app = appConfig({ config: { version: "0.10.0" } });
+    expect(app).toMatchObject({
+      name: "Otto Development",
+      scheme: "otto-development",
+      version: "0.10.0",
+      android: { package: "me.ottocode.mobile.development", versionCode: 10000 },
+      extra: { fdroidBuild: false },
+    });
+    expect(app.android.googleServicesFile).toBeUndefined();
+    expect(app.android.permissions).toContain("android.permission.CAMERA");
+    expect(app.plugins).toContainEqual(["expo-camera", expect.any(Object)]);
+  });
+
+  it.each([
+    ["production", "Otto", "me.ottocode.mobile"],
+    ["development", "Otto Debug", "me.ottocode.mobile.debug"],
+  ])("preserves the %s install identity", (variant, name, packageId) => {
+    vi.stubEnv("APP_VARIANT", variant);
+    expect(appConfig()).toMatchObject({ name, scheme: "otto", android: { package: packageId } });
+  });
+
+  it("rejects F-Droid camera stubs for the standalone Development APK", () => {
+    vi.stubEnv("APP_VARIANT", "development-apk");
+    vi.stubEnv("PASEO_FDROID_BUILD", "1");
+    expect(() => appConfig()).toThrow(/development-apk.*PASEO_FDROID_BUILD/);
+  });
+
+  it("registers an independent Android URI scheme for the standalone APK", async () => {
+    vi.stubEnv("APP_VARIANT", "development-apk");
+    vi.stubEnv("PASEO_FDROID_BUILD", "0");
+    const manifest = (await resolveAndroidMods()).manifest.manifest;
+    const mainActivity = manifest.application[0].activity.find(
+      (entry: ManifestEntry) => entry.$["android:name"] === ".MainActivity",
+    );
+    const schemes = mainActivity["intent-filter"]
+      .flatMap((filter: { data?: ManifestEntry[] }) => filter.data ?? [])
+      .map((entry: ManifestEntry) => entry.$["android:scheme"]);
+    expect(schemes).toContain("otto-development");
+    expect(schemes).not.toContain("otto");
+    expect(schemes).not.toContain("exp+otto-code-mobile");
+  }, 30_000);
+});
 
 describe("Android app config", () => {
   afterEach(() => {
@@ -116,13 +176,16 @@ it("follows system rotation on Android", async () => {
   expect(activity.$["android:screenOrientation"]).toBe("unspecified");
 }, 30_000);
 
-it("allows all orientations on iPhone and iPad", async () => {
+it("keeps Otto portrait on iPhone and respects Expo's iPad multitasking requirements", async () => {
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const root = await mkdtemp(join(tmpdir(), "paseo-ios-config-"));
   try {
     const { exp } = await getPrebuildConfigAsync(__dirname, { platforms: ["ios"] });
+    expect(exp.ios.infoPlist["UISupportedInterfaceOrientations~ipad"]).toEqual([
+      "UIInterfaceOrientationPortrait",
+    ]);
     await compileModsAsync(exp, {
       projectRoot: root,
       introspect: true,
@@ -130,14 +193,14 @@ it("allows all orientations on iPhone and iPad", async () => {
       assertMissingModProviders: false,
     });
     const plist = exp._internal.modResults.ios.infoPlist;
-    const orientations = [
+    expect(plist.UISupportedInterfaceOrientations).toEqual(["UIInterfaceOrientationPortrait"]);
+    // Expo expands the configured iPad orientation list when multitasking is enabled.
+    expect(plist["UISupportedInterfaceOrientations~ipad"]).toEqual([
       "UIInterfaceOrientationPortrait",
       "UIInterfaceOrientationPortraitUpsideDown",
       "UIInterfaceOrientationLandscapeLeft",
       "UIInterfaceOrientationLandscapeRight",
-    ];
-    expect(plist.UISupportedInterfaceOrientations).toEqual(orientations);
-    expect(plist["UISupportedInterfaceOrientations~ipad"]).toEqual(orientations);
+    ]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -251,7 +314,7 @@ describe("Android Bold text opt-out", () => {
 });
 
 describe("app icons", () => {
-  it("copies the iOS Icon Composer bundle during prebuild", async () => {
+  it("generates the iOS app icon from the installed Otto artwork", async () => {
     const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } =
       await import("node:fs");
     const { tmpdir } = await import("node:os");
@@ -259,16 +322,16 @@ describe("app icons", () => {
     const prevCwd = process.cwd();
     const root = mkdtempSync(join(tmpdir(), "paseo-ios-icons-"));
     try {
-      symlinkSync(resolve(__dirname, "assets"), join(root, "assets"));
-      mkdirSync(join(root, "ios/Paseo.xcodeproj"), { recursive: true });
-      mkdirSync(join(root, "ios/Paseo"), { recursive: true });
-      writeFileSync(join(root, "ios/Paseo/AppDelegate.swift"), "import Expo\n");
-      writeFileSync(join(root, "ios/Paseo/Paseo-Bridging-Header.h"), "");
+      symlinkSync(resolve(__dirname, "assets"), join(root, "assets"), directoryLinkType);
+      mkdirSync(join(root, "ios/Otto.xcodeproj"), { recursive: true });
+      mkdirSync(join(root, "ios/Otto"), { recursive: true });
+      writeFileSync(join(root, "ios/Otto/AppDelegate.swift"), "import Expo\n");
+      writeFileSync(join(root, "ios/Otto/Otto-Bridging-Header.h"), "");
       writeFileSync(join(root, "ios/Podfile"), "");
       writeFileSync(join(root, "ios/Podfile.properties.json"), "{}");
 
       const { exp } = await getPrebuildConfigAsync(__dirname, { platforms: ["ios"] });
-      expect(exp.ios?.icon).toBe("./assets/images/Paseo.icon");
+      expect(exp.ios?.icon).toBe("./assets/images/icon.png");
       expect(exp.icon).toBe("./assets/images/icon.png");
       exp.mods = { ios: { dangerous: exp.mods.ios.dangerous } };
       process.chdir(root);
@@ -278,11 +341,11 @@ describe("app icons", () => {
         assertMissingModProviders: false,
       });
 
-      const copiedBundle = join(root, "ios/Paseo/Paseo.icon");
-      const iconJson = JSON.parse(readFileSync(join(copiedBundle, "icon.json"), "utf8"));
-      const layer = iconJson.groups?.[0]?.layers?.[0]?.["image-name"];
-      expect(layer).toBe("butterfly.svg");
-      expect(existsSync(join(copiedBundle, "Assets", layer))).toBe(true);
+      const iconSet = join(root, "ios/Otto/Images.xcassets/AppIcon.appiconset");
+      const iconJson = JSON.parse(readFileSync(join(iconSet, "Contents.json"), "utf8"));
+      const image = iconJson.images.find((entry: { size: string }) => entry.size === "1024x1024");
+      expect(image.filename).toMatch(/\.png$/);
+      expect(existsSync(join(iconSet, image.filename))).toBe(true);
       expect(existsSync(resolve(__dirname, exp.icon as string))).toBe(true);
     } finally {
       process.chdir(prevCwd);
@@ -290,7 +353,7 @@ describe("app icons", () => {
     }
   }, 30_000);
 
-  it("generates Android adaptive foreground, monochrome, and background icon resources during prebuild", async () => {
+  it("generates the Otto Android adaptive icon without the upstream monochrome layer", async () => {
     const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } =
       await import("node:fs");
     const { tmpdir } = await import("node:os");
@@ -298,7 +361,7 @@ describe("app icons", () => {
     const prevCwd = process.cwd();
     const root = mkdtempSync(join(tmpdir(), "paseo-android-icons-"));
     try {
-      symlinkSync(resolve(__dirname, "assets"), join(root, "assets"));
+      symlinkSync(resolve(__dirname, "assets"), join(root, "assets"), directoryLinkType);
       mkdirSync(join(root, "android/app/src/main/res/values"), { recursive: true });
       mkdirSync(join(root, "android/app/src/main/java/sh/paseo"), { recursive: true });
       writeFileSync(
@@ -333,11 +396,11 @@ describe("app icons", () => {
         const xml = readFileSync(join(resDir, "mipmap-anydpi-v26", file), "utf8");
         expect(xml).toContain('<background android:drawable="@color/iconBackground"/>');
         expect(xml).toContain('<foreground android:drawable="@mipmap/ic_launcher_foreground"/>');
-        expect(xml).toContain('<monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>');
+        expect(xml).not.toContain("<monochrome");
       }
 
       expect(existsSync(join(resDir, "mipmap-xxxhdpi/ic_launcher_foreground.webp"))).toBe(true);
-      expect(existsSync(join(resDir, "mipmap-xxxhdpi/ic_launcher_monochrome.webp"))).toBe(true);
+      expect(existsSync(join(resDir, "mipmap-xxxhdpi/ic_launcher_monochrome.webp"))).toBe(false);
     } finally {
       process.chdir(prevCwd);
       rmSync(root, { recursive: true, force: true });
@@ -410,13 +473,16 @@ describe("F-Droid shared-root Android autolinking", () => {
     mkdirSync(join(androidDir, "app/src/main/res/values"), { recursive: true });
     mkdirSync(join(androidDir, "app/src/main/java/sh/paseo"), { recursive: true });
 
-    symlinkSync(resolve(__dirname, "../../node_modules"), join(workspaceRoot, "node_modules"));
-    symlinkSync(resolve(__dirname, "node_modules"), join(appDir, "node_modules"));
-    symlinkSync(resolve(__dirname, "modules"), join(appDir, "modules"));
-    symlinkSync(resolve(__dirname, "assets"), join(appDir, "assets"));
-    symlinkSync(resolve(__dirname, "plugins"), join(appDir, "plugins"));
-    symlinkSync(resolve(__dirname, "app.config.js"), join(appDir, "app.config.js"));
     symlinkSync(
+      resolve(__dirname, "../../node_modules"),
+      join(workspaceRoot, "node_modules"),
+      directoryLinkType,
+    );
+    for (const directory of ["node_modules", "modules", "assets", "plugins"]) {
+      symlinkSync(resolve(__dirname, directory), join(appDir, directory), directoryLinkType);
+    }
+    copyFileSync(resolve(__dirname, "app.config.js"), join(appDir, "app.config.js"));
+    copyFileSync(
       resolve(__dirname, "native-release-version.js"),
       join(appDir, "native-release-version.js"),
     );

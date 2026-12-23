@@ -291,6 +291,18 @@ it.each([false, true])("offers global search at Settings entry (compact %s)", (c
   expect(sidebar.queryByLabelText("Search settings")).not.toBeNull();
 });
 
+it.each([false, true])(
+  "finds the default tab orientation on compact and wide screens (compact %s)",
+  (compact) => {
+    f.compact = compact;
+    if (compact) render(<SettingsIndexRoute />);
+    else render(<SettingsSectionRoute />);
+    search("vertical tabs");
+    expect(results().getByText("Default tab orientation")).toBeDefined();
+    search("horizontal tabs");
+    expect(results().getByText("Default tab orientation")).toBeDefined();
+  },
+);
 it("honors the release setting parameter on the canonical language label", () => {
   f.params = { section: "general", setting: "app-general-general-language" };
   render(<SettingsSectionRoute />);

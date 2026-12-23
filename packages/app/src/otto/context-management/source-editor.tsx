@@ -6,7 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { View, type TextStyle } from "react-native";
+import { featureBrowserStyles } from "../ui/feature-browser";
+import { ScrollView, View, type TextStyle } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
@@ -153,33 +154,37 @@ export function ContextSourceEditor({
   );
   const disabled = !active || state.reading || state.writing || writeState.busy;
   return (
-    <SettingsSection
-      title={state.file?.label ?? "Current source"}
-      info="Current file on the owning host, separate from captured prompt text."
-    >
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {state.reading ? <SettingsRow label="Reading current source..." /> : null}
-      {state.file ? (
-        <>
-          {state.file.readOnlyReason ? (
-            <Alert variant="info" description={state.file.readOnlyReason} />
+    <>
+      <ScrollView style={styles.page} contentContainerStyle={styles.readingBody}>
+        <SettingsSection
+          title={state.file?.label ?? "Current source"}
+          info="Current file on the owning host, separate from captured prompt text."
+        >
+          {state.error ? <Alert variant="error" description={state.error} /> : null}
+          {state.reading ? <SettingsRow label="Reading current source..." /> : null}
+          {state.file ? (
+            <>
+              {state.file.readOnlyReason ? (
+                <Alert variant="info" description={state.file.readOnlyReason} />
+              ) : null}
+              {selection.findingId && !focus ? (
+                <Alert
+                  variant="info"
+                  description="The finding's source revision differs from this current file. Its old line range was not selected."
+                />
+              ) : null}
+              <ThemedSourceInput
+                key={state.inputVersion}
+                model={model}
+                disabled={disabled || !state.file.writable}
+                focus={focus}
+                uniProps={sourceInputStyle}
+              />
+            </>
           ) : null}
-          {selection.findingId && !focus ? (
-            <Alert
-              variant="info"
-              description="The finding's source revision differs from this current file. Its old line range was not selected."
-            />
-          ) : null}
-          <ThemedSourceInput
-            key={state.inputVersion}
-            model={model}
-            disabled={disabled || !state.file.writable}
-            focus={focus}
-            uniProps={sourceInputStyle}
-          />
-        </>
-      ) : null}
-      <View style={styles.actions}>
+        </SettingsSection>
+      </ScrollView>
+      <View style={featureBrowserStyles.toolbar}>
         <Button
           variant="default"
           size="sm"
@@ -192,6 +197,6 @@ export function ContextSourceEditor({
           Reload current source
         </Button>
       </View>
-    </SettingsSection>
+    </>
   );
 }

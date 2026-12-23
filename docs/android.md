@@ -2,19 +2,23 @@
 
 ## App variants
 
-Controlled by `APP_VARIANT` and `PASEO_ANDROID_NIGHTLY` in `packages/app/app.config.js` (vanilla Expo, no custom Gradle plugin):
+<!-- OTTO(android): development installs coexist with stable Otto. -->
 
-| Variant       | App name      | Package ID         | Firebase config secret         |
-| ------------- | ------------- | ------------------ | ------------------------------ |
-| `production`  | Paseo         | `sh.paseo`         | `GOOGLE_SERVICES_FILE_PROD`    |
-| `development` | Paseo Debug   | `sh.paseo.debug`   | `GOOGLE_SERVICES_FILE_DEBUG`   |
-| `nightly`     | Paseo Nightly | `sh.paseo.nightly` | `GOOGLE_SERVICES_FILE_NIGHTLY` |
+`APP_VARIANT` in `packages/app/app.config.js` selects the Android app.
 
-Set `PASEO_ANDROID_NIGHTLY=1` (as the `nightly-apk` EAS profile does) for the side-by-side Nightly build.
+| Variant           | Name on device   | Package ID                       | Use                        |
+| ----------------- | ---------------- | -------------------------------- | -------------------------- |
+| `production`      | Otto             | `me.ottocode.mobile`             | Stable and beta releases   |
+| `development`     | Otto Debug       | `me.ottocode.mobile.debug`       | Metro development client   |
+| `development-apk` | Otto Development | `me.ottocode.mobile.development` | Standalone signed test APK |
 
-EAS profiles: `development`, `production`, `production-apk`, and `nightly-apk` in `packages/app/eas.json`.
+## Test a main build on a phone
 
-`development` uses Android `debug`.
+Run **Otto Android Development** in GitHub Actions on `main`. The workflow builds a standalone APK with bundled JavaScript, verifies the package and signing certificate, and uploads the APK and SHA256SUMS for 14 days. It does not publish a release or submit to Play. The workflow stamps 0.10.0 into the runner copy of the app manifest. The commit ID in the artifact identifies the exact build. Use `[build only]` in the main push commit message to run the builds without deploying the website, editing release notes or pushing a generated Nix commit.
+
+Download and extract the artifact. Install **Otto Development** alongside Otto. This app has its own device storage and does not import the existing phone pairing. It includes the camera for QR pairing. Production Firebase credentials are omitted.
+
+Start the development desktop with `npm run dev:win:desktop` in a fresh shell without home or daemon overrides. Check the printed home and port before pairing. The development desktop normally uses `packages/desktop/.dev/otto-home` on port 6788. Keep the installed desktop on its existing home and port. In the development desktop's pairing screen, enable relay if prompted. In **Otto Development**, use **Scan QR code** or **Paste pairing link**. Keep pairing links private. Verify the connection on mobile data with Wi-Fi off, then reopen the app and check that the same host reconnects.
 
 ## Version codes
 

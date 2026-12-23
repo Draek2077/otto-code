@@ -40,8 +40,10 @@ async function startFrameGeometryRecorder(page: Page): Promise<void> {
       const explorer = document.querySelector<HTMLElement>(
         '[data-testid="workspace-explorer-sidebar"]',
       );
-      const tabRail =
-        mainPane?.querySelector<HTMLElement>('[data-testid="workspace-tabs-row"]') ?? null;
+      // OTTO(workspace-tabs): Both orientations share the desktop header rules.
+      const tabStrips = mainPane?.querySelectorAll<HTMLElement>(
+        '[data-testid="workspace-tabs-row"], [data-testid="workspace-tabs-rail"]',
+      );
       const leadingPosition = leadingSlot ? getComputedStyle(leadingSlot).position : null;
 
       samples.push({
@@ -50,7 +52,7 @@ async function startFrameGeometryRecorder(page: Page): Promise<void> {
         leadingWidth: leadingPosition === "relative" ? roundedWidth(leadingSlot) : 0,
         mainWidth: roundedWidth(mainPane),
         explorerWidth: Math.max(0, roundedWidth(explorer)),
-        desktopTabRailVisible: isElementVisible(tabRail),
+        desktopTabRailVisible: Array.from(tabStrips ?? []).some(isElementVisible),
       });
       if (active) {
         requestAnimationFrame(capture);

@@ -1,15 +1,22 @@
 import type { ContextEdgeEdit, ContextEdgeEditState } from "./edge-edit";
-import React, { useCallback, useMemo, useState } from "react";
-import { View } from "react-native";
+import React, { useCallback, useMemo, useState, type ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { IndependentContextTree } from "./layout";
+import FileText from "lucide-react-native/icons/file-text";
+import Link from "lucide-react-native/icons/link";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { PressRow } from "@/components/ui/press-row";
+import Bot from "lucide-react-native/icons/bot";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { FeatureListRow } from "../ui/feature-browser";
 import { useRpc } from "@getpaseo/plugin/client";
 import {
   changeContextEdge,
-  type ContextCategory,
   type ContextReport,
   type ContextSelection,
 } from "@getpaseo/plugin/otto/context-management";
-import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
-import { Button } from "@/components/ui/button";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import { Alert } from "@/components/ui/alert";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { styles } from "./styles";
@@ -18,14 +25,6 @@ import { ContextIssues } from "./issues";
 import { useContextEditOrigin } from "./use-edit-origin";
 import type { ContextSourceSelection } from "./selection";
 
-const categoryNames: Record<ContextCategory, string> = {
-  context_files: "Instruction files",
-  memory_index: "Memory index",
-  skills_roster: "Skills roster",
-  mcp_tools: "Tool schemas",
-  otto_injected: "Other Otto input",
-  system_prompt: "Remaining system text",
-};
 interface TreeProps {
   report: ContextReport;
   scope: ContextSelection;
@@ -35,49 +34,17 @@ interface TreeProps {
   onSelect(value: ContextSourceSelection): void;
   onChanged(): void;
 }
-function CategoryRow({
-  row,
-  onSelect,
-  disabled,
-}: {
-  row: ContextReport["categories"][number];
-  onSelect(value: ContextSourceSelection): void;
-  disabled: boolean;
-}) {
-  const select = useCallback(
-    () => onSelect({ nodeId: null, category: row.category }),
-    [onSelect, row.category],
-  );
-  return (
-    <SettingsRow
-      label={categoryNames[row.category]}
-      hint={`${row.estimatedTokens === null ? "Not visible" : `${row.estimatedTokens.toLocaleString()} estimated tokens`} · ${row.explanation}`}
-    >
-      <Button
-        variant="outline"
-        size="sm"
-        onPress={select}
-        disabled={disabled || row.visibility === "not_visible"}
-      >
-        Inspect
-      </Button>
-    </SettingsRow>
-  );
-}
-function edgeHint(edge: ContextReport["edges"][number]): string {
-  if (edge.editable === false)
-    return "Read-only dependency · this provider's load mode cannot be rewritten here.";
-  return edge.kind === "import" ? "Always load" : "Link only · not fixed prompt weight";
-}
 function EdgeRow({
   edge,
+  onSelect,
+  selectedId,
   report,
   scope,
   active,
   onChanged,
   writeModel,
   writeState,
-}: { edge: ContextReport["edges"][number] } & Omit<TreeProps, "onSelect">) {
+}: { edge: ContextReport["edges"][number]; selectedId?: string | null } & TreeProps) {
   const mutate = useRpc(changeContextEdge);
   const captureOrigin = useContextEditOrigin(active);
   const change = useCallback(
@@ -107,22 +74,34 @@ function EdgeRow({
       ),
     [captureOrigin, edge.id, edge.kind, writeModel, mutate, onChanged, report.revision, scope],
   );
+  const select = useCallback(() => {
+    if (edge.to) onSelect({ nodeId: edge.to, category: null });
+  }, [edge.to, onSelect]);
+  const mode = edge.kind === "import" ? "Always load" : "Link only";
   return (
     <View>
-      <SettingsRow label={edge.target} hint={edgeHint(edge)}>
-        <Button
-          variant="outline"
-          size="sm"
-          onPress={change}
-          disabled={
-            !active || writeState.busy || writeState.blocked || !edge.to || edge.editable === false
-          }
-        >
-          {writeState.busy && writeState.operationId === edge.id
-            ? "Reviewing..."
-            : "Change load mode"}
-        </Button>
-      </SettingsRow>
+      <View style={styles.dependency}>
+        <View style={styles.flex}>
+          <FeatureListRow
+            icon={edge.kind === "import" ? FileText : Link}
+            label={edge.target}
+            accessibilityLabel={"Inspect dependency " + edge.target + ", " + mode}
+            meta={mode}
+            selected={Boolean(edge.to) && selectedId === edge.to}
+            disabled={!edge.to || writeState.busy}
+            onPress={select}
+          />
+        </View>
+        {edge.editable !== false && edge.to ? (
+          <ToolbarButton
+            label={"Change load mode for " + edge.target}
+            onPress={change}
+            disabled={!active || writeState.busy || writeState.blocked}
+          >
+            <SlidersHorizontal size={14} color={styles.caption.color} />
+          </ToolbarButton>
+        ) : null}
+      </View>
       {writeState.operationId === edge.id && writeState.error ? (
         <Alert variant="error" description={writeState.error} />
       ) : null}
@@ -141,53 +120,110 @@ function SourceRow({
   scope,
   active,
   onSelect,
+  selectedId,
   onChanged,
   writeModel,
   writeState,
-}: { node: ContextReport["nodes"][number] } & TreeProps) {
+}: { node: ContextReport["nodes"][number]; selectedId?: string | null } & TreeProps) {
+  const dependencies = node.editable ? report.edges.filter((edge) => edge.from === node.id) : [];
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useCallback(() => setExpanded((current) => !current), []);
+  const disclosure = useMemo(() => ({ expanded }), [expanded]);
+  const group = dependencies.length > 5;
+  const Chevron = expanded ? ChevronDown : ChevronRight;
   const select = useCallback(
     () => onSelect({ nodeId: node.id, category: null }),
     [node.id, onSelect],
   );
   return (
-    <SettingsCard testID={`context-source-${node.id}`}>
-      <SettingsRow
+    <View testID={`context-source-${node.id}`}>
+      <FeatureListRow
+        icon={node.costClass === "referenced" ? Link : FileText}
+        selected={selectedId === node.id}
         label={node.label}
-        hint={`${node.scope} · ${node.costClass} · ${node.costClass === "referenced" ? "available to read; not loaded" : `${node.estimatedTokens.toLocaleString()} estimated tokens`}`}
-      >
-        <Button variant="outline" size="sm" onPress={select} disabled={writeState.busy}>
-          Inspect source
-        </Button>
-      </SettingsRow>
-      {node.editable
-        ? report.edges
-            .filter((edge) => edge.from === node.id)
-            .map((edge) => (
-              <EdgeRow
-                key={edge.id}
-                edge={edge}
-                report={report}
-                scope={scope}
-                active={active}
-                onChanged={onChanged}
-                writeModel={writeModel}
-                writeState={writeState}
-              />
-            ))
-        : null}
-    </SettingsCard>
+        accessibilityLabel={"Inspect source " + node.label}
+        meta={
+          node.costClass === "referenced"
+            ? "Link only"
+            : node.estimatedTokens.toLocaleString() + " tokens"
+        }
+        onPress={select}
+        disabled={writeState.busy}
+      />
+      {group ? (
+        <PressRow
+          accessibilityRole="button"
+          accessibilityLabel={"Dependencies of " + node.label}
+          accessibilityState={disclosure}
+          onPress={toggle}
+          contentStyle={styles.dependencyGroup}
+          disabled={writeState.busy}
+          highlightStyle={styles.selected}
+        >
+          <Chevron size={14} color={styles.caption.color} />
+          <Text style={styles.caption}>Dependencies ({dependencies.length})</Text>
+        </PressRow>
+      ) : null}
+      {(!group || expanded) &&
+        dependencies.map((edge) => (
+          <EdgeRow
+            key={edge.id}
+            edge={edge}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            report={report}
+            scope={scope}
+            active={active}
+            onChanged={onChanged}
+            writeModel={writeModel}
+            writeState={writeState}
+          />
+        ))}
+    </View>
   );
 }
-export function ContextTree(props: TreeProps) {
-  const { onSelect } = props;
-  const [view, setView] = useState<"context" | "issues">("context");
-  const options = useMemo(
-    () => [
-      { value: "context" as const, label: "Context", disabled: props.writeState.busy },
-      { value: "issues" as const, label: "Issues", disabled: props.writeState.busy },
-    ],
-    [props.writeState.busy],
+function SourceList({ children }: { children: ReactNode }) {
+  const independent = React.useContext(IndependentContextTree);
+  return independent ? (
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.readingTreeContent}
+      testID="context-source-list"
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    children
   );
+}
+export function ContextTree(
+  props: TreeProps & {
+    selectedId?: string | null;
+    memory?: ReactNode;
+    compaction?: { disabled: boolean; open(): void };
+  },
+) {
+  const { onSelect, report } = props;
+  // A file referenced from a top-level source has its own selectable dependency row.
+  // Keep imports with their own dependencies in the main list to avoid hiding subtrees.
+  const roots = useMemo(() => {
+    const owners = new Set(
+      report.nodes.filter((n) => n.editable && n.costClass !== "referenced").map((n) => n.id),
+    );
+    const linked = new Set(report.edges.filter((e) => owners.has(e.from)).map((e) => e.to));
+    const parents = new Set(report.edges.map((e) => e.from));
+    return report.nodes.filter(
+      (n) => n.costClass !== "referenced" || !linked.has(n.id) || parents.has(n.id),
+    );
+  }, [report]);
+  const [view, setView] = useState("context");
+  const options = useMemo(() => {
+    const disabled = props.writeState.busy;
+    const tabs = [{ value: "context", label: "Context", disabled }];
+    if (props.memory) tabs.push({ value: "memory", label: "Memory", disabled });
+    tabs.push({ value: "issues", label: "Issues", disabled });
+    return tabs;
+  }, [props.memory, props.writeState.busy]);
   const selectIssue = useCallback(
     (value: ContextSourceSelection) => {
       setView("context");
@@ -197,50 +233,44 @@ export function ContextTree(props: TreeProps) {
   );
   return (
     <>
-      <View style={styles.actions}>
-        <SegmentedControl
-          options={options}
-          value={view}
-          onValueChange={setView}
-          size="sm"
-          testID="context-view-tabs"
-        />
-      </View>
-      {view === "context" ? (
-        <>
-          <SettingsSection
-            title="Sent before you type"
-            info="Each visible source is counted once. Links are available to read and do not add fixed weight. Missing provider categories remain visible as unknown."
+      <View style={styles.tabRow}>
+        <View style={styles.flex}>
+          <SegmentedControl
+            options={options}
+            value={view}
+            onValueChange={setView}
+            size="sm"
+            testID="context-view-tabs"
+          />
+        </View>
+        {props.compaction ? (
+          <ToolbarButton
+            label="Compact with AI"
+            onPress={props.compaction.open}
+            disabled={props.compaction.disabled}
           >
-            <SettingsCard>
-              {props.report.categories.map((row) => (
-                <CategoryRow
-                  key={row.category}
-                  row={row}
-                  onSelect={props.onSelect}
-                  disabled={props.writeState.busy}
-                />
-              ))}
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection title="Source graph">
+            <Bot size={16} color={styles.caption.color} />
+          </ToolbarButton>
+        ) : null}
+      </View>
+      <SourceList>
+        {view === "context" ? (
+          <View style={styles.sources}>
             {props.report.nodes.length ? (
-              props.report.nodes.map((node) => <SourceRow key={node.id} node={node} {...props} />)
+              roots.map((node) => <SourceRow key={node.id} node={node} {...props} />)
             ) : (
-              <SettingsRow label="No instruction sources are visible for this selection." />
+              <Text style={styles.caption}>
+                No instruction sources are visible for this selection.
+              </Text>
             )}
-          </SettingsSection>
-          {props.report.findings.length ? (
-            <SettingsSection title="Inspection notes">
-              {[...new Set(props.report.findings)].map((finding) => (
-                <Alert key={finding} variant="warning" description={finding} />
-              ))}
-            </SettingsSection>
-          ) : null}
-        </>
-      ) : null}
-      <ContextIssues {...props} visible={view === "issues"} onSelect={selectIssue} />
-      <View style={styles.actions} />
+            {[...new Set(props.report.findings)].map((finding) => (
+              <Alert key={finding} variant="warning" description={finding} />
+            ))}
+          </View>
+        ) : null}
+        {view === "memory" ? props.memory : null}
+        <ContextIssues {...props} visible={view === "issues"} onSelect={selectIssue} />
+      </SourceList>
     </>
   );
 }

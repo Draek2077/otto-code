@@ -102,14 +102,20 @@ export function KnowledgeStorage({
     onChanged();
   }, [onChanged]);
   return (
-    <SettingsSection title="Knowledge settings">
+    <SettingsSection title="Project storage">
       <SettingsCard>
-        <SettingsRow label="Owning project" hint={settings.label} />
-        <SettingsRow label="Current store" hint={`${settings.location}: ${settings.path}`} />
+        <SettingsRow label={settings.label} hint={settings.path} />
+        <SettingsRow
+          label="Current store"
+          hint={settings.location === "repository" ? "Repository" : "Host"}
+        />
         {editing ? (
           <StorageEditor scope={scope} settings={settings} onSaved={saved} onCancel={close} />
         ) : (
-          <SettingsRow label="Storage">
+          <SettingsRow
+            label="Move Knowledge"
+            hint="Copy and verify the store before switching. The original stays available for recovery."
+          >
             <Button variant="outline" size="sm" onPress={open}>
               Change storage
             </Button>

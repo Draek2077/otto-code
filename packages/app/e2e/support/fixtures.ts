@@ -180,6 +180,8 @@ const test = daemonTest.extend<{
             onboardingCompleted,
             workerApprovals,
           }) => {
+            // OTTO(test-host): Only the app consumes this seed. Sandboxed diagrams have no storage.
+            if (window.top !== window) return;
             // `addInitScript` runs on every navigation (including reloads). Some tests intentionally
             // override storage and reload; they can opt out of seeding for the *next* navigation by
             // setting this flag before the reload.

@@ -52,12 +52,17 @@ Remove-Item Env:\PASEO_DEV_RUNTIME_FALLBACK_ROOT -ErrorAction SilentlyContinue
 
 New-Item -ItemType Directory -Force -Path $env:PASEO_ELECTRON_USER_DATA_DIR | Out-Null
 
+# OTTO(dev-isolation): an explicit home can use its saved daemon and production data.
+if (-not $DevEnvironment.ManagedHome) {
+    Write-Warning "Explicit Otto home. Startup may migrate its data and use the saved daemon settings. Verify the home and stop any other Otto version before continuing."
+}
+
 Write-Host @"
 ======================================================
   Otto Desktop Dev (Windows)
 ======================================================
   Metro:      http://localhost:$($env:EXPO_PORT)
-  Daemon:     $($env:PASEO_LISTEN) (isolated)
+  Requested:  $($DevEnvironment.Endpoint)
   Home:       $($env:PASEO_HOME)
   userData:   $($env:PASEO_ELECTRON_USER_DATA_DIR)
 ======================================================

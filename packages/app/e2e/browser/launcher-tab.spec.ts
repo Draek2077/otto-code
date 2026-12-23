@@ -347,8 +347,21 @@ test.describe("Tab transitions (no flash)", () => {
     page,
     withWorkspace,
   }) => {
+    // This case checks the width of a horizontal chip during replacement.
+    await page.addInitScript(() => {
+      if (window.top !== window) return;
+      const key = "@otto:app-settings";
+      const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...settings, defaultTabOrientation: "horizontal" }),
+      );
+    });
     const isolatedWorkspace = await withWorkspace({ prefix: "launcher-no-flash-" });
     await isolatedWorkspace.navigateTo();
+    await expect(
+      page.getByTestId("workspace-pane-main").getByTestId("workspace-tabs-row"),
+    ).toBeVisible();
     await pressNewTabShortcut(page);
     await expect(
       page.getByTestId("workspace-new-tab-panel").filter({ visible: true }),

@@ -100,7 +100,7 @@ for (const compact of [false, true]) {
       });
       await surface
         .getByTestId("knowledge-record-review-source")
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Review source", exact: true })
         .click();
       await surface.getByRole("button", { name: "Review signals", exact: true }).click();
       const signals = surface.getByTestId("knowledge-review-signals");

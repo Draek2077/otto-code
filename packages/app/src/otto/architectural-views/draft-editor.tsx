@@ -4,7 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as rpc from "@getpaseo/plugin/otto/architectural-views";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { SettingsExpander } from "@/otto/plugin-settings-ui";
+import { withUnistyles } from "react-native-unistyles";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
+import Trash2 from "lucide-react-native/icons/trash";
+import Braces from "lucide-react-native/icons/braces";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { useViewClient, unwrapView } from "./data";
 import { ViewRequestError } from "./errors";
@@ -14,6 +19,10 @@ import { ViewDetailShell } from "./preview";
 import { ViewTextField } from "./fields";
 import { ViewAuthoringForm } from "./authoring-form";
 import { styles } from "./styles";
+
+const ReviewIcon = withUnistyles(RotateCcw);
+const DiscardIcon = withUnistyles(Trash2);
+const muted = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
 export function ViewDraftEditor({
   document,
@@ -84,6 +93,15 @@ export function ViewDraftEditor({
   const [model] = useState(() => viewDraftModel(cache, scope.hostId, identity, document, ports));
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [inspection, setInspection] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"source" | "chat" | null>(null);
+  const showSource = useCallback(
+    () => setPanel((current) => (current === "source" ? null : "source")),
+    [],
+  );
+  const showChat = useCallback(
+    () => setPanel((current) => (current === "chat" ? null : "chat")),
+    [],
+  );
   useEffect(() => {
     model.setPorts(ports);
   }, [model, ports]);
@@ -239,7 +257,24 @@ export function ViewDraftEditor({
       active={active}
       heading={
         <>
-          <Text style={styles.title}>{`${document.draft.title} · Draft`}</Text>
+          <View style={styles.row}>
+            <View style={styles.detailTitle}>
+              <Text style={styles.title} numberOfLines={2}>
+                {document.draft.title}
+              </Text>
+              <Text style={styles.metadata}>
+                {state.dirty ? "Draft · Unsaved changes" : "Draft"}
+              </Text>
+            </View>
+            <DraftButtons
+              state={state}
+              active={active}
+              publish={publish}
+              discard={discard}
+              reload={reload}
+              inspect={inspect}
+            />
+          </View>
           {state.error ? <Alert variant="error" description={state.error} /> : null}
           {inspection ? <Alert description={inspection} /> : null}
           {state.draft.base.status === "review_required" ? (
@@ -251,43 +286,51 @@ export function ViewDraftEditor({
           {state.peerChanged ? (
             <Alert
               variant="warning"
-              description="The saved draft changed. Review its current source before another write; local edits are kept."
+              description="The saved draft changed. Review its current source before another write. Your local edits are kept."
             />
           ) : null}
           {document.draft.starter ? (
             <Text style={styles.muted}>Staged starter. Author or edit it before publication.</Text>
           ) : null}
-          <DraftButtons
-            state={state}
-            active={active}
-            publish={publish}
-            discard={discard}
-            reload={reload}
-            inspect={inspect}
-          />
+          <View style={styles.row}>
+            <Button
+              size="sm"
+              leftIcon={Braces}
+              variant={panel === "source" ? "secondary" : "ghost"}
+              onPress={showSource}
+              accessibilityLabel="Source and draft actions"
+              aria-expanded={panel === "source"}
+            >
+              Source and draft actions
+            </Button>
+            {authoring ? (
+              <ViewAuthoringForm
+                key={`${state.draft.revision}/${state.epoch}`}
+                scope={scope}
+                identity={identity}
+                draft={state.draft}
+                active={active}
+                disabled={state.busy || state.blocked || state.dirty || state.peerChanged}
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                accepted={accepted}
+                expanded={panel === "chat"}
+                toggle={showChat}
+              />
+            ) : null}
+          </View>
         </>
       }
     >
-      <SourceActions
-        state={state}
-        active={active}
-        title={title}
-        text={text}
-        save={save}
-        reviewBase={reviewBase}
-        detach={detach}
-      />
-      {authoring ? (
-        <ViewAuthoringForm
-          key={`${state.draft.revision}/${state.epoch}`}
-          scope={scope}
-          identity={identity}
-          draft={state.draft}
+      {panel === "source" ? (
+        <SourceActions
+          state={state}
           active={active}
-          disabled={state.busy || state.blocked || state.dirty || state.peerChanged}
-          workspaceId={workspaceId}
-          workspaces={workspaces}
-          accepted={accepted}
+          title={title}
+          text={text}
+          save={save}
+          reviewBase={reviewBase}
+          detach={detach}
         />
       ) : null}
     </ViewDetailShell>
@@ -311,8 +354,19 @@ function DraftButtons({
 }) {
   return (
     <View style={styles.row}>
+      <ToolbarButton label="Review saved draft" onPress={reload} disabled={!active || state.busy}>
+        <ReviewIcon size={ICON_SIZE.sm} uniProps={muted} />
+      </ToolbarButton>
+      <ToolbarButton
+        label="Discard"
+        onPress={discard}
+        disabled={!active || state.busy || state.blocked}
+      >
+        <DiscardIcon size={ICON_SIZE.sm} uniProps={muted} />
+      </ToolbarButton>
       <Button
         size="sm"
+        variant="default"
         onPress={publish}
         disabled={
           !active ||
@@ -325,17 +379,6 @@ function DraftButtons({
         }
       >
         Publish
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        onPress={discard}
-        disabled={!active || state.busy || state.blocked}
-      >
-        Discard
-      </Button>
-      <Button size="sm" variant="outline" onPress={reload} disabled={!active || state.busy}>
-        Review saved draft
       </Button>
       {state.operationId ? (
         <Button size="sm" variant="outline" onPress={inspect} disabled={!active || state.busy}>
@@ -363,38 +406,42 @@ function SourceActions({
   detach(): void;
 }) {
   return (
-    <SettingsExpander label="Source and draft actions">
-      <View style={styles.content}>
-        <ViewTextField label="Title" value={state.title} change={title} epoch={state.epoch} />
-        <ViewTextField
-          label="JSON specification"
-          value={state.text}
-          change={text}
-          multiline
-          epoch={state.epoch}
-        />
-        <View style={styles.row}>
-          <Button onPress={save} disabled={!active || state.busy || state.blocked || !state.dirty}>
-            Validate and save source
-          </Button>
+    <View style={styles.content}>
+      <ViewTextField label="Title" value={state.title} change={title} epoch={state.epoch} />
+      <ViewTextField
+        label="JSON specification"
+        value={state.text}
+        change={text}
+        multiline
+        epoch={state.epoch}
+      />
+      <View style={styles.row}>
+        <Button
+          size="sm"
+          onPress={save}
+          disabled={!active || state.busy || state.blocked || !state.dirty}
+        >
+          Validate and save source
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onPress={reviewBase}
+          disabled={!active || state.busy || state.blocked}
+        >
+          Review published base
+        </Button>
+        {state.draft.authoringAgentId ? (
           <Button
-            variant="outline"
-            onPress={reviewBase}
+            size="sm"
+            variant="ghost"
+            onPress={detach}
             disabled={!active || state.busy || state.blocked}
           >
-            Review published base
+            Detach authoring chat
           </Button>
-          {state.draft.authoringAgentId ? (
-            <Button
-              variant="outline"
-              onPress={detach}
-              disabled={!active || state.busy || state.blocked}
-            >
-              Detach authoring chat
-            </Button>
-          ) : null}
-        </View>
+        ) : null}
       </View>
-    </SettingsExpander>
+    </View>
   );
 }

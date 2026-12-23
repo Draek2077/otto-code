@@ -67,6 +67,7 @@ import {
 import type { WorkspaceTab } from "@/workspace-tabs/model";
 import { recordRenderProfileReasons, RenderProfile } from "@/utils/render-profiler";
 import { isNative } from "@/constants/platform";
+import { usePaneTabOrientation } from "@/otto/workspace/tab-rail"; // OTTO(workspace-tabs)
 import { useCenterChromeLayout } from "@/shell-layout/provider";
 import { useWorkspaceScreenModel } from "@/workspace/context";
 
@@ -581,6 +582,10 @@ function SplitNodeView({
   );
 }
 
+function tabDropIndex(preview: TabDropPreview | null, paneId: string) {
+  return preview?.paneId === paneId ? preview.indicatorIndex : null;
+}
+
 const SplitPaneView = memo(function SplitPaneView({
   pane,
   uiTabs,
@@ -763,6 +768,49 @@ const SplitPaneView = memo(function SplitPaneView({
       compactHeaderActions,
     ],
   );
+  // OTTO(workspace-tabs): the rail belongs to its pane, below any shared workspace header.
+  const { showRail, toggle } = usePaneTabOrientation({
+    workspaceKey: workspace.key,
+    pane,
+    desktop: !compact,
+    hasCompactHeader: compactHeader !== null,
+  });
+  const tabsStrip = (
+    <WorkspaceDesktopTabsRow
+      vertical={showRail}
+      onToggleTabOrientation={toggle}
+      paneId={pane.id}
+      isFocused={isFocused && isWorkspaceFocused}
+      tabs={desktopTabRowItems}
+      workspace={workspace}
+      setHoveredCloseTabKey={setHoveredCloseTabKey}
+      onNavigateTab={commands.tabs.reveal}
+      onCloseTab={commands.tabs.close}
+      onCopyResumeCommand={onCopyResumeCommand}
+      onCopyAgentId={onCopyAgentId}
+      onCopyTerminalId={onCopyTerminalId}
+      onReloadAgent={onReloadAgent}
+      onRenameTab={onRenameTab}
+      onCloseTabsToLeft={handleCloseTabsToLeft}
+      onCloseTabsToRight={handleCloseTabsToRight}
+      onCloseOtherTabs={handleCloseOtherTabs}
+      onCreateNewTab={commands.tabs.openNewTab}
+      onReorderTabs={handleReorderTabs}
+      ownsKeyboardShortcuts={false}
+      externalDndContext
+      activeDragTabId={activeDragTabId}
+      tabDropPreviewIndex={tabDropIndex(tabDropPreview, pane.id)}
+      showPaneSplitActions={!focusModeEnabled}
+      showPaneMaximizeAction={workspaceHasMultiplePanes && !focusModeEnabled}
+      paneMaximized={paneId === maximizedPaneId}
+      onTogglePaneMaximized={handleTogglePaneMaximized}
+      onSplitRight={handleSplitRight}
+      onSplitDown={handleSplitDown}
+      focusModeEnabled={Boolean(focusModeEnabled)}
+      onExitFocusMode={onExitFocusMode}
+      availableWidth={availableWidth}
+    />
+  );
   return (
     <RenderProfile id={`SplitPaneView:${pane.id}`}>
       <View
@@ -774,61 +822,34 @@ const SplitPaneView = memo(function SplitPaneView({
         {compact && hideCompactHeader ? null : (
           <AdaptiveWorkspaceChrome compactHeader={compactHeader}>
             {ownsWorkspaceHeader ? renderMainHeader?.() : null}
-            <WindowChromeRegion corners={focusModeEnabled ? "both" : "none"}>
-              <TitlebarDragSurface style={styles.paneTabsDragSurface}>
-                <WindowChromeSafeArea placement="inline" style={styles.paneTabs}>
-                  <WorkspaceDesktopTabsRow
-                    paneId={pane.id}
-                    isFocused={isFocused && isWorkspaceFocused}
-                    tabs={desktopTabRowItems}
-                    workspace={workspace}
-                    setHoveredCloseTabKey={setHoveredCloseTabKey}
-                    onNavigateTab={commands.tabs.reveal}
-                    onCloseTab={commands.tabs.close}
-                    onCopyResumeCommand={onCopyResumeCommand}
-                    onCopyAgentId={onCopyAgentId}
-                    onCopyTerminalId={onCopyTerminalId}
-                    onReloadAgent={onReloadAgent}
-                    onRenameTab={onRenameTab}
-                    onCloseTabsToLeft={handleCloseTabsToLeft}
-                    onCloseTabsToRight={handleCloseTabsToRight}
-                    onCloseOtherTabs={handleCloseOtherTabs}
-                    onCreateNewTab={commands.tabs.openNewTab}
-                    onReorderTabs={handleReorderTabs}
-                    ownsKeyboardShortcuts={false}
-                    externalDndContext
-                    activeDragTabId={activeDragTabId}
-                    tabDropPreviewIndex={
-                      tabDropPreview?.paneId === pane.id ? tabDropPreview.indicatorIndex : null
-                    }
-                    showPaneSplitActions={!focusModeEnabled}
-                    showPaneMaximizeAction={workspaceHasMultiplePanes && !focusModeEnabled}
-                    paneMaximized={paneId === maximizedPaneId}
-                    onTogglePaneMaximized={handleTogglePaneMaximized}
-                    onSplitRight={handleSplitRight}
-                    onSplitDown={handleSplitDown}
-                    focusModeEnabled={Boolean(focusModeEnabled)}
-                    onExitFocusMode={onExitFocusMode}
-                    availableWidth={availableWidth}
-                  />
-                </WindowChromeSafeArea>
-              </TitlebarDragSurface>
-            </WindowChromeRegion>
+            {showRail && focusModeEnabled ? <WindowChromeSafeArea placement="below" /> : null}
+            {!showRail ? (
+              <WindowChromeRegion corners={focusModeEnabled ? "both" : "none"}>
+                <TitlebarDragSurface style={styles.paneTabsDragSurface}>
+                  <WindowChromeSafeArea placement="inline" style={styles.paneTabs}>
+                    {tabsStrip}
+                  </WindowChromeSafeArea>
+                </TitlebarDragSurface>
+              </WindowChromeRegion>
+            ) : null}
           </AdaptiveWorkspaceChrome>
         )}
 
-        <View style={styles.paneContent}>
-          <WorkspacePanelHost
-            paneId={pane.id}
-            tabs={paneTabs}
-            activeTabId={activeTabDescriptor?.tabId ?? null}
-            workspace={workspace}
-            isWorkspaceFocused={isWorkspaceFocused}
-            isPaneFocused={isFocused}
-            onFocusPane={stableOnFocusPane}
-            buildPaneContentModel={buildPaneContentModel}
-          />
-          <SplitDropZone paneId={pane.id} active={showDropZones} preview={dropPreview} />
+        <View style={styles.paneBody}>
+          {showRail ? tabsStrip : null}
+          <View style={styles.paneContent}>
+            <WorkspacePanelHost
+              paneId={pane.id}
+              tabs={paneTabs}
+              activeTabId={activeTabDescriptor?.tabId ?? null}
+              workspace={workspace}
+              isWorkspaceFocused={isWorkspaceFocused}
+              isPaneFocused={isFocused}
+              onFocusPane={stableOnFocusPane}
+              buildPaneContentModel={buildPaneContentModel}
+            />
+            <SplitDropZone paneId={pane.id} active={showDropZones} preview={dropPreview} />
+          </View>
         </View>
       </View>
     </RenderProfile>
@@ -903,6 +924,7 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
     minWidth: 0,
   },
+  paneBody: { flexDirection: "row", minHeight: 0, minWidth: 0, flex: 1 },
   paneContent: {
     position: "relative",
     flex: 1,

@@ -12,6 +12,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
+import { TabOrientationRow } from "@/otto/workspace/tab-orientation-row"; // OTTO(workspace-tabs)
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -449,6 +450,11 @@ export function AppearanceSection() {
       <SettingsSection title={t("settings.appearance.layout.title")}>
         <SettingsCard>
           <ContentWidthRow value={settings.contentWidth} onChange={handleContentWidthChange} />
+          {/* OTTO(workspace-tabs): available on all devices that can use wide panes. */}
+          <TabOrientationRow
+            value={settings.defaultTabOrientation}
+            updateSettings={updateSettings}
+          />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.syntax.title")}>

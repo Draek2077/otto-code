@@ -1,4 +1,5 @@
 import React, {
+  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -38,14 +39,24 @@ export function useContextLayout() {
   return { compact: compact || isBelow, measure };
 }
 
+export const IndependentContextTree = createContext(false);
+
 interface LayoutProps {
   compact: boolean;
   header: ReactNode;
   summary: ReactNode;
   tree: ReactNode;
   detail: ReactNode;
+  drillDown?: boolean;
+  showStarter?: boolean;
 }
-function DesktopContextLayout({ header, summary, tree, detail }: Omit<LayoutProps, "compact">) {
+function DesktopContextLayout({
+  header,
+  summary,
+  tree,
+  detail,
+  drillDown,
+}: Omit<LayoutProps, "compact">) {
   const [model] = useState(contextLayoutPreferences);
   const preference = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   useEffect(() => {
@@ -115,12 +126,10 @@ function DesktopContextLayout({ header, summary, tree, detail }: Omit<LayoutProp
     [geometry.height, ratio],
   );
   const overview = (
-    <>
-      <View onLayout={measureControls} testID="context-reading-controls">
-        {header}
-      </View>
+    <View onLayout={measureControls} testID="context-reading-controls" style={styles.overview}>
+      {header}
       {summary}
-    </>
+    </View>
   );
   const summaryPane =
     ratio !== null ? (
@@ -145,21 +154,20 @@ function DesktopContextLayout({ header, summary, tree, detail }: Omit<LayoutProp
       </>
     ) : null;
   return (
-    <View style={[styles.content, styles.desktop]}>
+    <View style={styles.desktop}>
       {preference.error ? <Alert variant="warning" description={preference.error} /> : null}
       <View style={styles.readingSplit} onLayout={measure}>
         <CompactSettingsRows.Provider value>
           <View style={sidebarStyle} testID="context-reading-sidebar">
             {summaryPane}
-            <ScrollView
-              style={styles.page}
-              contentContainerStyle={
-                ratio !== null ? styles.readingTreeContent : styles.paneContent
-              }
-            >
-              {ratio === null ? overview : null}
-              {tree}
-            </ScrollView>
+            {ratio !== null ? (
+              <IndependentContextTree.Provider value>{tree}</IndependentContextTree.Provider>
+            ) : (
+              <ScrollView style={styles.page} contentContainerStyle={styles.paneContent}>
+                {overview}
+                {tree}
+              </ScrollView>
+            )}
           </View>
         </CompactSettingsRows.Provider>
         <ResizeHandle
@@ -172,25 +180,55 @@ function DesktopContextLayout({ header, summary, tree, detail }: Omit<LayoutProp
           onResizeSplit={widthCommit}
           testID="context-reading-splitter"
         />
-        <ScrollView style={styles.readingDetail} contentContainerStyle={styles.paneContent}>
-          {detail}
-        </ScrollView>
+        {drillDown ? (
+          <View style={styles.readingDetail}>{detail}</View>
+        ) : (
+          <ScrollView style={styles.readingDetail} contentContainerStyle={styles.readingBody}>
+            {detail}
+          </ScrollView>
+        )}
       </View>
     </View>
   );
 }
 /** Independent reading panes reuse Paseo's pointer/touch splitter. Compact remains a drill-down. */
-export function ContextLayout({ compact, header, summary, tree, detail }: LayoutProps) {
+export function ContextLayout({
+  compact,
+  header,
+  summary,
+  tree,
+  detail,
+  drillDown,
+  showStarter = true,
+}: LayoutProps) {
+  if (compact && drillDown)
+    return (
+      <View key="detail" style={styles.readingDetail}>
+        {detail}
+      </View>
+    );
   if (compact)
     return (
-      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <ScrollView
+        key="sources"
+        style={[styles.page, styles.compactList]}
+        contentContainerStyle={styles.compactBody}
+      >
         <CompactSettingsRows.Provider value>
           {header}
           {summary}
           {tree}
         </CompactSettingsRows.Provider>
-        {detail}
+        {showStarter ? detail : null}
       </ScrollView>
     );
-  return <DesktopContextLayout header={header} summary={summary} tree={tree} detail={detail} />;
+  return (
+    <DesktopContextLayout
+      drillDown={drillDown}
+      header={header}
+      summary={summary}
+      tree={tree}
+      detail={detail}
+    />
+  );
 }

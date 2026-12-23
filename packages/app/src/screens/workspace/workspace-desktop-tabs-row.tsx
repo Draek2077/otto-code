@@ -18,6 +18,15 @@ import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import { useFilePanelOpenWithMenu } from "@/file-panels";
 import { FileTabMenu } from "@/screens/workspace/use-file-tab-menu";
 import CopyX from "lucide-react-native/icons/copy-x";
+// OTTO(workspace-tabs): one chip, command and drag implementation for both orientations.
+import {
+  WorkspaceDesktopTabsRail,
+  TabOrientationToggleButton,
+  TAB_TOGGLE_WIDTH,
+  TAB_RAIL_ITEM_HEIGHT,
+} from "@/otto/workspace/tab-rail";
+import ArrowUpToLine from "lucide-react-native/icons/arrow-up-to-line";
+import ArrowDownToLine from "lucide-react-native/icons/arrow-down-to-line";
 import ArrowLeftToLine from "lucide-react-native/icons/arrow-left-to-line";
 import ArrowRightToLine from "lucide-react-native/icons/arrow-right-to-line";
 import Copy from "lucide-react-native/icons/copy";
@@ -136,6 +145,8 @@ const ThemedX = withUnistyles(X);
 const ThemedCopy = withUnistyles(Copy);
 
 const ThemedRotateCw = withUnistyles(RotateCw);
+const ThemedArrowUpToLine = withUnistyles(ArrowUpToLine);
+const ThemedArrowDownToLine = withUnistyles(ArrowDownToLine);
 const ThemedArrowLeftToLine = withUnistyles(ArrowLeftToLine);
 const ThemedArrowRightToLine = withUnistyles(ArrowRightToLine);
 const ThemedCopyX = withUnistyles(CopyX);
@@ -426,6 +437,10 @@ function TabContextMenuItem({
         return <ThemedCopy size={16} uniProps={mutedColorMapping} />;
       case "rotate-cw":
         return <ThemedRotateCw size={16} uniProps={mutedColorMapping} />;
+      case "arrow-up-to-line":
+        return <ThemedArrowUpToLine size={16} uniProps={mutedColorMapping} />;
+      case "arrow-down-to-line":
+        return <ThemedArrowDownToLine size={16} uniProps={mutedColorMapping} />;
       case "arrow-left-to-line":
         return <ThemedArrowLeftToLine size={16} uniProps={mutedColorMapping} />;
       case "arrow-right-to-line":
@@ -531,6 +546,8 @@ function sameWidths(left: number[], right: number[]): boolean {
 }
 
 export interface WorkspaceDesktopTabsRowProps {
+  vertical?: boolean;
+  onToggleTabOrientation?: () => void;
   host?: PaneHost;
   launchPurpose?: WorkspaceTabLaunchPurpose;
   paneId?: string;
@@ -734,6 +751,17 @@ function TabHandleContent({
   );
 }
 
+const closeButtonDragBlockers = isWeb
+  ? ({
+      onPointerDown: (event: { stopPropagation?: () => void }) => {
+        event.stopPropagation?.();
+      },
+      onMouseDown: (event: { stopPropagation?: () => void }) => {
+        event.stopPropagation?.();
+      },
+    } as const)
+  : undefined;
+
 function TabChip({
   workspace,
   tab,
@@ -760,7 +788,7 @@ function TabChip({
   isActive: boolean;
   isDragging: boolean;
   isFocused: boolean;
-  resolvedTabWidth: number;
+  resolvedTabWidth: number | "stretch";
   showLabel: boolean;
   showCloseButton: boolean;
   /** The surface the row paints, so chip fills and their knockouts match the host. */
@@ -783,41 +811,37 @@ function TabChip({
   );
   const revealsWithoutHover = useRevealsWithoutHover();
   const [hovered, setHovered] = useState(false);
-  // An active tab in a pane that does not have focus stays legible but quiet: it keeps the fill of
-  // a hovered chip and the muted label, so only one chip in the window reads as the live one.
+  // Focus controls the icon emphasis. Keep the selected label identifiable in each pane.
   const isActiveFocused = isActive && isFocused;
   const isHovered = hovered || isCloseHovered;
   const isHighlighted = isActiveFocused || isHovered;
   const isFilled = isActive || isHovered;
-  const chipBackdrop: SurfaceBackdrop = resolveWorkspaceTabChipBackdrop({
-    rail,
-    isActiveFocused,
-    isFilled,
-  });
+  const vertical = resolvedTabWidth === "stretch";
+  const chipBackdrop: SurfaceBackdrop =
+    vertical && isActive
+      ? "surface0"
+      : resolveWorkspaceTabChipBackdrop({
+          rail,
+          isActiveFocused,
+          isFilled,
+        });
   const showCloseControl = showCloseButton && (isHovered || revealsWithoutHover || isClosingTab);
-  const closeButtonDragBlockers = isWeb
-    ? ({
-        onPointerDown: (event: { stopPropagation?: () => void }) => {
-          event.stopPropagation?.();
-        },
-        onMouseDown: (event: { stopPropagation?: () => void }) => {
-          event.stopPropagation?.();
-        },
-      } as const)
-    : undefined;
 
   const tabChipStyle = useCallback(
     () => [
       styles.tab,
       isFilled && styles.tabFill(chipBackdrop),
       isWeb && isDragging && ({ cursor: "grabbing" } as object),
-      {
-        minWidth: resolvedTabWidth,
-        width: resolvedTabWidth,
-        maxWidth: resolvedTabWidth,
-      },
+      vertical
+        ? styles.tabVertical
+        : {
+            minWidth: resolvedTabWidth,
+            width: resolvedTabWidth,
+            maxWidth: resolvedTabWidth,
+          },
+      vertical && isActive && styles.tabActiveVertical,
     ],
-    [chipBackdrop, isDragging, isFilled, resolvedTabWidth],
+    [chipBackdrop, isDragging, isFilled, resolvedTabWidth, vertical, isActive],
   );
 
   const handleTabPointerEnter = useCallback(() => {
@@ -880,8 +904,12 @@ function TabChip({
     tab.target.kind === "new_tab" ? tab.tabId : buildDeterministicWorkspaceTabId(tab.target);
   const tabLabelSkeletonStyle = styles.tabLabelSkeleton;
   const tabLabelStyle = useMemo(
-    () => [styles.tabLabel, isHighlighted && styles.tabLabelActive],
-    [isHighlighted],
+    () => [
+      styles.tabLabel,
+      isHighlighted && styles.tabLabelActive,
+      isActive && styles.tabLabelSelected,
+    ],
+    [isHighlighted, isActive],
   );
 
   return (
@@ -941,6 +969,7 @@ function TabChip({
             pointerEvents={showCloseControl ? "box-none" : "none"}
             style={[
               styles.tabTrailingOverlay,
+              vertical && styles.verticalTrailingOverlay,
               showCloseControl ? styles.tabTrailingOverlayShown : styles.tabTrailingOverlayHidden,
             ]}
           >
@@ -1265,45 +1294,30 @@ function useTabRailPreview(
   return { tabsContainerWidth: Math.max(0, railWidth - previewMenuWidth), previewMenu };
 }
 
-function ResolvedWorkspaceDesktopTabsRow({
-  host = "main",
-  launchPurpose = "primary",
-  paneId,
-  isFocused = false,
-  ownsKeyboardShortcuts = isFocused,
-  tabs,
-  expectedTabKeys,
-  workspace,
-  setHoveredCloseTabKey,
-  onNavigateTab,
-  onCloseTab,
-  onCopyResumeCommand,
-  onCopyAgentId,
-  onCopyTerminalId,
-  onReloadAgent,
-  onRenameTab,
-  onCloseTabsToLeft,
-  onCloseTabsToRight,
-  onCloseOtherTabs,
-  onCreateNewTab,
-  onReorderTabs,
-  externalDndContext = false,
-  activeDragTabId = null,
-  tabDropPreviewIndex = null,
-  showPaneSplitActions = false,
-  showPaneMaximizeAction = false,
-  paneMaximized = false,
-  onTogglePaneMaximized,
-  onSplitRight,
-  onSplitDown,
-  focusModeEnabled,
-  onExitFocusMode,
-  availableWidth,
-}: ResolvedWorkspaceDesktopTabsRowProps) {
-  const { t } = useTranslation();
+function useTabTrack(
+  {
+    host = "main",
+    availableWidth,
+    workspace,
+    vertical = false,
+    onToggleTabOrientation,
+    expectedTabKeys,
+    focusModeEnabled,
+    showPaneSplitActions = false,
+    showPaneMaximizeAction = false,
+    tabs,
+  }: ResolvedWorkspaceDesktopTabsRowProps,
+  tabLabels: WorkspaceTabLabel[],
+) {
   const isCompact = useIsCompactFormFactor();
-  const { tabsContainerWidth, previewMenu } = useTabRailPreview(host, availableWidth, workspace);
-  const newTabKeys = useShortcutKeys("paseo/workspace.tab.menu.open");
+  const { tabsContainerWidth: availableTrack, previewMenu } = useTabRailPreview(
+    host,
+    availableWidth,
+    workspace,
+  );
+  const tabsContainerWidth = vertical
+    ? 0
+    : Math.max(0, availableTrack - (onToggleTabOrientation ? TAB_TOGGLE_WIDTH : 0));
   const tabScrollBoundary = useHorizontalScrollBoundary();
   const { labelMeasurements, handleTabLabelLayout } = useTabLabelMeasurements(expectedTabKeys);
 
@@ -1317,6 +1331,106 @@ function ResolvedWorkspaceDesktopTabsRow({
     [focusModeEnabled, showPaneMaximizeAction, showPaneSplitActions],
   );
 
+  const tabLabelSignature = useMemo(() => workspaceTabLabelSignature(tabLabels), [tabLabels]);
+  const trackSnapshot = useWorkspaceTabTrackSnapshot({
+    tabs,
+    tabLabels,
+    tabLabelSignature,
+    tabsContainerWidth,
+    labelMeasurements,
+  });
+  usePostUnarchiveRevealHold(
+    !vertical && tabs.length > 0 && trackSnapshot?.signature !== tabLabelSignature,
+  );
+
+  const displayedTabs = useMemo(() => {
+    // Rail items stretch to the same width and never wait for text measurements.
+    if (vertical) return tabs;
+    if (!trackSnapshot) {
+      return EMPTY_RESOLVED_TAB_ROWS;
+    }
+    const currentTabs = new Map(
+      tabs.map((tab, index) => [tab.tab.key, { tab, label: tabLabels[index]?.label }]),
+    );
+    return trackSnapshot.tabs.map((snapshotTab, index) => {
+      const current = currentTabs.get(snapshotTab.tab.key);
+      return current?.label === trackSnapshot.labels[index]?.label ? current.tab : snapshotTab;
+    });
+  }, [tabLabels, tabs, trackSnapshot, vertical]);
+
+  const { layout } = useWorkspaceTabLayout({
+    tabLabelWidths: trackSnapshot?.labelWidths ?? [],
+    viewportWidthOverride: tabsContainerWidth > 0 ? tabsContainerWidth : null,
+    metrics: layoutMetrics,
+    compact: isCompact,
+  });
+  const activeTabKey = useMemo(() => {
+    const activeTab = displayedTabs.find((item) => item.isActive);
+    return activeTab ? tabKeyExtractor(activeTab) : null;
+  }, [displayedTabs]);
+  const tabsScrollRef = useWorkspaceTabsScroll(
+    layout.requiresHorizontalScrollFallback,
+    activeTabKey,
+  );
+
+  // A scroll view keeps its offset when its content shrinks under the viewport, so a row that
+  // stops scrolling would leave the tabs it had panned past out of view with no way back.
+  useEffect(() => {
+    if (!layout.requiresHorizontalScrollFallback) {
+      tabsScrollRef.current?.scrollTo({ x: 0, animated: false });
+    }
+  }, [layout.requiresHorizontalScrollFallback, tabsScrollRef]);
+
+  const rail: WorkspaceTabRailSurface = host === "explorer" || vertical ? "sidebar" : "surface";
+  return {
+    rail,
+    previewMenu,
+    layout,
+    displayedTabs,
+    handleTabLabelLayout,
+    tabScrollBoundary,
+    tabsScrollRef,
+  };
+}
+
+function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowProps) {
+  const {
+    vertical = false,
+    onToggleTabOrientation,
+    host = "main",
+    launchPurpose = "primary",
+    paneId,
+    isFocused = false,
+    ownsKeyboardShortcuts = isFocused,
+    tabs,
+    workspace,
+    setHoveredCloseTabKey,
+    onNavigateTab,
+    onCloseTab,
+    onCopyResumeCommand,
+    onCopyAgentId,
+    onCopyTerminalId,
+    onReloadAgent,
+    onRenameTab,
+    onCloseTabsToLeft,
+    onCloseTabsToRight,
+    onCloseOtherTabs,
+    onCreateNewTab,
+    onReorderTabs,
+    externalDndContext = false,
+    activeDragTabId = null,
+    tabDropPreviewIndex = null,
+    showPaneSplitActions = false,
+    showPaneMaximizeAction = false,
+    paneMaximized = false,
+    onTogglePaneMaximized,
+    onSplitRight,
+    onSplitDown,
+    focusModeEnabled,
+    onExitFocusMode,
+  } = props;
+  const { t } = useTranslation();
+  const newTabKeys = useShortcutKeys("paseo/workspace.tab.menu.open");
   const panePanelKinds = useMemo(() => tabs.map(({ tab }) => tab.kind), [tabs]);
 
   const fallbackTabLabels = useMemo(
@@ -1360,52 +1474,15 @@ function ResolvedWorkspaceDesktopTabsRow({
       }),
     [fallbackTabLabels, tabs],
   );
-  const tabLabelSignature = useMemo(() => workspaceTabLabelSignature(tabLabels), [tabLabels]);
-  const trackSnapshot = useWorkspaceTabTrackSnapshot({
-    tabs,
-    tabLabels,
-    tabLabelSignature,
-    tabsContainerWidth,
-    labelMeasurements,
-  });
-  usePostUnarchiveRevealHold(tabs.length > 0 && trackSnapshot?.signature !== tabLabelSignature);
-
-  const displayedTabs = useMemo(() => {
-    if (!trackSnapshot) {
-      return EMPTY_RESOLVED_TAB_ROWS;
-    }
-    const currentTabs = new Map(
-      tabs.map((tab, index) => [tab.tab.key, { tab, label: tabLabels[index]?.label }]),
-    );
-    return trackSnapshot.tabs.map((snapshotTab, index) => {
-      const current = currentTabs.get(snapshotTab.tab.key);
-      return current?.label === trackSnapshot.labels[index]?.label ? current.tab : snapshotTab;
-    });
-  }, [tabLabels, tabs, trackSnapshot]);
-
-  const { layout } = useWorkspaceTabLayout({
-    tabLabelWidths: trackSnapshot?.labelWidths ?? [],
-    viewportWidthOverride: tabsContainerWidth > 0 ? tabsContainerWidth : null,
-    metrics: layoutMetrics,
-    compact: isCompact,
-  });
-  const activeTabKey = useMemo(() => {
-    const activeTab = displayedTabs.find((item) => item.isActive);
-    return activeTab ? tabKeyExtractor(activeTab) : null;
-  }, [displayedTabs]);
-  const tabsScrollRef = useWorkspaceTabsScroll(
-    layout.requiresHorizontalScrollFallback,
-    activeTabKey,
-  );
-
-  // A scroll view keeps its offset when its content shrinks under the viewport, so a row that
-  // stops scrolling would leave the tabs it had panned past out of view with no way back.
-  useEffect(() => {
-    if (!layout.requiresHorizontalScrollFallback) {
-      tabsScrollRef.current?.scrollTo({ x: 0, animated: false });
-    }
-  }, [layout.requiresHorizontalScrollFallback, tabsScrollRef]);
-
+  const {
+    rail,
+    previewMenu,
+    layout,
+    displayedTabs,
+    handleTabLabelLayout,
+    tabScrollBoundary,
+    tabsScrollRef,
+  } = useTabTrack(props, tabLabels);
   const handleDragEnd = useCallback(
     (nextTabs: ResolvedWorkspaceDesktopTabRowItem[]) => {
       onReorderTabs(nextTabs.map((tab) => tab.tab));
@@ -1417,16 +1494,16 @@ function ResolvedWorkspaceDesktopTabsRow({
     if (!paneId) return undefined;
     return (tab: ResolvedWorkspaceDesktopTabRowItem) => ({
       kind: "workspace-tab" as const,
+      orientation: vertical ? ("vertical" as const) : ("horizontal" as const),
       paneId,
       tabId: tab.tab.tabId,
     });
-  }, [paneId]);
+  }, [paneId, vertical]);
 
   const createNewTab = useCallback(() => onCreateNewTab({ paneId }), [onCreateNewTab, paneId]);
 
   useWorkspaceNewTabKeyboardAction({ ownsKeyboardShortcuts, createNewTab });
 
-  const rail: WorkspaceTabRailSurface = host === "explorer" ? "sidebar" : "surface";
   const onSidebar = rail === "sidebar";
 
   const renderTab = useCallback(
@@ -1437,10 +1514,10 @@ function ResolvedWorkspaceDesktopTabsRow({
       isActive,
     }: DraggableRenderItemInfo<ResolvedWorkspaceDesktopTabRowItem>) => {
       const shouldShowCloseButton =
-        layout.closeButtonPolicy === "all" && item.presentation.showCloseButton;
+        (vertical || layout.closeButtonPolicy === "all") && item.presentation.showCloseButton;
       const layoutItem = layout.items[index] ?? null;
-      const resolvedTabWidth = layoutItem?.width ?? 150;
-      const showLabel = layoutItem?.showLabel ?? true;
+      const resolvedTabWidth = vertical ? "stretch" : (layoutItem?.width ?? 150);
+      const showLabel = vertical || (layoutItem?.showLabel ?? true);
       const showDropIndicatorBefore = activeDragTabId !== null && tabDropPreviewIndex === index;
       const showDropIndicatorAfter =
         activeDragTabId !== null &&
@@ -1495,6 +1572,7 @@ function ResolvedWorkspaceDesktopTabsRow({
       onReloadAgent,
       onRenameTab,
       rail,
+      vertical,
       setHoveredCloseTabKey,
       tabMenuLabels,
       tabDropPreviewIndex,
@@ -1512,6 +1590,60 @@ function ResolvedWorkspaceDesktopTabsRow({
     [layout.requiresHorizontalScrollFallback],
   );
 
+  // OTTO(workspace-tabs): keep the pane actions outside the scrolling tab list.
+  const list = (
+    <SortableInlineList
+      orientation={vertical ? "vertical" : "horizontal"}
+      data={displayedTabs}
+      keyExtractor={tabKeyExtractor}
+      useDragHandle
+      disabled={!externalDndContext && displayedTabs.length < 2}
+      onDragEnd={handleDragEnd}
+      externalDndContext={externalDndContext}
+      activeId={activeDragTabId}
+      getItemData={getTabDragData}
+      renderItem={renderTab}
+    />
+  );
+  const actions = (
+    <WorkspacePaneToolbarActions
+      panePanelKinds={panePanelKinds}
+      host={host}
+      launchPurpose={launchPurpose}
+      showNewTabButton={vertical || layout.requiresHorizontalScrollFallback}
+      showSplitActions={showPaneSplitActions}
+      showMaximizeAction={showPaneMaximizeAction}
+      paneMaximized={paneMaximized}
+      workspace={workspace}
+      paneId={paneId}
+      newTabShortcutKeys={newTabKeys}
+      onSplitRight={onSplitRight}
+      onSplitDown={onSplitDown}
+      onTogglePaneMaximized={onTogglePaneMaximized}
+    />
+  );
+  const exitFocus = (
+    <WorkspaceExitFocusModeButton visible={focusModeEnabled} onPress={onExitFocusMode} />
+  );
+  const toggle = onToggleTabOrientation ? (
+    <TabOrientationToggleButton vertical={vertical} onToggle={onToggleTabOrientation} />
+  ) : null;
+  if (vertical)
+    return (
+      <WorkspaceDesktopTabsRail
+        labels={tabLabels}
+        activeIndex={displayedTabs.findIndex((item) => item.isActive)}
+      >
+        <>
+          {toggle}
+          {exitFocus}
+          <View style={styles.railSpacer} />
+          {previewMenu}
+          {actions}
+        </>
+        {list}
+      </WorkspaceDesktopTabsRail>
+    );
   const row = (
     <View
       style={[styles.tabsContainer, onSidebar && styles.tabsContainerSidebar]}
@@ -1532,7 +1664,8 @@ function ResolvedWorkspaceDesktopTabsRow({
           />
         ))}
       </View>
-      <WorkspaceExitFocusModeButton visible={focusModeEnabled} onPress={onExitFocusMode} />
+      {toggle}
+      {exitFocus}
       <View style={styles.tabsScrollContainer}>
         <Animated.ScrollView
           ref={tabsScrollRef}
@@ -1547,17 +1680,7 @@ function ResolvedWorkspaceDesktopTabsRow({
           onScroll={tabScrollBoundary.onScroll}
           scrollEventThrottle={16}
         >
-          <SortableInlineList
-            data={displayedTabs}
-            keyExtractor={tabKeyExtractor}
-            useDragHandle
-            disabled={!externalDndContext && displayedTabs.length < 2}
-            onDragEnd={handleDragEnd}
-            externalDndContext={externalDndContext}
-            activeId={activeDragTabId}
-            getItemData={getTabDragData}
-            renderItem={renderTab}
-          />
+          {list}
           {!layout.requiresHorizontalScrollFallback ? (
             <WorkspaceNewTabButton
               panePanelKinds={panePanelKinds}
@@ -1579,21 +1702,7 @@ function ResolvedWorkspaceDesktopTabsRow({
         />
       </View>
       {previewMenu}
-      <WorkspacePaneToolbarActions
-        panePanelKinds={panePanelKinds}
-        host={host}
-        launchPurpose={launchPurpose}
-        showNewTabButton={layout.requiresHorizontalScrollFallback}
-        showSplitActions={showPaneSplitActions}
-        showMaximizeAction={showPaneMaximizeAction}
-        paneMaximized={paneMaximized}
-        workspace={workspace}
-        paneId={paneId}
-        newTabShortcutKeys={newTabKeys}
-        onSplitRight={onSplitRight}
-        onSplitDown={onSplitDown}
-        onTogglePaneMaximized={onTogglePaneMaximized}
-      />
+      {actions}
     </View>
   );
 
@@ -1640,7 +1749,7 @@ function ResolvedDesktopTabChip({
   onCloseTabsToLeft: (tabId: string) => Promise<void> | void;
   onCloseTabsToRight: (tabId: string) => Promise<void> | void;
   onCloseOtherTabs: (tabId: string) => Promise<void> | void;
-  resolvedTabWidth: number;
+  resolvedTabWidth: number | "stretch";
   showLabel: boolean;
   showCloseButton: boolean;
   rail: WorkspaceTabRailSurface;
@@ -1663,9 +1772,11 @@ function ResolvedDesktopTabChip({
     item.tab.tabId,
     target.kind === "agent" ? target.agentId : null,
   );
+  const vertical = resolvedTabWidth === "stretch";
   const resolvedTab = useMemo(
     () =>
       buildWorkspaceDesktopTabActions({
+        orientation: vertical ? "vertical" : "horizontal",
         onMoveChat: canMoveChat ? moveChat : undefined, // OTTO(workspace-lifecycle)
         tab: item.tab,
         index,
@@ -1682,6 +1793,7 @@ function ResolvedDesktopTabChip({
         labels,
       }),
     [
+      vertical,
       canMoveChat,
       moveChat,
       index,
@@ -1712,9 +1824,15 @@ function ResolvedDesktopTabChip({
       : rawTooltipLabel;
 
   return (
-    <View style={styles.tabSlot}>
+    <View style={vertical ? styles.verticalTabSlot : styles.tabSlot}>
       {showDropIndicatorBefore ? (
-        <View style={[styles.tabDropIndicator, styles.tabDropIndicatorBefore]} />
+        <View
+          style={
+            vertical
+              ? [styles.railIndicator, styles.railBefore]
+              : [styles.tabDropIndicator, styles.tabDropIndicatorBefore]
+          }
+        />
       ) : null}
       <TabChip
         workspace={workspace}
@@ -1738,7 +1856,13 @@ function ResolvedDesktopTabChip({
         dragHandleProps={dragHandleProps}
       />
       {showDropIndicatorAfter ? (
-        <View style={[styles.tabDropIndicator, styles.tabDropIndicatorAfter]} />
+        <View
+          style={
+            vertical
+              ? [styles.railIndicator, styles.railAfter]
+              : [styles.tabDropIndicator, styles.tabDropIndicatorAfter]
+          }
+        />
       ) : null}
     </View>
   );
@@ -1816,6 +1940,51 @@ const styles = StyleSheet.create((theme) => ({
   tabHoverFrame: {
     position: "relative",
   },
+  railSpacer: { flex: 1 },
+  verticalTabSlot: { position: "relative", overflow: "visible", alignSelf: "stretch" },
+  tabVertical: {
+    height: TAB_RAIL_ITEM_HEIGHT,
+    alignSelf: "stretch",
+    paddingRight: 28,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderBottomLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderWidth: 1,
+    borderRightWidth: 0,
+    borderColor: "transparent",
+  },
+  // OTTO(workspace-tabs): the open edge meets the panel. Fade the other edges back to its divider.
+  tabActiveVertical: isWeb
+    ? ({
+        backgroundImage:
+          "linear-gradient(" +
+          theme.colors.surface0 +
+          ", " +
+          theme.colors.surface0 +
+          "), linear-gradient(to right, " +
+          theme.colors.accent +
+          ", " +
+          theme.colors.border +
+          ")",
+        backgroundOrigin: "border-box",
+        backgroundClip: "padding-box, border-box",
+      } as object)
+    : { borderColor: theme.colors.accent },
+  tabLabelSelected: { color: theme.colors.accent },
+  verticalTrailingOverlay: { right: 6 },
+  railIndicator: {
+    position: "absolute",
+    left: 2,
+    right: 8,
+    height: TAB_DROP_INDICATOR_WIDTH,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.accent,
+    zIndex: 10,
+    pointerEvents: "none",
+  },
+  railBefore: { top: -TAB_DROP_INDICATOR_WIDTH / 2 },
+  railAfter: { bottom: -TAB_DROP_INDICATOR_WIDTH / 2 },
   tabSlot: {
     position: "relative",
     overflow: "visible",

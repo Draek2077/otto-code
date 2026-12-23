@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { ResizeHandleProps } from "@/components/resize-handle";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -59,7 +61,44 @@ vi.mock("@/components/settings", () => ({
     );
   },
 }));
-vi.mock("../ui/feature-browser", () => ({ FeatureScopeSelect: () => null }));
+const { handle } = vi.hoisted(() => ({ handle: vi.fn((_props: ResizeHandleProps) => null) }));
+vi.mock("@/components/resize-handle", () => ({ ResizeHandle: handle }));
+vi.mock("@/components/ui/select-field", async () => {
+  const { SettingsSelect } = await import("@/components/settings");
+  return {
+    SelectField: ({
+      onChange,
+      ...props
+    }: {
+      label: string;
+      value: string;
+      options: { value: string; label: string }[];
+      onChange(value: string): void;
+    }) => <SettingsSelect {...props} onValueChange={onChange} />,
+  };
+});
+vi.mock("@/components/ui/pane-content-toolbar", () => ({
+  ToolbarButton: ({ label, onPress }: { label: string; onPress(): void }) => (
+    <button type="button" onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
+vi.mock("@/components/ui/dropdown-trigger", () => ({
+  DropdownTrigger: ({ children }: { children: React.ReactNode }) => (
+    <button type="button">{children}</button>
+  ),
+}));
+vi.mock("@/components/ui/dropdown-menu", () => ({
+  DropdownMenu: ({ children }: { children: React.ReactNode }) => children,
+  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => children,
+  DropdownMenuItem: ({ children, onSelect }: { children: React.ReactNode; onSelect(): void }) => (
+    <button type="button" role="menuitem" onClick={onSelect}>
+      {children}
+    </button>
+  ),
+  DropdownMenuSeparator: () => null,
+}));
 vi.mock("./settings", () => ({}));
 vi.mock("./import", () => ({}));
 vi.mock("./recovery", () => ({ Recovery: () => null }));
@@ -71,13 +110,35 @@ vi.mock("./run-graph", () => ({}));
 vi.mock("./template-preview", () => ({ TemplatePreview: () => null }));
 vi.mock("@/components/ui/switch", () => ({ Switch: () => null }));
 
+// Give RN Web a real layout callback without a browser layout engine.
+const observed = new Map<HTMLElement, () => void>();
+class LayoutObserver {
+  constructor(private notify: (entries: { target: HTMLElement }[]) => void) {}
+  observe(target: HTMLElement) {
+    observed.set(target, () => this.notify([{ target }]));
+  }
+  unobserve(target: HTMLElement) {
+    observed.delete(target);
+  }
+}
+async function measure(host: HTMLElement, width: number) {
+  Object.defineProperty(host, "offsetWidth", { configurable: true, value: width });
+  await act(async () => {
+    observed.get(host)!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 beforeEach(() => {
   vi.stubGlobal("React", React);
+  vi.stubGlobal("ResizeObserver", LayoutObserver);
+  handle.mockClear();
   vi.mocked(useIsCompactFormFactor).mockReturnValue(false);
   vi.mocked(confirmDialog).mockReset().mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
+  observed.clear();
   vi.unstubAllGlobals();
 });
 
@@ -112,7 +173,7 @@ function fixture(entries: WorkflowEntry[] = [], link?: WorkflowEntry) {
       return { ok: true, value };
     }
     if (method !== workflowList.name) throw Error("Unexpected Workflow operation " + method);
-    const { kind, scope: requested } = workflowList.input.parse(input);
+    const { kind, scope: requested, offset = 0 } = workflowList.input.parse(input);
     const items = entries
       .filter(
         ({ ref }) =>
@@ -134,7 +195,16 @@ function fixture(entries: WorkflowEntry[] = [], link?: WorkflowEntry) {
         conductorAgentId: null,
         agentCount: 0,
       }));
-    return { ok: true, value: { items, diagnostics: [], version: 1, nextOffset: null } };
+    const end = offset + 50;
+    return {
+      ok: true,
+      value: {
+        items: items.slice(offset, end),
+        diagnostics: [],
+        version: 1,
+        nextOffset: items.length > end ? end : null,
+      },
+    };
   });
   const client = new QueryClient();
   const surface = (projectId: string, active = true) => (
@@ -156,6 +226,11 @@ function filter(value: string) {
   fireEvent.change(screen.getByLabelText("Library"), { target: { value } });
 }
 function press(name: string) {
+  if (name.startsWith("New ")) {
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+    return;
+  }
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -184,9 +259,8 @@ it("closes the reopened unsaved AI editor when its retained draft is discarded",
   expect(f.drafts()).toHaveLength(0);
   expect(screen.queryByText("Open draft")).toBeNull();
   expect(screen.queryByLabelText("Workflow name")).toBeNull();
-  expect(screen.getByTestId("workflow-library-detail").textContent).toContain(
-    "Select a saved Workflow",
-  );
+  await screen.findByText("No workflows yet");
+  expect(screen.queryByTestId("workflow-library-detail")).toBeNull();
   expect(new Set(f.invoke.mock.calls.map(([method]) => method))).toEqual(
     new Set([workflowList.name, workflowWatch.name]),
   );
@@ -322,7 +396,7 @@ it("leaves an unsaved AI editor out of Run history and reopens its exact draft",
     document: { value: { prompt: "Unpublished task" } },
   });
   filter("run");
-  await within(screen.getByTestId("workflow-library-list")).findByText(/^No /);
+  await within(await screen.findByTestId("workflow-library-empty")).findByText("No runs yet");
   expect(screen.queryByLabelText("Task for the conductor")).toBeNull();
   expect(screen.queryByText(/^Unsaved document/)).toBeNull();
   expect(f.drafts()).toEqual([draft]);
@@ -338,16 +412,15 @@ it("leaves an unsaved AI editor out of Run history and reopens its exact draft",
   );
 });
 
-it("shows run-specific empty states in both wide panes without a selection", async () => {
+it("shows one run-specific empty state with no spurious pagination", async () => {
   const f = fixture();
   filter("run");
-  const list = screen.getByTestId("workflow-library-list");
-  await within(list).findByText(/^No /);
-  const detail = screen.getByTestId("workflow-library-detail");
-  expect({ list: list.textContent, detail: detail.textContent }).toEqual({
-    list: expect.stringContaining("No Workflow runs in this scope."),
-    detail: "Runs appear here when a Workflow starts.",
-  });
+  const empty = await screen.findByTestId("workflow-library-empty");
+  await within(empty).findByText("No runs yet");
+  expect(screen.queryByTestId("workflow-library-detail")).toBeNull();
+  expect(screen.queryByTestId("workflow-library-list")).toBeNull();
+  expect(screen.queryByText("Previous results")).toBeNull();
+  expect(screen.queryByText("More results")).toBeNull();
   expect(f.drafts()).toHaveLength(0);
 });
 
@@ -359,6 +432,76 @@ function run(id: string): WorkflowEntry {
   };
 }
 
+it("persists only the committed list width, retaining it through a constrained and hidden pane", async () => {
+  const f = fixture([entry()]);
+  await screen.findByText("Saved example");
+  const pane = screen.getByTestId("workflows-sidebar").parentElement!;
+  const key = "otto-workflows-sidebar-width";
+  function current() {
+    return handle.mock.calls.at(-1)![0];
+  }
+  function width() {
+    return Math.round(current().sizes[0] * current().containerSize);
+  }
+  await measure(pane, 1001);
+  expect(width()).toBe(280);
+  act(() => current().onPreviewResizeSplit("workflows", [0.45, 0.55]));
+  expect(width()).toBe(450);
+  expect(await AsyncStorage.getItem(key)).toBeNull();
+  await act(async () => current().onResizeSplit("workflows", [0.45, 0.55]));
+  expect(await AsyncStorage.getItem(key)).toBe("450");
+  await measure(pane, 701);
+  expect(width()).toBeLessThan(450);
+  await act(async () => current().onResizeSplit("workflows", current().sizes));
+  expect(await AsyncStorage.getItem(key)).toBe("450");
+  vi.mocked(useIsCompactFormFactor).mockReturnValue(true);
+  f.show(scope.projectId);
+  await measure(pane, 0);
+  expect(await AsyncStorage.getItem(key)).toBe("450");
+  vi.mocked(useIsCompactFormFactor).mockReturnValue(false);
+  f.show(scope.projectId);
+  await measure(pane, 1001);
+  expect(width()).toBe(450);
+  expect(await AsyncStorage.getItem(key)).toBe("450");
+});
+
+it("keeps the summary and paging controls outside the scrolling list", async () => {
+  fixture(Array.from({ length: 51 }, (_, index) => run(String(index + 1))));
+  filter("run");
+  await screen.findByText("Saved 1");
+  const header = screen.getByTestId("workflow-library-summary");
+  expect(screen.getByTestId("workflow-library-items").contains(header)).toBe(false);
+  expect(within(header).getByText("Runs")).toBeDefined();
+  expect(within(header).getByText("1–50")).toBeDefined();
+  expect(within(header).queryByRole("button", { name: "Previous results" })).toBeNull();
+  press("More results");
+  await screen.findByText("Saved 51");
+  expect(within(header).queryByRole("button", { name: "More results" })).toBeNull();
+  press("Previous results");
+  await screen.findByText("Saved 1");
+});
+
+it("keeps a draft and its pinned actions when switching between split and compact panes", async () => {
+  const f = fixture([entry()]);
+  await screen.findByText("Saved example");
+  expect(within(screen.getByTestId("workflow-library-summary")).getByText("1")).toBeDefined();
+  press("Saved example");
+  const input = await screen.findByLabelText<HTMLInputElement>("Workflow name");
+  fireEvent.change(input, { target: { value: "Retained edit" } });
+  const body = screen.getByTestId("workflow-editor-body");
+  expect(body.contains(screen.getByTestId("workflow-editor-actions"))).toBe(false);
+  vi.mocked(useIsCompactFormFactor).mockReturnValue(true);
+  f.show(scope.projectId);
+  expect(screen.queryByRole("button", { name: "Saved example" })).toBeNull();
+  expect(screen.getByTestId("workflow-editor-body")).toBe(body);
+  vi.mocked(useIsCompactFormFactor).mockReturnValue(false);
+  f.show(scope.projectId);
+  expect(screen.getByRole("button", { name: "Saved example" })).toBeDefined();
+  expect(screen.getByTestId("workflow-editor-body")).toBe(body);
+  expect(screen.getByLabelText<HTMLInputElement>("Workflow name").value).toBe("Retained edit");
+  expect(f.drafts()).toHaveLength(1);
+});
+
 it("switches between saved definitions and runs without losing pending edits or leaking selections", async () => {
   const f = fixture([entry(), run("first"), run("second")]);
   await screen.findByText("Saved example");
@@ -368,9 +511,7 @@ it("switches between saved definitions and runs without losing pending edits or 
   });
   filter("run");
   await screen.findByText("Saved first");
-  expect(screen.getByTestId("workflow-library-detail").textContent).toBe(
-    "Select a run to inspect its status and results.",
-  );
+  expect(screen.getByTestId("workflow-library-detail").textContent).toContain("Select a run");
   press("Saved first");
   await screen.findByText("Run first · completed");
   filter("run");
@@ -400,7 +541,7 @@ it("shows the compact run list instead of a draft and aligns new and retained te
   press("New Graph");
   fireEvent.change(screen.getByLabelText("Graph name"), { target: { value: "My local graph" } });
   filter("run");
-  await screen.findByText("No Workflow runs in this scope.");
+  await screen.findByText("No runs yet");
   expect(screen.queryByLabelText("Graph name")).toBeNull();
   expect(screen.queryByText("Workflows library")).toBeNull();
   press("New template");
@@ -420,6 +561,23 @@ it("shows the compact run list instead of a draft and aligns new and retained te
   fireEvent.click(screen.getAllByRole("button", { name: "Open draft" })[0]);
   expect(screen.getByLabelText<HTMLSelectElement>("Library").value).toBe("definition");
   expect(screen.getByLabelText<HTMLInputElement>("Graph name").value).toBe("My local graph");
+});
+
+it("limits draft actions to local ones and keeps templates out of Run", async () => {
+  vi.mocked(useIsCompactFormFactor).mockReturnValue(true);
+  fixture();
+  press("New Graph");
+  const actions = within(screen.getByTestId("workflow-editor-actions"));
+  expect(actions.getByRole("button", { name: "Save" })).toBeDefined();
+  expect(actions.getByRole("button", { name: "Validate" })).toBeDefined();
+  expect(actions.getByRole("button", { name: "Run" }).getAttribute("aria-disabled")).toBe("true");
+  press("More workflow actions");
+  expect(actions.getByRole("menuitem", { name: "Copy" })).toBeDefined();
+  expect(actions.queryByRole("menuitem", { name: "Delete" })).toBeNull();
+  expect(actions.queryByRole("menuitem", { name: "Export" })).toBeNull();
+  expect(actions.queryByRole("menuitem", { name: "Reload saved" })).toBeNull();
+  press("New template");
+  expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
 });
 
 it("opens linked runs in Run history and leaves that filter when creating an AI draft", async () => {
@@ -442,7 +600,7 @@ it("clears the definition launch form when browsing runs without requesting a st
   press("Run");
   expect(screen.getByTestId("workflow-library-detail").textContent).toContain("Run AI Workflow");
   filter("run");
-  await screen.findByText("No Workflow runs in this scope.");
+  await screen.findByText("No runs yet");
   expect(screen.queryByText("Run AI Workflow")).toBeNull();
   expect(new Set(f.invoke.mock.calls.map(([method]) => method))).toEqual(
     new Set([workflowList.name, workflowWatch.name, workflowRead.name]),

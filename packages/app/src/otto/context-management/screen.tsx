@@ -6,7 +6,8 @@ import {
 } from "./report-view";
 import { ProfileMemoryPane, ProfileMemorySelector } from "../agent-profiles/memory-pane";
 import { useHostFeature } from "@/runtime/host-features";
-import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import Files from "lucide-react-native/icons/files";
 import { ContextLayout, useContextLayout } from "./layout";
 import React, {
   useCallback,
@@ -16,7 +17,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ScrollView, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   usePaseo,
   useRpc,
@@ -26,17 +27,17 @@ import {
 import {
   readContextAgents,
   readContextReport,
+  type ContextReport,
   readContextPreview,
   type ContextSelection,
 } from "@getpaseo/plugin/otto/context-management";
 import { useFetchQuery } from "@/data/query";
-import { SettingsRow } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { ContextTree } from "./tree";
 import { styles } from "./styles";
-import { FeatureScopeSelect, featureBrowserStyles } from "../ui/feature-browser";
+import { FeatureEmptyState, FeatureScopeSelect, featureBrowserStyles } from "../ui/feature-browser";
 import { ContextEdgeEdit } from "./edge-edit";
 import type { ContextSourceSelection } from "./selection";
 import { ContextSourceDrafts } from "./source-model";
@@ -49,44 +50,66 @@ const windows = [16384, 32768, 65536, 131072, 200000, 1000000].map((value) => ({
   value: String(value),
   label: value.toLocaleString() + " tokens",
 }));
+// Keep the reader useful on desktop without drilling into a document on phones.
+function initialSource(report: ContextReport | undefined): ContextSourceSelection | null {
+  if (!report || needsContextStarter(report)) return null;
+  const files = report.nodes.filter(
+    (n) => n.costClass !== "referenced" && (!n.category || n.category === "context_files"),
+  );
+  const project = files.filter((n) => n.scope === "project");
+  const [largest] = (project.length ? project : files).sort(
+    (a, b) => b.estimatedTokens - a.estimatedTokens,
+  );
+  return largest ? { nodeId: largest.id, category: null } : null;
+}
+function useContextCompaction(
+  active: boolean,
+  writeState: ReturnType<ContextEdgeEdit["getSnapshot"]>,
+  selection: ContextSourceSelection | null,
+) {
+  const [target, setTarget] = useState<string | null>(null);
+  const close = useCallback(() => setTarget(null), []);
+  const selectedId = selection?.nodeId;
+  const compaction = useMemo(
+    () => ({
+      disabled: !active || writeState.busy || writeState.blocked || !selectedId,
+      open() {
+        if (selectedId) setTarget(selectedId);
+      },
+    }),
+    [active, selectedId, writeState.busy, writeState.blocked],
+  );
+  return { compaction, compactionTarget: target, closeCompaction: close };
+}
 function ContextReportBody({
   hostId,
   workspaceId,
   active,
   profileId,
   profileSelector,
+  memory,
 }: {
   hostId: string;
   workspaceId: string;
   active: boolean;
   profileId?: string;
   profileSelector?: React.ReactNode;
+  memory?: React.ReactNode;
 }) {
   const readAgents = useRpc(readContextAgents);
   const readReport = useRpc(readContextReport);
   const readPreview = useRpc(readContextPreview);
   const [agentId, setAgentId] = useState("");
   const [windowTokens, setWindowTokens] = useState("200000");
-  const [selection, setSelection] = useState<ContextSourceSelection | null>(null);
+  const [picked, setSelection] = useState<ContextSourceSelection | null>(null);
   const [notice, setNotice] = useState("");
   const [reviewEpoch, setReviewEpoch] = useState(0);
   const [writeModel, setWriteModel] = useState(() => new ContextEdgeEdit());
   const [sourceDrafts] = useState(() => new ContextSourceDrafts());
-  const [compactionTarget, setCompactionTarget] = useState<string | null>(null);
-  const closeCompaction = useCallback(() => setCompactionTarget(null), []);
   const writeState = useSyncExternalStore(
     writeModel.subscribe,
     writeModel.getSnapshot,
     writeModel.getSnapshot,
-  );
-  const compaction = useMemo(
-    () => ({
-      disabled: !active || writeState.busy || writeState.blocked || !selection?.nodeId,
-      open() {
-        if (selection?.nodeId) setCompactionTarget(selection.nodeId);
-      },
-    }),
-    [active, selection, writeState.busy, writeState.blocked],
   );
   useLayoutEffect(() => (active ? writeModel.activate() : undefined), [active, writeModel]);
   const { compact, measure } = useContextLayout();
@@ -126,6 +149,15 @@ function ContextReportBody({
       return result.value;
     },
   });
+  const selection = useMemo(
+    () => picked ?? (!compact ? initialSource(report.data) : null),
+    [picked, compact, report.data],
+  );
+  const { compaction, compactionTarget, closeCompaction } = useContextCompaction(
+    active,
+    writeState,
+    selection,
+  );
   useEffect(() => {
     if (
       selection?.nodeId &&
@@ -141,6 +173,12 @@ function ContextReportBody({
     setNotice("");
     setSelection(value);
   }, []);
+  const changeView = useCallback(
+    (view: "source" | "preview") => {
+      if (selection) setSelection({ ...selection, view });
+    },
+    [selection],
+  );
   const options = useMemo(
     () => [
       { value: "", label: "Current Otto instructions (not sent)" },
@@ -195,7 +233,14 @@ function ContextReportBody({
     setWindowTokens(value);
   }, []);
   const back = useCallback(() => setSelection(null), []);
-  const contentVisible = report.status === "success";
+  if (report.isLoading && !report.data)
+    return (
+      <View style={styles.loading} testID="context-report-frame" onLayout={measure}>
+        <LoadingSpinner color={styles.fill.backgroundColor} accessibilityLabel="Loading context" />
+        <Text style={styles.caption}>Loading context...</Text>
+      </View>
+    );
+  const readyReport = report.status === "success" ? report.data : undefined;
   const overview = {
     header: (
       <ContextControls
@@ -203,14 +248,13 @@ function ContextReportBody({
         agentId={agentId}
         windowTokens={windowTokens}
         options={options}
-        profileSelector={agentId ? undefined : profileSelector}
+        profileSelector={profileSelector}
         windows={windows}
         chooseAgent={chooseAgent}
         chooseWindow={chooseWindow}
         refresh={refresh}
         fetching={report.isFetching}
         busy={writeState.busy}
-        compaction={compaction}
       />
     ),
     summary: (
@@ -221,28 +265,37 @@ function ContextReportBody({
           error={report.error}
           loading={report.isLoading}
         />
-        {contentVisible && report.data ? <ContextSummary report={report.data} /> : null}
+        {readyReport ? (
+          <ContextSummary
+            report={readyReport}
+            selection={selection}
+            onSelect={chooseSource}
+            disabled={writeState.busy}
+          />
+        ) : null}
       </>
     ),
   };
-  const tree =
-    contentVisible && report.data ? (
-      <ContextTree
-        key={reviewEpoch}
-        report={report.data}
-        scope={scope}
-        active={active}
-        onSelect={chooseSource}
-        onChanged={changed}
-        writeModel={writeModel}
-        writeState={writeState}
-      />
-    ) : null;
-  const detail = contentVisible ? (
+  const tree = readyReport ? (
+    <ContextTree
+      key={reviewEpoch}
+      compaction={compact ? undefined : compaction}
+      selectedId={selection?.nodeId}
+      memory={memory}
+      report={readyReport}
+      scope={scope}
+      active={active}
+      onSelect={chooseSource}
+      onChanged={changed}
+      writeModel={writeModel}
+      writeState={writeState}
+    />
+  ) : null;
+  const detail = readyReport ? (
     <ContextStarterGate
       selected={selection !== null}
-      ready={contentVisible}
-      report={report.data}
+      ready
+      report={readyReport}
       scope={scope}
       active={active}
       writeModel={writeModel}
@@ -250,6 +303,10 @@ function ContextReportBody({
       onChanged={changed}
     >
       <ContextSelectedDetail
+        onViewChange={changeView}
+        compaction={compaction}
+        refresh={refresh}
+        refreshing={report.isFetching || writeState.busy}
         compact={compact}
         selection={selection}
         onBack={back}
@@ -265,12 +322,13 @@ function ContextReportBody({
       />
     </ContextStarterGate>
   ) : null;
+  const panes = { ...overview, tree, detail };
   const layout = (
     <ContextLayout
       compact={compact}
-      {...overview}
-      tree={!compact || !selection ? tree : null}
-      detail={!compact || selection || needsContextStarter(report.data) ? detail : null}
+      {...panes}
+      drillDown={Boolean(selection)}
+      showStarter={needsContextStarter(readyReport)}
     />
   );
   return (
@@ -299,39 +357,27 @@ function ContextBody(props: { hostId: string; workspaceId: string; active: boole
     () => <ProfileMemorySelector hostId={props.hostId} profileId={profileId} select={select} />,
     [props.hostId, profileId],
   );
-  const [memory, setMemory] = useState(false);
-  const showMemory = useCallback(() => setMemory(true), []);
-  const showReport = useCallback(() => setMemory(false), []);
-  if (!supported) return <ContextReportBody {...props} />;
-  return (
-    <View style={styles.page}>
-      <View style={styles.actions}>
-        <Button size="sm" variant={memory ? "ghost" : "outline"} onPress={showReport}>
-          Context
-        </Button>
-        <Button size="sm" variant={memory ? "outline" : "ghost"} onPress={showMemory}>
-          Memory
-        </Button>
-      </View>
-      <View style={memory ? styles.hidden : styles.page}>
-        <ContextReportBody
-          {...props}
-          active={props.active && !memory}
-          profileId={profileId}
-          profileSelector={selector}
-        />
-      </View>
-      {memory && props.active ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          {selector}
+  const memory = useMemo(
+    () =>
+      supported ? (
+        <View style={styles.sources}>
           <ProfileMemoryPane
             hostId={props.hostId}
             workspaceId={props.workspaceId}
             profileId={profileId}
           />
-        </ScrollView>
-      ) : null}
-    </View>
+        </View>
+      ) : null,
+    [supported, props.hostId, props.workspaceId, profileId],
+  );
+  if (!supported) return <ContextReportBody {...props} />;
+  return (
+    <ContextReportBody
+      {...props}
+      profileId={profileId}
+      profileSelector={selector}
+      memory={memory}
+    />
   );
 }
 function ContextFrame({ hostId, workspaceId }: { hostId: string; workspaceId: string }) {
@@ -396,7 +442,11 @@ export function ContextManagementScreen(props: PluginScreenProps) {
           active={active}
         />
       ) : (
-        <SettingsRow label="Select the workspace whose context you want to inspect." />
+        <FeatureEmptyState
+          icon={Files}
+          title="Choose a workspace"
+          description="Select the workspace whose context you want to inspect."
+        />
       )}
     </View>
   );

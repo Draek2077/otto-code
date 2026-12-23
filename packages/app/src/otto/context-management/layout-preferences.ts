@@ -16,7 +16,7 @@ export function contextReadingWidth(width: number, available: number): number {
 // Use spare reading space for the default and old undersized widths. A deliberate
 // splitter drag still has the full range and is the only way to save a new width.
 export function contextRestoredWidth(width: number, available: number): number {
-  const preferred = width < MIN_READING_PANE ? Math.min(520, Math.round(available * 0.45)) : width;
+  const preferred = width < MIN_READING_PANE ? Math.min(400, Math.round(available * 0.34)) : width;
   return contextReadingWidth(preferred, available);
 }
 
@@ -65,7 +65,7 @@ function legacyWidth(raw: string | null): number {
 export class ContextLayoutPreferences {
   private state: ContextReadingLayout & { loaded: boolean; error: string } = {
     width: DEFAULT_CONTEXT_WIDTH,
-    summaryRatio: 0.5,
+    summaryRatio: 0.3,
     loaded: false,
     error: "",
   };

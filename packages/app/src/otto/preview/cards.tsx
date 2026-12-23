@@ -1,131 +1,370 @@
-import React, { useCallback } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import type { z } from "zod";
-import type { PreviewServer, PreviewCommandSchema } from "@getpaseo/plugin/otto/preview";
-import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { withUnistyles } from "react-native-unistyles";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Copy from "lucide-react-native/icons/copy";
+import Folder from "lucide-react-native/icons/folder";
+import MonitorPlay from "lucide-react-native/icons/monitor-play";
+import Play from "lucide-react-native/icons/play";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import Square from "lucide-react-native/icons/square";
+import type { PreviewServer } from "@getpaseo/plugin/otto/preview";
+import type { Theme } from "@/styles/theme";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { PressRow } from "@/components/ui/press-row";
+import { ScrollView } from "@/components/ui/scroll-view";
+import { SearchField } from "@/components/ui/search-field";
+import { SelectField } from "@/components/ui/select-field";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { launchLabel, commandToStart, type PreviewCommand, type PreviewEntry } from "./inventory";
 import { styles } from "./styles";
-export type PreviewCommand = z.infer<typeof PreviewCommandSchema>;
-export function CommandCard({
-  command,
-  busy,
-  start,
-}: {
-  command: PreviewCommand;
-  busy: boolean;
-  start(command: PreviewCommand): void;
-}) {
-  const begin = useCallback(() => start(command), [command, start]);
+
+const FolderIcon = withUnistyles(Folder);
+const PreviewIcon = withUnistyles(MonitorPlay);
+const RefreshIcon = withUnistyles(RefreshCw);
+const CopyIcon = withUnistyles(Copy);
+const muted = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+const status = {
+  ready: { label: "Ready", variant: "success" },
+  starting: { label: "Starting", variant: "warning" },
+  error: { label: "Error", variant: "error" },
+  stopped: { label: "Stopped", variant: "muted" },
+  configured: { label: "Not started", variant: "muted" },
+} as const;
+
+interface ServerListProps {
+  entries: PreviewEntry[];
+  selected: PreviewEntry;
+  select(id: string): void;
+}
+
+function describe(entry: PreviewEntry) {
+  if (!entry.server) return "Port " + entry.port;
+  const process = entry.server.managed ? "Otto" : "External";
   return (
-    <SettingsCard>
-      <SettingsRow label={command.name} hint={command.url}>
-        <Button variant="outline" size="sm" onPress={begin} disabled={busy}>
-          Start or reuse
-        </Button>
-      </SettingsRow>
-      <SettingsRow label="Command" hint={command.command} />
-    </SettingsCard>
+    process + " · " + entry.port + (entry.server.pid === null ? "" : " · PID " + entry.server.pid)
   );
 }
-export function ServerCard({
-  server,
+
+function ServerPicker({ entries, selected, select }: ServerListProps) {
+  const options = useMemo(
+    () =>
+      entries.map((entry) => ({
+        id: entry.id,
+        value: entry.id,
+        label: entry.name + " · " + entry.port,
+        description: status[entry.server?.status ?? "configured"].label + " · " + describe(entry),
+      })),
+    [entries],
+  );
+  return (
+    <View style={styles.picker}>
+      <SelectField
+        label="Preview server"
+        value={selected.id}
+        selectedDisplay={options.find((item) => item.id === selected.id) ?? null}
+        options={options}
+        onChange={select}
+        placeholder="Choose a server"
+        emptyText="No matching servers"
+        field={false}
+        searchable={entries.length > 6}
+        size="sm"
+        triggerTestID="preview-server-picker"
+      />
+    </View>
+  );
+}
+
+export function RefreshButton({
+  label,
+  refresh,
+  disabled,
+}: {
+  label: string;
+  refresh(): void;
+  disabled: boolean;
+}) {
+  return (
+    <ToolbarButton label={label} onPress={refresh} disabled={disabled}>
+      <RefreshIcon size={14} uniProps={muted} />
+    </ToolbarButton>
+  );
+}
+
+export function ServerToolbar({
+  cwd,
+  entries,
   selected,
-  busy,
+  select,
+  compact,
+  disabled,
+  refresh,
+  copySetup,
+}: {
+  cwd: string;
+  entries: PreviewEntry[];
+  selected: PreviewEntry | undefined;
+  select(id: string): void;
+  compact: boolean;
+  copySetup?: () => void;
+  disabled: boolean;
+  refresh(): void;
+}) {
+  return (
+    <PaneContentToolbar style={styles.toolbar}>
+      {compact && selected && entries.length > 1 ? (
+        <ServerPicker entries={entries} selected={selected} select={select} />
+      ) : (
+        <>
+          <FolderIcon size={15} uniProps={muted} />
+          <Text style={styles.path} numberOfLines={1} ellipsizeMode="middle" selectable>
+            {cwd}
+          </Text>
+        </>
+      )}
+      {copySetup ? (
+        <ToolbarButton label="Copy detection prompt" onPress={copySetup} disabled={disabled}>
+          <CopyIcon size={14} uniProps={muted} />
+        </ToolbarButton>
+      ) : null}
+      <RefreshButton label="Refresh servers" disabled={disabled} refresh={refresh} />
+    </PaneContentToolbar>
+  );
+}
+
+function ServerRow({
+  entry,
+  selected,
   select,
 }: {
-  server: PreviewServer;
+  entry: PreviewEntry;
   selected: boolean;
-  busy: boolean;
   select(id: string): void;
 }) {
-  const choose = useCallback(() => select(server.id), [select, server.id]);
+  const [hovered, setHovered] = useState(false);
+  const enter = useCallback(() => setHovered(true), []);
+  const leave = useCallback(() => setHovered(false), []);
+  const choose = useCallback(() => select(entry.id), [select, entry.id]);
+  const rowStyle = useMemo(
+    () => [styles.row, hovered && styles.hovered, selected && styles.selected],
+    [hovered, selected],
+  );
+  const accessibilityState = useMemo(() => ({ selected }), [selected]);
+  const state = status[entry.server?.status ?? "configured"];
+  const hint = describe(entry);
   return (
-    <SettingsCard>
-      <SettingsRow
-        label={server.name}
-        hint={`${server.managed ? "Otto-owned" : "External"} · ${server.port}`}
-      >
-        <Button
-          variant={selected ? "secondary" : "outline"}
-          size="sm"
-          disabled={busy}
-          onPress={choose}
-        >
-          Logs and actions
-        </Button>
-      </SettingsRow>
-      <SettingsRow label={server.url}>
-        <StatusBadge
-          label={server.status}
-          variant={server.status === "error" ? "error" : "muted"}
-        />
-      </SettingsRow>
-    </SettingsCard>
+    <PressRow
+      accessibilityRole="button"
+      accessibilityLabel={entry.name + ", " + hint + ", " + state.label}
+      accessibilityState={accessibilityState}
+      onPress={choose}
+      onPointerEnter={enter}
+      onPointerLeave={leave}
+      style={rowStyle}
+      contentStyle={styles.rowContent}
+      highlightStyle={styles.pressed}
+      pressTargetStyle={styles.rowTarget}
+    >
+      <View style={styles.name}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {entry.name}
+        </Text>
+        <Text style={styles.caption} numberOfLines={1} ellipsizeMode="middle">
+          {hint}
+        </Text>
+      </View>
+      {entry.server ? <StatusBadge {...state} size="xs" /> : null}
+    </PressRow>
   );
 }
-export function ServerDetail({
-  server,
+
+export function ServerList({ entries, selected, select }: ServerListProps) {
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const visible = term
+    ? entries.filter((entry) => (entry.name + " " + describe(entry)).toLowerCase().includes(term))
+    : entries;
+  return (
+    <View style={styles.page} testID="preview-server-list">
+      <View style={styles.listHeading}>
+        <Text style={styles.label}>Servers</Text>
+        <Text style={styles.caption}>{entries.length}</Text>
+      </View>
+      {entries.length > 6 || search ? (
+        <View style={styles.search}>
+          <SearchField
+            fullWidth
+            size="sm"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search servers"
+            clearAccessibilityLabel="Clear server search"
+          />
+        </View>
+      ) : null}
+      <ScrollView
+        style={styles.page}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {visible.length === 0 ? <Text style={styles.caption}>No matching servers</Text> : null}
+        {visible.map((entry) => (
+          <ServerRow
+            key={entry.id}
+            entry={entry}
+            select={select}
+            selected={entry.id === selected.id}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+export function PreviewSetup({
+  copySetup,
   busy,
-  stop,
-  open,
-  children,
+  invalid,
 }: {
-  server: PreviewServer;
+  copySetup(): void;
   busy: boolean;
+  invalid: boolean;
+}) {
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.center}>
+      <View style={styles.setup}>
+        <PreviewIcon size={28} uniProps={muted} />
+        <Text style={styles.title}>
+          {invalid ? "Check your launch configuration" : "Set up Preview servers"}
+        </Text>
+        <Text style={styles.setupHint}>
+          {invalid
+            ? "Fix .claude/launch.json in this workspace, then refresh the server list."
+            : "Paste the detection prompt into a workspace chat to find your development servers and save them in .claude/launch.json."}
+        </Text>
+        <Button variant="default" leftIcon={Copy} onPress={copySetup} disabled={busy}>
+          Copy detection prompt
+        </Button>
+      </View>
+    </ScrollView>
+  );
+}
+
+interface ServerControls {
+  entry: PreviewEntry;
+  busy: boolean;
+  start(command: PreviewCommand): void;
   stop(server: PreviewServer): void;
   open(server: PreviewServer): void;
-  children: React.ReactNode;
-}) {
-  const stopServer = useCallback(() => stop(server), [stop, server]);
-  const openServer = useCallback(() => open(server), [open, server]);
+}
+
+function ServerHeader({ entry, busy, start, stop, open }: ServerControls) {
+  const { server } = entry;
+  const command = commandToStart(entry);
+  const begin = useCallback(() => {
+    if (command) start(command);
+  }, [command, start]);
+  const stopServer = useCallback(() => {
+    if (server) stop(server);
+  }, [server, stop]);
+  const openServer = useCallback(() => {
+    if (server) open(server);
+  }, [server, open]);
+  const canOpen = server && (server.status !== "stopped" || server.browserId);
+  const state = status[server?.status ?? "configured"];
   return (
-    <SettingsSection
-      title={server.name}
-      info="The server and its designated browser remain independent. Closing its tab does not stop the process."
-    >
-      <SettingsCard>
-        <SettingsRow label="Browser" hint={server.url}>
-          <Button variant="outline" size="sm" onPress={openServer} disabled={busy}>
+    <View style={styles.header}>
+      <View style={styles.summary}>
+        <View style={styles.nameRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {entry.name}
+          </Text>
+          <StatusBadge {...state} size="xs" />
+        </View>
+        <Text selectable style={styles.caption} numberOfLines={2} ellipsizeMode="middle">
+          {entry.server?.url ?? entry.command?.url}
+        </Text>
+      </View>
+      <View style={styles.actions}>
+        {command ? (
+          <Button variant="default" leftIcon={Play} onPress={begin} disabled={busy}>
+            Start or reuse
+          </Button>
+        ) : null}
+        {canOpen ? (
+          <Button
+            variant={command ? "outline" : "default"}
+            leftIcon={MonitorPlay}
+            onPress={openServer}
+            disabled={busy}
+          >
             Open browser
           </Button>
-        </SettingsRow>
-        <SettingsRow
-          label={server.managed ? "Owned process tree" : "External process"}
-          hint={
-            server.managed
-              ? "Only an explicit Stop or daemon shutdown stops this process."
-              : "Otto did not start this process and cannot stop it."
-          }
-        >
+        ) : null}
+        {server?.managed ? (
           <Button
-            variant="destructive"
-            size="sm"
+            variant="outline"
+            leftIcon={Square}
             onPress={stopServer}
-            disabled={busy || !server.managed || server.status === "stopped"}
+            disabled={busy || server.status === "stopped"}
           >
             Stop
           </Button>
-        </SettingsRow>
-      </SettingsCard>
-      {server.error ? <Alert variant="error" description={server.error} /> : null}
-      {children}
-    </SettingsSection>
+        ) : null}
+      </View>
+    </View>
   );
 }
-export function PreviewLogText({
-  lines,
-}: {
-  lines: { sequence: number; source: string; text: string }[];
-}) {
+
+function LaunchCommand({ command, tracked }: { command: PreviewCommand; tracked: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useCallback(() => setExpanded((previous) => !previous), []);
   return (
-    <View>
-      <Text selectable style={styles.code}>
-        {lines.length
-          ? lines.map((line) => `[${line.source}] ${line.text}`).join("\n")
-          : "No matching output yet."}
-      </Text>
+    <View style={styles.launch}>
+      {tracked ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={expanded ? ChevronDown : ChevronRight}
+          onPress={toggle}
+        >
+          Launch command
+        </Button>
+      ) : (
+        <Text style={styles.label}>Launch command</Text>
+      )}
+      {!tracked || expanded ? (
+        <>
+          <Text style={styles.code} selectable>
+            {launchLabel(command.command)}
+          </Text>
+          <Text style={styles.caption}>From .claude/launch.json · Port {command.port}</Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export function ServerDetail({ children, ...props }: ServerControls & { children: ReactNode }) {
+  const { entry } = props;
+  const { command, server } = entry;
+  return (
+    <View style={styles.page} testID="preview-server-detail">
+      <ServerHeader {...props} />
+      <ScrollView style={styles.page} contentContainerStyle={styles.detail}>
+        {server?.error ? <Alert variant="error" description={server.error} /> : null}
+        {server ? (
+          <Text style={styles.caption}>
+            {server.managed ? describe(entry) : "External server. Only its owner can stop it."}
+          </Text>
+        ) : null}
+        {command ? <LaunchCommand command={command} tracked={Boolean(server)} /> : null}
+        {children}
+      </ScrollView>
     </View>
   );
 }

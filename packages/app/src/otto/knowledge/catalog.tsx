@@ -1,58 +1,127 @@
-import { useCallback, useMemo, useRef } from "react";
-import { View } from "react-native";
-import {
-  SettingsAction,
-  SettingsCard,
-  SettingsInput,
-  SettingsRow,
-  SettingsSection,
-  SettingsSwitch,
-} from "@/components/settings";
-import type { SettingsInputHandle } from "@getpaseo/plugin/client/ui";
+import { useCallback, useMemo, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
+import BookOpen from "lucide-react-native/icons/book-open";
+import Bookmark from "lucide-react-native/icons/bookmark";
+import Compass from "lucide-react-native/icons/compass";
+import Lightbulb from "lucide-react-native/icons/lightbulb";
+import FolderKanban from "lucide-react-native/icons/folder-kanban";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import Network from "lucide-react-native/icons/network";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import type { LucideIcon } from "lucide-react-native";
 import type { KnowledgeCatalog } from "@getpaseo/plugin/otto/project-knowledge";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
+import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { KnowledgeSelection } from "./document";
-import { styles } from "./styles";
+import { KnowledgeIcon } from "./chrome";
+
 type Summary = KnowledgeCatalog["records"][number];
-function PageRow({
-  page,
-  onSelect,
+const icons: Record<Summary["kind"], LucideIcon> = {
+  decision: Compass,
+  constraint: ShieldCheck,
+  requirement: ListChecks,
+  finding: Lightbulb,
+  project: FolderKanban,
+  architecture: Network,
+  reference: Bookmark,
+};
+
+function Entry({
+  title,
+  type,
+  icon,
+  selected,
+  open,
+  testID,
+  disabled,
 }: {
-  page: Summary;
-  onSelect(selection: KnowledgeSelection): void;
+  title: string;
+  type: string;
+  icon: LucideIcon;
+  selected: boolean;
+  open(): void;
+  testID: string;
+  disabled: boolean;
 }) {
+  const [hovered, setHovered] = useState(false);
+  const state = useMemo(() => ({ selected, disabled }), [selected, disabled]);
+  const enter = useCallback(() => setHovered(true), []);
+  const leave = useCallback(() => setHovered(false), []);
+  return (
+    <View testID={testID} onPointerEnter={enter} onPointerLeave={leave}>
+      <Tooltip enabledOnDesktop enabledOnMobile={false} delayDuration={350}>
+        <TooltipTrigger
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${title}`}
+          accessibilityHint={type}
+          accessibilityState={state}
+          disabled={disabled}
+          onPress={open}
+          style={[s.item, hovered && !disabled && s.hover, selected && s.selected]}
+        >
+          <KnowledgeIcon icon={icon} />
+          <Text style={s.title} numberOfLines={2}>
+            {title}
+          </Text>
+        </TooltipTrigger>
+        <TooltipContent side="right" align="center">
+          <Text style={s.tooltip}>{`Type: ${type}`}</Text>
+        </TooltipContent>
+      </Tooltip>
+    </View>
+  );
+}
+
+interface Navigation {
+  selection: KnowledgeSelection | null;
+  onSelect(selection: KnowledgeSelection): void;
+  disabled: boolean;
+}
+
+function PageRow({ page, selection, onSelect, disabled }: Navigation & { page: Summary }) {
   const open = useCallback(
     () => onSelect({ type: "page", id: page.id, kind: page.kind }),
     [onSelect, page.id, page.kind],
   );
-  const status = { proposed: "Draft", confirmed: "Confirmed", superseded: "History" }[page.status];
   return (
-    <SettingsAction
-      label={page.title}
+    <Entry
+      title={page.title}
+      type={page.kind}
+      icon={icons[page.kind]}
+      open={open}
+      selected={
+        selection?.type === "page" && selection.kind === page.kind && selection.id === page.id
+      }
       testID={`knowledge-record-${page.id}`}
-      hint={`${page.kind} · ${status}`}
-      actionLabel="Open"
-      onPress={open}
+      disabled={disabled}
     />
   );
 }
 function RootRow({
   slug,
+  selection,
   onSelect,
-}: {
+  disabled,
+}: Navigation & {
   slug: KnowledgeCatalog["roots"][number]["slug"];
-  onSelect(selection: KnowledgeSelection): void;
 }) {
   const open = useCallback(() => onSelect({ type: "root", slug }), [slug, onSelect]);
   return (
-    <SettingsAction
-      label={`${slug[0].toUpperCase()}${slug.slice(1)}`}
+    <Entry
+      title={slug[0].toUpperCase() + slug.slice(1)}
+      type="Project map"
+      icon={BookOpen}
+      open={open}
+      selected={selection?.type === "root" && selection.slug === slug}
       testID={`knowledge-root-${slug}`}
-      actionLabel="Open"
-      onPress={open}
+      disabled={disabled}
     />
   );
 }
+
 export function KnowledgeCatalogView({
   catalog,
   query,
@@ -61,8 +130,8 @@ export function KnowledgeCatalogView({
   setQuery,
   setInactive,
   setOffset,
-  onSelect,
-}: {
+  ...navigation
+}: Navigation & {
   catalog: KnowledgeCatalog;
   query: string;
   inactive: boolean;
@@ -70,64 +139,127 @@ export function KnowledgeCatalogView({
   setQuery(value: string): void;
   setInactive(value: boolean): void;
   setOffset(value: number): void;
-  onSelect(selection: KnowledgeSelection): void;
 }) {
-  const search = useRef<SettingsInputHandle>(null);
-  const clear = useCallback(() => {
-    search.current?.replaceText("");
-    setQuery("");
-  }, [setQuery]);
   const next = useCallback(() => {
     if (catalog.nextOffset !== null) setOffset(catalog.nextOffset);
   }, [catalog.nextOffset, setOffset]);
   const previous = useCallback(() => setOffset(Math.max(0, offset - 50)), [offset, setOffset]);
-  const roots = useMemo(
-    () =>
-      catalog.roots.map((root) => <RootRow key={root.slug} slug={root.slug} onSelect={onSelect} />),
-    [catalog.roots, onSelect],
-  );
-  const pages = useMemo(
-    () => catalog.records.map((page) => <PageRow key={page.id} page={page} onSelect={onSelect} />),
-    [catalog.records, onSelect],
-  );
   return (
     <>
-      <SettingsSection title="Project map">
-        <SettingsCard>{roots}</SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Knowledge pages">
-        <SettingsCard>
-          <SettingsInput
-            ref={search}
-            label="Search titles and tags"
-            initialValue={query}
-            onChangeText={setQuery}
-          />
-          <SettingsRow label="Search">
-            <Button variant="outline" size="sm" onPress={clear} disabled={!query}>
-              Clear
-            </Button>
-          </SettingsRow>
-          <SettingsSwitch
-            label="Include Draft and History"
+      <View style={s.filters}>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search titles and tags"
+          clearAccessibilityLabel="Clear"
+          focusOnClear
+          clearOnEscape
+          fullWidth
+          size="sm"
+        />
+        <View style={s.toggle}>
+          <Text style={s.caption}>Include Draft and History</Text>
+          <Switch
             value={inactive}
             onValueChange={setInactive}
+            accessibilityLabel="Include Draft and History"
           />
-        </SettingsCard>
-        {pages.length ? (
-          <SettingsCard>{pages}</SettingsCard>
-        ) : (
-          <SettingsRow label="No matching Knowledge pages." />
-        )}
-        <View style={styles.actions}>
-          <Button variant="outline" size="sm" onPress={previous} disabled={!offset}>
+        </View>
+      </View>
+      <ScrollView
+        style={s.list}
+        contentContainerStyle={s.listContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {!query && catalog.roots.length > 0 ? (
+          <View>
+            <Text style={s.label}>Project map</Text>
+            {catalog.roots.map((root) => (
+              <RootRow key={root.slug} slug={root.slug} {...navigation} />
+            ))}
+          </View>
+        ) : null}
+        <View>
+          <Text style={s.label}>{`Entries (${catalog.total})`}</Text>
+          {catalog.records.map((page) => (
+            <PageRow key={page.id} page={page} {...navigation} />
+          ))}
+          {!catalog.records.length ? (
+            <Text style={s.message}>
+              {query || !inactive
+                ? "No matching Knowledge pages."
+                : "No entries yet. Use New entry to start a draft."}
+            </Text>
+          ) : null}
+        </View>
+      </ScrollView>
+      {offset || catalog.nextOffset !== null ? (
+        <View style={s.pagination}>
+          <Button variant="ghost" size="sm" onPress={previous} disabled={!offset}>
             Previous
           </Button>
-          <Button variant="outline" size="sm" onPress={next} disabled={catalog.nextOffset === null}>
+          <Text
+            style={s.caption}
+          >{`${offset + 1}-${offset + catalog.records.length} of ${catalog.total}`}</Text>
+          <Button variant="ghost" size="sm" onPress={next} disabled={catalog.nextOffset === null}>
             Next
           </Button>
         </View>
-      </SettingsSection>
+      ) : null}
     </>
   );
 }
+
+const s = StyleSheet.create((theme) => ({
+  filters: {
+    padding: theme.spacing[3],
+    gap: theme.spacing[2],
+    borderBottomWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  toggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing[2],
+  },
+  caption: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted, flexShrink: 1 },
+  list: { flex: 1, minHeight: 0 },
+  listContent: {
+    paddingHorizontal: theme.spacing[2],
+    paddingBottom: theme.spacing[4],
+    gap: theme.spacing[2],
+  },
+  label: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+    fontWeight: theme.fontWeight.medium,
+    paddingHorizontal: theme.spacing[2],
+    paddingTop: theme.spacing[3],
+    paddingBottom: theme.spacing[1],
+  },
+  message: {
+    padding: theme.spacing[2],
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+  },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    padding: theme.spacing[2],
+    borderRadius: theme.borderRadius.md,
+  },
+  hover: { backgroundColor: theme.colors.surfaceSidebarHover },
+  selected: { backgroundColor: theme.colors.surfaceSidebarSelected },
+  title: { flex: 1, minWidth: 0, fontSize: theme.fontSize.sm, color: theme.colors.foreground },
+  tooltip: { color: theme.colors.foreground, fontSize: theme.fontSize.sm },
+  pagination: {
+    padding: theme.spacing[1],
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+  },
+}));

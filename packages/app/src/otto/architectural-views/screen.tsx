@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { z } from "zod";
 import {
   usePaseo,
@@ -16,7 +16,7 @@ import { useFetchQuery } from "@/data/query";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { Alert } from "@/components/ui/alert";
-import { ViewLibrary } from "./library";
+import { ViewLibrary, LibraryMessage } from "./library";
 import { viewNavigationIntents } from "./navigation";
 import { styles } from "./styles";
 import { FeatureScopeSelect, featureBrowserStyles } from "../ui/feature-browser";
@@ -106,45 +106,45 @@ export function ArchitecturalViewsScreen(props: PluginScreenProps) {
       projectId,
     ],
   );
-  const content = () => {
-    if (destination === null)
-      return (
+  const projectPicker = (
+    <>
+      <FeatureScopeSelect
+        label="Project"
+        value={projectId}
+        options={choices}
+        onChange={setProjectId}
+      />
+      {projects.error ? <Alert variant="error" description={projects.error.message} /> : null}
+    </>
+  );
+  if (projectId && destination !== null)
+    return (
+      <ViewLibrary
+        key={`${props.host.id}/${projectId}`}
+        scope={scope}
+        active={active}
+        workspaceId=""
+        workspaces={workspaces}
+        destination={destination}
+        leading={projectPicker}
+      />
+    );
+  return (
+    <View style={styles.page}>
+      <View style={featureBrowserStyles.toolbar}>{projectPicker}</View>
+      {destination === null ? (
         <View style={styles.content}>
           <Alert
             variant="error"
             description="This View link is invalid. Choose the owning project and open its library."
           />
         </View>
-      );
-    if (projectId)
-      return (
-        <ViewLibrary
-          key={`${props.host.id}/${projectId}`}
-          scope={scope}
-          active={active}
-          workspaceId=""
-          workspaces={workspaces}
-          destination={destination}
+      ) : (
+        <LibraryMessage
+          title="Choose a project"
+          hint="Explore its diagrams or create a View from project Knowledge."
         />
-      );
-    return (
-      <View style={styles.content}>
-        <Text style={styles.muted}>Choose a project to browse its Architectural Views.</Text>
-      </View>
-    );
-  };
-  return (
-    <View style={styles.page}>
-      <View style={featureBrowserStyles.toolbar}>
-        <FeatureScopeSelect
-          label="Project"
-          value={projectId}
-          options={choices}
-          onChange={setProjectId}
-        />
-        {projects.error ? <Alert variant="error" description={projects.error.message} /> : null}
-      </View>
-      {content()}
+      )}
     </View>
   );
 }

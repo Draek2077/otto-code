@@ -1,5 +1,13 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { FeatureSplit } from "../ui/feature-split";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import FileCode from "lucide-react-native/icons/file-code";
+import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import Star from "lucide-react-native/icons/star";
 import type {
   PluginScreenProps,
   PluginSurfaceProps,
@@ -15,10 +23,9 @@ import {
   type ArtifactSummary,
 } from "@getpaseo/plugin/otto/artifacts";
 import { useFetchQuery } from "@/data/query";
-import { FormTextInput } from "@/components/ui/form-field";
+import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { useHostFeature } from "@/runtime/host-features";
-import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useRetainedPanelActive } from "@/components/retained-panel";
@@ -30,11 +37,17 @@ import { ArtifactDefaults, ArtifactProjectStorage } from "./settings";
 import { styles } from "./styles";
 import { ArtifactRouteDestination } from "./route-destination"; // OTTO(schedules): exact, origin-bound result links.
 import { artifactWorkspaceSelection } from "./workspace-selection";
-import { FeatureScopeSelect } from "../ui/feature-browser";
+import {
+  FeatureScopeSelect,
+  FeatureListRow,
+  FeatureEmptyState,
+  featureBrowserStyles as browser,
+} from "../ui/feature-browser";
 type Navigation = PluginSurfaceProps["navigation"];
 interface LibraryProps {
   hostId: string;
   draftSurface: string;
+  projectPicker?: Parameters<typeof FeatureScopeSelect>[0];
   scope: ArtifactScope | null;
   active: boolean;
   navigation: Navigation;
@@ -63,19 +76,17 @@ function LibraryItem({
 }) {
   const select = useCallback(() => open(item), [open, item]);
   return (
-    <View style={styles.card} testID={`artifact-card-${item.id}`}>
-      <Text style={styles.title}>{`${item.starred ? "★ " : ""}${item.name}`}</Text>
-      <Text numberOfLines={2} style={styles.muted}>
-        {item.description}
-      </Text>
-      <Text style={styles.muted}>
-        {[item.status, item.location, projectLabel].filter(Boolean).join(" · ")}
-      </Text>
-      {item.error ? <Text style={styles.muted}>{item.error}</Text> : null}
-      <Button variant={selected ? "secondary" : "outline"} size="sm" onPress={select}>
-        Open artifact
-      </Button>
-    </View>
+    <FeatureListRow
+      testID={"artifact-card-" + item.id}
+      label={item.name}
+      description={[item.status, item.location, projectLabel, item.error || item.description]
+        .filter(Boolean)
+        .join(" · ")}
+      icon={item.starred ? Star : FileCode}
+      accessibilityLabel={"Open artifact " + item.name}
+      selected={selected}
+      onPress={select}
+    />
   );
 }
 const PAGE_SIZE = 100;
@@ -148,9 +159,6 @@ function ArtifactList({
   projectNames,
   selected,
   setSelected,
-  offset,
-  previous,
-  next,
 }: {
   library: ReturnType<typeof useLibrary>["library"];
   filters: LibraryFilters;
@@ -162,28 +170,13 @@ function ArtifactList({
   next(): void;
 }) {
   const page = library.data;
-  const hasResults = page && page.items.length > 0 && offset < page.total;
-  const emptyTitle = filters.query ? "No matching artifacts" : emptyTitles[filters.status];
   return (
-    <View style={styles.content}>
+    <View style={styles.results}>
       {library.error ? <Alert variant="error" description={library.error.message} /> : null}
       {!page && !library.error ? <Text style={styles.muted}>Loading Artifacts...</Text> : null}
       {page?.diagnostics.map((message) => (
         <Alert key={message} variant="warning" description={message} />
       ))}
-      {page?.items.length === 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>
-            {page.total > 0 ? "No artifacts on this page" : emptyTitle}
-          </Text>
-          {!filters.query && filters.status === "all" && page.total === 0 ? (
-            <Text style={styles.muted}>
-              Create an interactive report, dashboard or visual tool. Each deliverable stays with
-              its project.
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
       {page?.items.map((item) => {
         const current = selected && sameArtifact(item, selected) ? selected : null;
         // A filtered page can arrive before the selected document finishes reloading.
@@ -199,29 +192,55 @@ function ArtifactList({
           />
         );
       })}
-      {hasResults || offset > 0 ? (
-        <View style={styles.actions}>
-          <Button variant="outline" size="sm" disabled={offset === 0} onPress={previous}>
-            Previous results
-          </Button>
-          {hasResults ? (
-            <Text
-              style={styles.muted}
-            >{`${offset + 1}–${Math.min(offset + page.items.length, page.total)} of ${page.total}`}</Text>
-          ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasResults || offset + PAGE_SIZE >= page.total}
-            onPress={next}
-          >
-            Next results
-          </Button>
-        </View>
+    </View>
+  );
+}
+function ArtifactPages({
+  library,
+  offset,
+  previous,
+  next,
+}: {
+  library: ReturnType<typeof useLibrary>["library"];
+  offset: number;
+  previous(): void;
+  next(): void;
+}) {
+  const page = library.data;
+  const hasResults = page && page.items.length > 0 && offset < page.total;
+  const paged = offset > 0 || (page && page.total > PAGE_SIZE);
+  if (!hasResults && offset === 0) return null;
+  return (
+    <View style={styles.pageCount} testID="artifact-pages">
+      {paged ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={ChevronLeft}
+          accessibilityLabel="Previous results"
+          disabled={offset === 0}
+          onPress={previous}
+        />
+      ) : null}
+      {hasResults ? (
+        <Text
+          style={styles.muted}
+        >{`${offset + 1}–${Math.min(offset + page.items.length, page.total)} of ${page.total}`}</Text>
+      ) : null}
+      {paged ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!hasResults || offset + PAGE_SIZE >= page.total}
+          leftIcon={ChevronRight}
+          accessibilityLabel="Next results"
+          onPress={next}
+        />
       ) : null}
     </View>
   );
 }
+
 function ArtifactLibrary(props: LibraryProps) {
   // Keep search and status across project changes. Selection, drafts and page
   // position still belong to the keyed scope below.
@@ -265,8 +284,11 @@ function ScopedLibrary(
   const [position, setPage] = useState({ filters, offset: 0 }),
     [selected, setSelected] = useState<ArtifactSummary | null>(null),
     [creating, setCreating] = useState(false);
-  const input = useRef<EditingTextInputHandle | null>(null);
   const compact = useIsCompactFormFactor();
+  const [narrow, setNarrow] = useState(false);
+  const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    if (layout.width > 0 && layout.height > 0) setNarrow(layout.width < 720);
+  }, []);
   // A page belongs to one filter selection, including when the host loses
   // status support. Changing filters keeps the open editor and restarts at zero.
   const offset = position.filters === filters ? position.offset : 0;
@@ -283,10 +305,10 @@ function ScopedLibrary(
     },
     [setFilters, query],
   );
-  const clear = useCallback(() => {
-    input.current?.replaceText("");
-    changeQuery("");
-  }, [changeQuery]);
+  const openArtifact = useCallback((item: ArtifactSummary) => {
+    setCreating(false);
+    setSelected(item);
+  }, []);
   const openCreate = useCallback(() => setCreating(true), []),
     closeCreate = useCallback(() => setCreating(false), []);
   const { refetch } = library;
@@ -376,17 +398,18 @@ function ScopedLibrary(
         type: "active",
       });
   }, [cache, reference, props.active, refresh]);
-  const listContent = (
-    <ArtifactList
-      library={library}
-      filters={filters}
-      projectNames={projectNames}
-      selected={selected}
-      setSelected={setSelected}
-      offset={offset}
-      previous={previous}
-      next={next}
-    />
+  const listOptions = useMemo(
+    () => ({
+      library,
+      filters,
+      projectNames,
+      selected,
+      setSelected: openArtifact,
+      offset,
+      previous,
+      next,
+    }),
+    [library, filters, projectNames, selected, openArtifact, offset, previous, next],
   );
   const detail = (
     <>
@@ -398,7 +421,7 @@ function ScopedLibrary(
           close={closeCreate}
         />
       ) : null}
-      {reference ? (
+      {reference && !creating ? (
         <ArtifactDetail
           key={JSON.stringify(reference)}
           reference={reference}
@@ -412,81 +435,176 @@ function ScopedLibrary(
           navigation={props.navigation}
         />
       ) : null}
-      {!reference && !creating ? (
-        <View style={styles.content}>
-          <Text style={styles.title}>Project deliverables</Text>
-          <Text style={styles.muted}>
-            Choose an artifact to preview it, refresh only its data, or explicitly regenerate its
-            design.
-          </Text>
-        </View>
-      ) : null}
     </>
   );
   return (
-    <View style={styles.page} testID="otto-artifacts-page">
-      <View style={styles.toolbar}>
-        <View style={styles.actions}>
-          <View style={styles.column}>
-            <FormTextInput
-              ref={input}
-              accessibilityLabel="Search artifacts"
-              initialValue={query}
-              onChangeText={changeQuery}
-              placeholder="Search artifacts"
-            />
-          </View>
-          <Button variant="ghost" disabled={!query} onPress={clear}>
-            Clear search
-          </Button>
-        </View>
-        <View style={styles.actions}>
-          {props.canFilter ? (
-            <SegmentedControl
-              size="sm"
-              testID="artifacts-status-filter"
-              options={statusOptions}
-              value={status}
-              onValueChange={changeStatus}
-              style={styles.statusFilter}
-            />
-          ) : (
-            <Text style={styles.muted}>Update the host to filter artifacts by status.</Text>
-          )}
-          <Button disabled={!props.scope || creating} onPress={openCreate}>
-            New artifact
-          </Button>
-          <Button variant="outline" onPress={refreshAll}>
-            Refresh artifacts
-          </Button>
-          {reference ? (
-            <Button variant="ghost" onPress={close}>
-              Close selection
-            </Button>
-          ) : null}
-        </View>
-        {!props.scope ? (
-          <Text style={styles.muted}>
-            All projects on this host. Choose a project above to create an artifact.
-          </Text>
-        ) : null}
-      </View>
-      {compact ? (
-        <ScrollView style={styles.column}>
-          {listContent}
-          <View style={styles.content}>{detail}</View>
-        </ScrollView>
-      ) : (
-        <View style={styles.columns}>
-          <ScrollView style={styles.list} testID="artifact-library-list">
-            {listContent}
-          </ScrollView>
-          <ScrollView style={styles.column}>{detail}</ScrollView>
-        </View>
-      )}
+    <View style={styles.page} testID="otto-artifacts-page" onLayout={measure}>
+      <LibraryLayout
+        compact={compact || narrow}
+        showDetail={creating || !!reference}
+        creating={creating}
+        close={creating ? closeCreate : close}
+        canCreate={Boolean(props.scope)}
+        openCreate={openCreate}
+        projectPicker={props.projectPicker}
+        canFilter={props.canFilter}
+        status={status}
+        changeStatus={changeStatus}
+        query={query}
+        changeQuery={changeQuery}
+        refreshAll={refreshAll}
+        list={listOptions}
+      >
+        {detail}
+      </LibraryLayout>
     </View>
   );
 }
+
+interface LibraryLayoutProps {
+  compact: boolean;
+  showDetail: boolean;
+  creating: boolean;
+  close(): void;
+  openCreate(): void;
+  canCreate: boolean;
+  projectPicker?: Parameters<typeof FeatureScopeSelect>[0];
+  canFilter: boolean;
+  status: StatusFilter;
+  changeStatus(status: StatusFilter): void;
+  query: string;
+  changeQuery(value: string): void;
+  refreshAll(): void;
+  list: Parameters<typeof ArtifactList>[0];
+  children: ReactNode;
+}
+
+function ArtifactHint({
+  list,
+  canCreate,
+  inline = false,
+}: Pick<LibraryLayoutProps, "list" | "canCreate"> & { inline?: boolean }) {
+  const { library, filters } = list;
+  const page = library.data;
+  if (!page || library.error) return null;
+  if (page.items.length > 0)
+    return inline ? null : (
+      <FeatureEmptyState
+        icon={FileCode}
+        title="Select an artifact"
+        description="Preview a report, update its data or regenerate its design."
+      />
+    );
+  const emptyTitle = filters.query ? "No matching artifacts" : emptyTitles[filters.status];
+  let emptyHint = canCreate
+    ? "Create a report, dashboard or interactive tool for this project."
+    : "Choose a project to create a report, dashboard or interactive tool.";
+  if (filters.query || filters.status !== "all")
+    emptyHint = "Try a different search or status filter.";
+  if (page.total) emptyHint = "Go back to the previous results.";
+  return (
+    <FeatureEmptyState
+      icon={FileCode}
+      title={page.total > 0 ? "No artifacts on this page" : emptyTitle}
+      description={emptyHint}
+    />
+  );
+}
+
+function LibraryLayout(props: LibraryLayoutProps) {
+  const drillDown = props.compact && props.showDetail;
+  return (
+    <>
+      <View style={browser.toolbar}>
+        {drillDown ? (
+          <Button variant="ghost" size="sm" leftIcon={ArrowLeft} onPress={props.close}>
+            Back to artifacts
+          </Button>
+        ) : (
+          <>
+            {props.projectPicker ? <FeatureScopeSelect {...props.projectPicker} /> : null}
+            {props.canFilter ? (
+              <SegmentedControl
+                size="sm"
+                testID="artifacts-status-filter"
+                options={statusOptions}
+                value={props.status}
+                onValueChange={props.changeStatus}
+                style={styles.statusFilter}
+              />
+            ) : (
+              <Text style={styles.muted}>Update the host to filter artifacts by status.</Text>
+            )}
+          </>
+        )}
+        <View style={browser.push}>
+          {props.showDetail && !drillDown ? (
+            <Button variant="ghost" size="sm" onPress={props.close}>
+              Close selection
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={RefreshCw}
+            accessibilityLabel="Refresh artifacts"
+            onPress={props.refreshAll}
+          />
+          {!drillDown && !props.creating ? (
+            <Button
+              variant="default"
+              size="sm"
+              leftIcon={Plus}
+              disabled={!props.canCreate}
+              onPress={props.openCreate}
+            >
+              New artifact
+            </Button>
+          ) : null}
+        </View>
+      </View>
+      <FeatureSplit
+        name="artifacts"
+        listVisible={!drillDown}
+        detailVisible={!props.compact || props.showDetail}
+      >
+        <View style={browser.fill}>
+          <View style={styles.search}>
+            <SearchField
+              fullWidth
+              size="sm"
+              value={props.query}
+              onChangeText={props.changeQuery}
+              accessibilityLabel="Search artifacts"
+              placeholder="Search artifacts"
+              clearAccessibilityLabel="Clear search"
+            />
+          </View>
+          <ArtifactPages {...props.list} />
+          <ScrollView
+            style={browser.fill}
+            testID="artifact-library-list"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={browser.listBody}
+          >
+            <ArtifactList {...props.list} />
+            {props.compact || props.showDetail ? (
+              <ArtifactHint list={props.list} canCreate={props.canCreate} inline />
+            ) : null}
+          </ScrollView>
+        </View>
+        {props.showDetail ? (
+          <View style={browser.fill}>{props.children}</View>
+        ) : (
+          <View style={browser.fill}>
+            {!props.compact ? <ArtifactHint list={props.list} canCreate={props.canCreate} /> : null}
+          </View>
+        )}
+      </FeatureSplit>
+    </>
+  );
+}
+
 function ProjectDirectory({
   hostId,
   active,
@@ -514,25 +632,22 @@ function ProjectDirectory({
     () => (projectId ? { hostId, target: { kind: "project", id: projectId } } : null),
     [hostId, projectId],
   );
+  const picker = useMemo(
+    () => ({ label: "Project", value: projectId, options, onChange: setProjectId }),
+    [projectId, options],
+  );
   return (
     <View style={styles.page}>
-      <View style={styles.toolbar}>
-        {settings ? <ArtifactDefaults hostId={hostId} active={active} /> : null}
-        <FeatureScopeSelect
-          label="Project"
-          value={projectId}
-          options={options}
-          onChange={setProjectId}
-        />
-        {projects.error ? (
-          <Alert
-            variant="error"
-            description="Projects could not be loaded from the selected host."
-          />
-        ) : null}
-      </View>
-      {settings && scope ? <ProjectStorageSettings scope={scope} active={active} /> : null}
-      {!settings ? (
+      {projects.error ? (
+        <Alert variant="error" description="Projects could not be loaded from the selected host." />
+      ) : null}
+      {settings ? (
+        <View style={styles.toolbar}>
+          <ArtifactDefaults hostId={hostId} active={active} />
+          <FeatureScopeSelect {...picker} />
+          {scope ? <ProjectStorageSettings scope={scope} active={active} /> : null}
+        </View>
+      ) : (
         <ArtifactLibrary
           key={hostId}
           draftSurface="library"
@@ -540,8 +655,9 @@ function ProjectDirectory({
           scope={scope}
           active={active}
           navigation={navigation}
+          projectPicker={picker}
         />
-      ) : null}
+      )}
     </View>
   );
 }
@@ -600,19 +716,17 @@ export function ArtifactsWorkspace(props: PluginWorkspacePanelProps) {
   );
   if (reference)
     return (
-      <ScrollView style={styles.page}>
-        <View style={styles.content}>
-          <ArtifactDetail
-            key={`${JSON.stringify(reference)}:${revision}`}
-            reference={reference}
-            draftSurface={`workspace:${props.workspaceId}`}
-            active={retained && visible}
-            navigation={props.navigation}
-            changed={changed}
-            closed={closed}
-          />
-        </View>
-      </ScrollView>
+      <View style={styles.page}>
+        <ArtifactDetail
+          key={`${JSON.stringify(reference)}:${revision}`}
+          reference={reference}
+          draftSurface={`workspace:${props.workspaceId}`}
+          active={retained && visible}
+          navigation={props.navigation}
+          changed={changed}
+          closed={closed}
+        />
+      </View>
     );
   return (
     <ArtifactLibrary

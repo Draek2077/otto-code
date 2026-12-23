@@ -8,7 +8,7 @@ import { connectNewWorkspaceDaemonClient } from "./new-workspace";
 import { approveClientPluginsInUi } from "./plugin-execution-approval";
 import { pluginRequirements } from "./plugin-fixture";
 import { seedWorkspace } from "./seed-client";
-import { ensureExplorerSidebar } from "./workspace-tabs";
+import { ensureExplorerSidebar, WORKSPACE_TAB_STRIP } from "./workspace-tabs";
 
 type ExplorerPanelWorkspace = Awaited<ReturnType<typeof seedWorkspace>>;
 
@@ -121,7 +121,8 @@ export async function expectIndependentExplorerPanelTabs(
     page.getByText(`Other review workspace ${workspace.workspaceId}`, { exact: true }),
   ).toBeVisible();
   await launchExplorerView(page, "Review summary");
-  const tabs = page.getByTestId("workspace-explorer-sidebar").getByTestId("workspace-tabs-row");
+  // OTTO(workspace-tabs): Scope tab lookup to Explorer.
+  const tabs = page.getByTestId("workspace-explorer-sidebar").getByTestId(WORKSPACE_TAB_STRIP);
   await expect(tabs.getByRole("button", { name: "Review", exact: true })).toBeVisible();
   await expect(tabs.getByRole("button", { name: "Other review", exact: true })).toBeVisible();
   await expect(tabs.getByRole("button", { name: "Review summary", exact: true })).toBeVisible();

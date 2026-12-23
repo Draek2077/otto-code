@@ -19,6 +19,10 @@ view. Local drafts survive navigation within their surface and are exposed throu
 Drafts. Each surface retains at most sixteen drafts and requires explicit discard
 instead of silently evicting dirty work.
 
+New groups AI workflows, graphs, templates, the starter gallery and import.
+The editor keeps Save, Validate and Run visible. More workflow actions holds
+Copy and the actions that require a saved definition.
+
 - **AI Workflow:** a task plus explicit conductor, worker and judge seats. Starting
   saves Planning before the conductor's first turn. Clarifying replies remain in
   Planning. The conductor calls `start_workflow` once with a bounded phase plan,

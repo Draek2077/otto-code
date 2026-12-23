@@ -1,11 +1,13 @@
 /** @vitest-environment jsdom */
 import React from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { subscribeToTestPlugin } from "@/otto/plugin-test-fixture";
 import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import {
+  readContextSourceFile,
   readContextAgents,
+  readContextPreview,
   readContextReport,
   type ContextReport,
 } from "@getpaseo/plugin/otto/context-management";
@@ -21,20 +23,44 @@ vi.mock("@getpaseo/plugin/client", async (original) => ({
   ...(await original<typeof import("@getpaseo/plugin/client")>()),
   usePaseo: () => ({ workspaces: { list: async () => ({ entries: [{ id: "fixture" }] }) } }),
 }));
+vi.mock("@/components/ui/pane-content-toolbar", () => ({
+  ToolbarButton: ({
+    label,
+    onPress,
+    disabled,
+  }: {
+    label: string;
+    onPress(): void;
+    disabled?: boolean;
+  }) => <button type="button" aria-label={label} onClick={onPress} disabled={disabled} />,
+}));
+vi.mock("@/attachments/service", async (original) => ({
+  ...(await original<typeof import("@/attachments/service")>()),
+  garbageCollectAttachments: async () => {},
+}));
 vi.mock("@/runtime/host-features", () => ({ useHostFeature: () => true }));
-vi.mock("@/runtime/host-runtime", () => ({}));
+vi.mock("@/runtime/host-runtime", () => ({
+  getHostRuntimeStore: () => ({ getHosts: () => [], subscribeHostList: () => () => {} }),
+}));
 vi.mock("@/agent-profiles", () => ({ useAgentProfiles: () => ({ profiles: [] }) }));
 vi.mock("@/components/diff-viewer", () => ({ DiffViewer: () => null }));
 vi.mock("../knowledge/review-model-picker", () => ({ ReviewModelPicker: () => null }));
 vi.mock("../ui/feature-browser", () => ({
   FeatureScopeSelect: () => null,
+  FeatureListRow: ({ label, onPress }: { label: string; onPress(): void }) => (
+    <button type="button" onClick={onPress}>
+      {label}
+    </button>
+  ),
   featureBrowserStyles: {},
 }));
 vi.mock("react-native-unistyles", async (original) => {
   const { lightTheme } = await import("@/styles/theme");
   return {
     ...(await original<typeof import("react-native-unistyles")>()),
-    StyleSheet: { create: (styles: (theme: typeof lightTheme) => unknown) => styles(lightTheme) },
+    StyleSheet: {
+      create: (styles: unknown) => (typeof styles === "function" ? styles(lightTheme) : styles),
+    },
   };
 });
 vi.mock("@/components/adaptive-modal-sheet", () => ({
@@ -122,6 +148,20 @@ const report: ContextReport = {
   ],
 };
 async function invoke(method: string) {
+  if (method === readContextPreview.name)
+    return {
+      ok: true,
+      value: {
+        revision: report.revision,
+        label: "Project instructions",
+        text: "First file opened automatically",
+      },
+    };
+  if (method === readContextSourceFile.name)
+    return {
+      ok: true,
+      value: { label: "AGENTS.md", text: "Current instructions", writable: true, revision: "one" },
+    };
   if (method === readContextAgents.name) return { ok: true, value: [] };
   if (method === readContextReport.name) return { ok: true, value: report };
   throw new Error("Unexpected RPC " + method);
@@ -159,6 +199,9 @@ it("measures the mounted standalone screen across narrow, parked and restored la
   await resize(frame, 768, 508);
   await resize(split, 736, 460);
   expect(sidebar.style.width).toBe("360px");
+  expect(await screen.findByText("First file opened automatically")).toBeTruthy();
+  expect(screen.queryByText("Composer context warnings")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Inspection options" }));
   expect(sidebar.textContent).toContain("Composer context warnings");
   expect(sidebar.textContent).toContain("Issues");
   expect(screen.queryByTestId("context-summary-splitter")).toBeNull();
@@ -170,17 +213,37 @@ it("measures the mounted standalone screen across narrow, parked and restored la
   expect(sidebar.style.width).toBe("360px");
   await resize(frame, 488, 508);
   expect(screen.queryByTestId("context-reading-splitter")).toBeNull();
+  expect(screen.queryByTestId("context-source-preview")).toBeNull();
+  fireEvent.click(screen.getByText("AGENTS.md"));
+  expect(await screen.findByText("First file opened automatically")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Compact with AI" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Refresh context" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Back to context" }));
   expect(screen.getByText("AGENTS.md")).toBeTruthy();
   await resize(frame, 768, 508);
   expect(screen.getByTestId("context-reading-splitter")).toBeTruthy();
 });
 
+it("keeps the source editor open when a desktop reader narrows and expands", async () => {
+  const { frame, split } = await standalone();
+  await resize(frame, 900, 700);
+  await resize(split, 870, 650);
+  expect(await screen.findByText("First file opened automatically")).toBeTruthy();
+  fireEvent.click(screen.getByText("Current source"));
+  expect(await screen.findByText("Save source")).toBeTruthy();
+  await resize(frame, 390, 650);
+  expect(screen.getByText("Back to context")).toBeTruthy();
+  expect(screen.getByText("Save source")).toBeTruthy();
+  await resize(frame, 900, 700);
+  expect(screen.getByText("Save source")).toBeTruthy();
+});
 it("does not put a divider through the controls when the CSS layout is taller than a capture", async () => {
   const { frame, split, sidebar } = await standalone();
   await resize(frame, 1198, 808);
   await resize(split, 1166, 760);
-  expect(parseFloat(sidebar.style.width)).toBeGreaterThan(450);
+  expect(parseFloat(sidebar.style.width)).toBe(396);
   const controls = () => screen.getByTestId("context-reading-controls");
+  fireEvent.click(screen.getByRole("button", { name: "Inspection options" }));
   expect(controls().textContent).toContain("Dismissals last eight hours");
   await resize(controls(), 500, 420);
   expect(
@@ -195,7 +258,6 @@ it("does not put a divider through the controls when the CSS layout is taller th
   expect(screen.queryByTestId("context-summary-splitter")).toBeNull();
 });
 
-const compaction = { disabled: true, open: vi.fn() };
 it.each([false, true])(
   "wraps actions and values only in Context controls and keeps the full warning (compact: %s)",
   (compact) => {
@@ -215,7 +277,6 @@ it.each([false, true])(
           chooseAgent={vi.fn()}
           chooseWindow={vi.fn()}
           refresh={vi.fn()}
-          compaction={compaction}
         />
       ),
       tree: (
@@ -235,11 +296,19 @@ it.each([false, true])(
       ),
     };
     render(<ContextLayout compact={compact} {...panes} />);
+    fireEvent.click(screen.getByRole("button", { name: "Inspection options" }));
     expect(getComputedStyle(screen.getByTestId("issue")).flexWrap).toBe("wrap");
     const action = screen.getByRole("button", { name: "Inspect issue" });
-    expect(getComputedStyle(action.parentElement!).flexShrink).toBe("0");
+    // Intrinsic actions keep their content width. The wrapping row bounds their container.
+    const actionSlot = getComputedStyle(action.parentElement!);
+    expect(actionSlot.flexGrow).toBe("0");
+    expect(actionSlot.maxWidth).toBe("100%");
+    expect(getComputedStyle(action).flexShrink).toBe("0");
     expect(getComputedStyle(screen.getByText(label)).whiteSpace).toBe("pre-wrap");
-    expect(getComputedStyle(screen.getByText("200,000 tokens")).whiteSpace).toBe("pre-wrap");
+    expect(
+      screen.getByRole("button", { name: "Window for budget estimate: 200,000 tokens" })
+        .textContent,
+    ).toContain("200K");
     expect(getComputedStyle(screen.getByText("Ordinary value")).whiteSpace).toBe("nowrap");
     const toggle = screen.getByRole("switch", { name: "Composer context warnings" });
     const hint = screen.getByText(

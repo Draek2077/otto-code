@@ -107,6 +107,8 @@ const SplitNodeStorageSchema: z.ZodType<SplitNode> = z.lazy(() =>
         focusedTabId: z.string().nullable(),
         tabs: z.array(WorkspaceTabStorageSchema).optional(),
         hidden: z.boolean().optional(),
+        // OTTO(tab-orientation): a bad cosmetic preference must not discard every workspace.
+        tabOrientation: z.enum(["horizontal", "vertical"]).optional().catch(undefined),
       }),
     }),
     z.strictObject({

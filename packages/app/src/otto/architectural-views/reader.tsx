@@ -5,7 +5,11 @@ import * as rpc from "@getpaseo/plugin/otto/architectural-views";
 import { useFetchQuery } from "@/data/query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { SettingsExpander } from "@/otto/plugin-settings-ui";
+import History from "lucide-react-native/icons/rotate-ccw-clock";
+import Trash2 from "lucide-react-native/icons/trash";
+import { withUnistyles } from "react-native-unistyles";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { ViewDraftEditor } from "./draft-editor";
 import { ViewDetailShell } from "./preview";
@@ -13,6 +17,8 @@ import { findViewDraftModel } from "./drafts";
 import { LocalViewDraftRecovery } from "./draft-recovery";
 import { useViewClient, useViewDocument, unwrapView } from "./data";
 import { styles } from "./styles";
+const RemoveIcon = withUnistyles(Trash2);
+const muted = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 export interface ViewTarget {
   identity: rpc.ViewIdentity;
   selection: rpc.ViewSelection;
@@ -82,14 +88,16 @@ function ViewHistory({
       {query.data?.revisions.length === 0 ? (
         <Text style={styles.muted}>No previous revisions.</Text>
       ) : null}
-      <View style={styles.row}>
-        <Button variant="outline" size="sm" onPress={previous} disabled={!offset}>
-          Previous revisions
-        </Button>
-        <Button variant="outline" size="sm" onPress={next} disabled={!query.data?.nextOffset}>
-          Next revisions
-        </Button>
-      </View>
+      {offset > 0 || query.data?.nextOffset ? (
+        <View style={styles.row}>
+          <Button variant="outline" size="sm" onPress={previous} disabled={!offset}>
+            Previous revisions
+          </Button>
+          <Button variant="outline" size="sm" onPress={next} disabled={!query.data?.nextOffset}>
+            Next revisions
+          </Button>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -113,6 +121,12 @@ function PublishedView({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
     [blocked, setBlocked] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const toggleHistory = useCallback(() => setHistoryOpen((value) => !value), []);
+  const currentView = useCallback(
+    () => select({ identity, selection: { kind: "published" } }),
+    [identity, select],
+  );
   const latch = useRef(false),
     lifetime = useRef({ active: false });
   useEffect(() => {
@@ -203,6 +217,8 @@ function PublishedView({
         : { kind: "published" },
     [document.kind, document.view.revision],
   );
+  const canEdit = document.kind === "published" && document.view.state === "published";
+  const disabled = !active || busy || blocked;
   return (
     <ViewDetailShell
       scope={scope}
@@ -213,10 +229,42 @@ function PublishedView({
       heading={
         <>
           <View style={styles.row}>
-            <Text style={styles.title}>{document.view.title}</Text>
-            <Text
-              style={styles.muted}
-            >{`${document.view.diagramType} · ${document.kind === "revision" ? "Previous revision" : document.view.origin.location}`}</Text>
+            <View style={styles.detailTitle}>
+              <Text style={styles.title} numberOfLines={2}>
+                {document.view.title}
+              </Text>
+              <Text style={styles.metadata}>
+                {document.kind === "revision" ? "Previous revision" : "Published"}
+                {document.view.origin.location === "repository" ? " · Repository" : " · Host"}
+                {` · ${document.view.diagramType}`}
+              </Text>
+            </View>
+            <View style={styles.row}>
+              <Button
+                size="sm"
+                variant={historyOpen ? "secondary" : "ghost"}
+                leftIcon={History}
+                onPress={toggleHistory}
+                aria-expanded={historyOpen}
+              >
+                Revisions
+              </Button>
+              {document.kind === "revision" ? (
+                <Button size="sm" onPress={currentView}>
+                  Current View
+                </Button>
+              ) : null}
+              {canEdit ? (
+                <>
+                  <ToolbarButton label="Remove" onPress={remove} disabled={disabled}>
+                    <RemoveIcon size={ICON_SIZE.sm} uniProps={muted} />
+                  </ToolbarButton>
+                  <Button size="sm" onPress={update} disabled={disabled}>
+                    Update View
+                  </Button>
+                </>
+              ) : null}
+            </View>
           </View>
           {document.view.sourceStatus !== "current" ? (
             <Alert
@@ -229,27 +277,12 @@ function PublishedView({
             />
           ) : null}
           {error ? <Alert variant="error" description={error} /> : null}
-          {document.kind === "published" && document.view.state === "published" ? (
-            <View style={styles.row}>
-              <Button size="sm" onPress={update} disabled={!active || busy || blocked}>
-                Update View
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onPress={remove}
-                disabled={!active || busy || blocked}
-              >
-                Remove
-              </Button>
-            </View>
-          ) : null}
         </>
       }
     >
-      <SettingsExpander label="Revisions">
+      {historyOpen ? (
         <ViewHistory scope={scope} identity={identity} active={active} select={select} />
-      </SettingsExpander>
+      ) : null}
     </ViewDetailShell>
   );
 }

@@ -55,7 +55,7 @@ for (const compact of [false, true]) {
       });
       await surface
         .getByTestId("knowledge-record-lock-proof")
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: "Open Write lock proof", exact: true })
         .click();
       await surface.getByRole("button", { name: "Edit truth", exact: true }).click();
       const editor = surface.getByTestId("knowledge-editor");

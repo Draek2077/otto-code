@@ -17,7 +17,16 @@ import {
   readKnowledgeRoot,
   type KnowledgeScope,
 } from "@getpaseo/plugin/otto/project-knowledge";
-import { SettingsRow, SettingsCollapsibleRow } from "@/components/settings";
+import { SettingsSection, CompactSettingsRows } from "@/components/settings";
+import { useContainerWidthBelow } from "@/hooks/use-container-width";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { LoadingState } from "@/components/ui/loading-state";
+import BookOpen from "lucide-react-native/icons/book-open";
+import Folder from "lucide-react-native/icons/folder";
+import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import Settings2 from "lucide-react-native/icons/settings-2";
+import { KnowledgeIcon } from "./chrome";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { KnowledgeReadingLayout } from "./reading-layout";
 import { Button } from "@/components/ui/button";
@@ -26,7 +35,7 @@ import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { KnowledgeCatalogView } from "./catalog";
 import type { KnowledgeSelection } from "./document";
-import { FeatureScopeSelect, featureBrowserStyles } from "../ui/feature-browser";
+import { FeatureScopeSelect, featureBrowserStyles, FeatureEmptyState } from "../ui/feature-browser";
 const KnowledgeDocument = lazy(async () => ({
   default: (await import("./document")).KnowledgeDocument,
 }));
@@ -72,26 +81,111 @@ async function readEditorSeed(
 }
 
 function KnowledgeCatalogFallback({
+  leading,
   error,
   scope,
   active,
   refresh,
 }: {
-  error: Error | null;
+  error: Error | null | undefined;
+  leading?: import("react").ReactNode;
   scope: KnowledgeScope;
   active: boolean;
   refresh(): void;
 }) {
-  if (!error) return <SettingsRow label="Loading Knowledge..." />;
+  if (!error) return <LoadingState accessibilityLabel="Loading Knowledge" />;
+  return (
+    <View style={styles.page}>
+      {leading ? <View style={featureBrowserStyles.toolbar}>{leading}</View> : null}
+      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+        <Alert variant="error" description={error.message} />
+        <Button variant="outline" size="sm" onPress={refresh}>
+          Retry
+        </Button>
+        <KnowledgeStorageSetup scope={scope} active={active} />
+        <KnowledgeFormat key="format" scope={scope} active={active} />
+        <KnowledgeLockRecovery scope={scope} active={active} />
+      </ScrollView>
+    </View>
+  );
+}
+
+function KnowledgeToolbar({
+  compact,
+  showBack,
+  editor,
+  leading,
+  projectLabel,
+  maintenance,
+  refreshing,
+  toggleMaintenance,
+  refresh,
+  create,
+  returnToPages,
+}: {
+  compact: boolean;
+  showBack: boolean;
+  editor: boolean;
+  leading?: import("react").ReactNode;
+  projectLabel?: string;
+  maintenance: boolean;
+  refreshing: boolean;
+  toggleMaintenance(): void;
+  refresh(): void;
+  create(): void;
+  returnToPages(): void;
+}) {
+  return (
+    <View style={featureBrowserStyles.toolbar}>
+      {showBack ? (
+        <Button variant="ghost" size="sm" onPress={returnToPages}>
+          Back to pages
+        </Button>
+      ) : (
+        (leading ?? (
+          <Text style={styles.projectLabel} numberOfLines={1}>
+            {projectLabel}
+          </Text>
+        ))
+      )}
+      <View style={styles.toolbarSpacer} />
+      {!editor ? (
+        <View style={styles.controls}>
+          <ToolbarButton label="Refresh" onPress={refresh} compact={compact} disabled={refreshing}>
+            <KnowledgeIcon icon={RefreshCw} />
+          </ToolbarButton>
+          <ToolbarButton
+            label="Storage and maintenance"
+            aria-expanded={maintenance}
+            selected={maintenance}
+            onPress={toggleMaintenance}
+            compact={compact}
+          >
+            <KnowledgeIcon icon={Settings2} />
+          </ToolbarButton>
+          <Button variant="secondary" size="sm" onPress={create} leftIcon={Plus}>
+            New entry
+          </Button>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function KnowledgeAlerts({
+  catalogError,
+  actionError,
+  observationError,
+}: {
+  catalogError?: Error | null;
+  actionError: string;
+  observationError?: string | null;
+}) {
   return (
     <>
-      <Alert variant="error" description={error.message} />
-      <Button variant="outline" onPress={refresh}>
-        Retry
-      </Button>
-      <KnowledgeStorageSetup scope={scope} active={active} />
-      <KnowledgeFormat key="format" scope={scope} active={active} />
-      <KnowledgeLockRecovery scope={scope} active={active} />
+      {catalogError ? <Alert variant="error" description={catalogError.message} /> : null}
+      {actionError ? <Alert variant="error" description={actionError} /> : null}
+      {observationError ? <Alert variant="warning" description={observationError} /> : null}
     </>
   );
 }
@@ -99,15 +193,16 @@ function KnowledgeCatalogFallback({
 function KnowledgeBody({
   scope,
   active,
-  settingsOnly = false,
   leading,
 }: {
   leading?: import("react").ReactNode;
   scope: KnowledgeScope;
   active: boolean;
-  settingsOnly?: boolean;
 }) {
-  const compact = useIsCompactFormFactor();
+  const smallDevice = useIsCompactFormFactor();
+  const { isBelow, onLayout } = useContainerWidthBelow(680, { initialIsBelow: false });
+  const compact = smallDevice || isBelow;
+  const [maintenance, setMaintenance] = useState(false);
   const readCatalog = useRpc(readKnowledgeCatalog);
   const mutate = useRpc(mutateKnowledge);
   const readPage = useRpc(readKnowledgePage);
@@ -115,12 +210,16 @@ function KnowledgeBody({
   const paseo = usePaseo();
   const drafts = useMemo(() => knowledgeEditorDraftsFor(paseo), [paseo]);
   useSyncExternalStore(drafts.subscribe, drafts.getSnapshot);
-  const editor = settingsOnly ? null : drafts.get(scope);
+  const editor = drafts.get(scope);
   const cache = useQueryClient();
   const [query, updateQuery] = useState("");
   const [inactive, updateInactive] = useState(true);
   const [offset, setOffset] = useState(0);
   const [selection, setSelection] = useState<KnowledgeSelection | null>(null);
+  const toggleMaintenance = useCallback(() => {
+    setSelection(null);
+    setMaintenance((value) => !value);
+  }, []);
   const [actionError, setActionError] = useState("");
   const [initializing, setInitializing] = useState(false);
   const catalog = useFetchQuery({
@@ -194,7 +293,14 @@ function KnowledgeBody({
     },
     [drafts, scope, mutate, readPage, readRoot],
   );
-  const create = useCallback(() => openEditor({}), [openEditor]);
+  const create = useCallback(() => {
+    setMaintenance(false);
+    openEditor({});
+  }, [openEditor]);
+  const select = useCallback((item: KnowledgeSelection) => {
+    setMaintenance(false);
+    setSelection(item);
+  }, []);
   const back = useCallback(() => setSelection(null), []);
   const initialize = useCallback(async () => {
     if (initializing) return;
@@ -210,64 +316,68 @@ function KnowledgeBody({
       setInitializing(false);
     }
   }, [initializing, mutate, scope, refresh]);
-  if (editor && compact)
-    return (
-      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-        {leading ? <View style={featureBrowserStyles.toolbar}>{leading}</View> : null}
-        <KnowledgeEditor
-          scope={scope}
-          model={editor}
-          drafts={drafts}
-          onSaved={saved}
-          onCancel={closeEditor}
+  const editing = !!editor;
+  const catalogPane = useMemo(
+    () =>
+      catalog.data ? (
+        <KnowledgeCatalogView
+          catalog={catalog.data}
+          query={query}
+          inactive={inactive}
+          offset={offset}
+          setQuery={setQuery}
+          setInactive={setInactive}
+          setOffset={setOffset}
+          onSelect={select}
+          selection={maintenance ? null : selection}
+          disabled={editing}
         />
-      </ScrollView>
-    );
-  if (!catalog.data)
+      ) : (
+        <LoadingState accessibilityLabel="Loading Knowledge" />
+      ),
+    [
+      catalog.data,
+      query,
+      inactive,
+      offset,
+      setQuery,
+      setInactive,
+      select,
+      maintenance,
+      selection,
+      editing,
+    ],
+  );
+  if (!catalog.data && !editor) {
     return (
       <KnowledgeCatalogFallback
         error={catalog.error}
         scope={scope}
         active={active}
         refresh={refresh}
+        leading={leading}
       />
     );
-  const catalogWarning = catalog.error ? (
-    <Alert variant="error" description={catalog.error.message} />
-  ) : null;
-  if (settingsOnly)
-    return (
-      <>
-        {catalogWarning}
+  }
+  const maintenanceForm =
+    maintenance && catalog.data ? (
+      <View style={styles.contentGap} testID="knowledge-maintenance">
+        <SettingsSection title="Project map">
+          <Text style={styles.hint}>
+            Create any missing project map pages. Existing pages stay unchanged.
+          </Text>
+          <View style={styles.actions}>
+            <Button variant="outline" size="sm" onPress={initialize} disabled={initializing}>
+              {initializing ? "Initializing..." : "Initialize roots"}
+            </Button>
+          </View>
+        </SettingsSection>
         <KnowledgeStorage scope={scope} settings={catalog.data.settings} onChanged={refresh} />
-        <KnowledgeFormat key="format" scope={scope} active={active} />
-        <KnowledgeLockRecovery scope={scope} active={active} />
-      </>
-    );
-  const catalogPane = (
-    <>
-      {catalogWarning}
-      <KnowledgeCatalogView
-        catalog={catalog.data}
-        query={query}
-        inactive={inactive}
-        offset={offset}
-        setQuery={setQuery}
-        setInactive={setInactive}
-        setOffset={setOffset}
-        onSelect={setSelection}
-      />
-      <SettingsCollapsibleRow label="Storage and maintenance">
-        <Button variant="outline" size="sm" onPress={initialize} disabled={initializing}>
-          {initializing ? "Initializing..." : "Initialize roots"}
-        </Button>
-        <KnowledgeLinkHealth scope={scope} active={active} onSelect={setSelection} />
-        <KnowledgeStorage scope={scope} settings={catalog.data.settings} onChanged={refresh} />
+        <KnowledgeLinkHealth scope={scope} active={active} onSelect={select} />
         <KnowledgeFormat scope={scope} active={active} />
         <KnowledgeLockRecovery scope={scope} active={active} />
-      </SettingsCollapsibleRow>
-    </>
-  );
+      </View>
+    ) : null;
   const selectedDocument = selection ? (
     <KnowledgeDocument
       scope={scope}
@@ -277,7 +387,11 @@ function KnowledgeBody({
       onMissing={back}
     />
   ) : (
-    <SettingsRow label="Choose a Knowledge entry or project-map page." />
+    <FeatureEmptyState
+      icon={BookOpen}
+      title="Choose a page"
+      description="Select an entry or a project map page to read it here."
+    />
   );
   const editingDocument = editor ? (
     <KnowledgeEditor
@@ -288,30 +402,43 @@ function KnowledgeBody({
       onCancel={closeEditor}
     />
   ) : null;
+  const maintenancePane = maintenanceForm ? (
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <CompactSettingsRows.Provider value={compact}>{maintenanceForm}</CompactSettingsRows.Provider>
+    </ScrollView>
+  ) : null;
+  const detailOpen = !!selection || maintenance;
+  const showBack = compact && !editor && detailOpen;
+  const returnToPages = maintenance ? toggleMaintenance : back;
   return (
-    <View style={styles.page}>
-      <View style={featureBrowserStyles.toolbar}>
-        {leading ?? <Text style={styles.projectLabel}>{catalog.data.settings.label}</Text>}
-        {compact && selection ? (
-          <Button variant="ghost" size="sm" onPress={back}>
-            Back to pages
-          </Button>
-        ) : null}
-        <View style={styles.toolbarSpacer} />
-        <Button variant="outline" size="sm" onPress={create}>
-          New entry
-        </Button>
-        <Button variant="ghost" size="sm" onPress={refresh}>
-          Refresh
-        </Button>
-      </View>
-      {actionError ? <Alert variant="error" description={actionError} /> : null}
-      {observationError ? <Alert variant="warning" description={observationError} /> : null}
+    <View style={styles.page} onLayout={onLayout}>
+      <KnowledgeToolbar
+        compact={compact}
+        showBack={showBack}
+        editor={!!editor}
+        leading={leading}
+        projectLabel={catalog.data?.settings.label}
+        maintenance={maintenance}
+        refreshing={catalog.isFetching}
+        toggleMaintenance={toggleMaintenance}
+        refresh={refresh}
+        create={create}
+        returnToPages={returnToPages}
+      />
+      <KnowledgeAlerts
+        catalogError={catalog.error}
+        actionError={actionError}
+        observationError={observationError}
+      />
       <KnowledgeReadingLayout
         compact={compact}
-        detailOpen={!!selection || !!editor}
+        detailOpen={detailOpen || !!editor}
         catalog={catalogPane}
-        detail={editingDocument ?? selectedDocument}
+        detail={editingDocument ?? maintenancePane ?? selectedDocument}
       />
     </View>
   );
@@ -396,9 +523,22 @@ function ProjectPicker({
   );
   if (settingsOnly)
     return (
-      <View>
+      <View style={styles.contentGap}>
         <KnowledgeHostDefaults hostId={hostId} active={active} />
-        <View style={featureBrowserStyles.toolbar}>{picker}</View>
+        <SettingsSection title="Project storage">
+          <View style={styles.controls}>{picker}</View>
+          {projects.error ? (
+            <Alert
+              variant="error"
+              description="Projects could not be loaded from the selected host."
+            />
+          ) : null}
+          {!projectId ? (
+            <Text style={styles.hint}>
+              Choose a project to check its storage location and maintenance options.
+            </Text>
+          ) : null}
+        </SettingsSection>
         {projectId ? (
           <KnowledgeProjectSettings key={projectId} scope={scope} active={active} />
         ) : null}
@@ -414,9 +554,11 @@ function ProjectPicker({
       ) : (
         <>
           <View style={featureBrowserStyles.toolbar}>{picker}</View>
-          <View style={styles.content}>
-            <SettingsRow label="Choose the project whose Knowledge you want to open." />
-          </View>
+          <FeatureEmptyState
+            icon={Folder}
+            title="Choose a project"
+            description="Open a project to browse its map and Knowledge entries."
+          />
         </>
       )}
     </View>

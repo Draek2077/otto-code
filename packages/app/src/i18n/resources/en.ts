@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { mcpServer } from "./mcp-server";
@@ -835,6 +836,7 @@ export const en = {
       openAsTab: "Open as tab",
     },
     tabs: {
+      orientation: tabStrings.en.actions, // OTTO(workspace-tabs)
       loading: "Loading...",
       modified: "Unsaved changes",
       loadingAgentTitle: "Loading agent title",
@@ -3470,6 +3472,7 @@ export const en = {
         codeSizeAccessibility: "Code font size",
       },
       layout: {
+        tabOrientation: tabStrings.en.setting, // OTTO(workspace-tabs)
         title: "Layout",
         contentWidth: "Content width",
         contentWidthHint: "Width of chat, composer, and Markdown previews",

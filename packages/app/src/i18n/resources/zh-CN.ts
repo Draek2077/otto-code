@@ -1,3 +1,4 @@
+import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
 import { en, type TranslationResources } from "./en";
@@ -836,6 +837,7 @@ export const zhCN: TranslationResources = {
       openAsTab: "作为标签页打开",
     },
     tabs: {
+      orientation: tabStrings.zhCN.actions, // OTTO(workspace-tabs)
       loading: "正在加载...",
       modified: "未保存的更改",
       loadingAgentTitle: "正在加载 Agent 标题",
@@ -3263,6 +3265,7 @@ export const zhCN: TranslationResources = {
         codeSizeAccessibility: "代码字号",
       },
       layout: {
+        tabOrientation: tabStrings.zhCN.setting, // OTTO(workspace-tabs)
         title: "布局",
         contentWidth: "内容宽度",
         contentWidthHint: "聊天、消息输入框和 Markdown 预览的宽度",

@@ -156,7 +156,7 @@ function mount(records: ScheduleDocument[]) {
 async function open(id: string) {
   const card = screen.getByTestId("otto-schedule-" + id);
   await act(async () => {
-    fireEvent.click(within(card).getByRole("button", { name: "Open Schedule" }));
+    fireEvent.click(within(card).getByRole("button", { name: /^Open schedule / }));
   });
 }
 function edit() {

@@ -19,7 +19,11 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { computeTabDropPreview, type TabDropPreview } from "./split-container-tab-drop-preview";
+import {
+  computeTabDropPreview,
+  type TabDropPreview,
+  type TabStripOrientation,
+} from "./split-container-tab-drop-preview";
 import { resolveSplitDropPosition, type SplitDropZoneHover } from "./split-drop-zone";
 import { getWorkspacePaneDescriptors } from "@/screens/workspace/workspace-pane-state";
 import {
@@ -43,6 +47,7 @@ interface WorkspaceTabDragData {
   kind: "workspace-tab";
   paneId: string;
   tabId: string;
+  orientation?: TabStripOrientation;
 }
 
 interface SplitPaneDropData {
@@ -105,14 +110,10 @@ function computeTabOverDropPreview(input: {
     overPaneId: overData.paneId,
     overTabId: overData.tabId,
     targetTabs,
-    activeRect: {
-      left: rects.translatedRect.left,
-      width: rects.translatedRect.width,
-    },
-    overRect: {
-      left: rects.overRect.left,
-      width: rects.overRect.width,
-    },
+    // Use the rendered target. Explorer and compact strips may differ from a pane preference.
+    orientation: overData.orientation ?? "horizontal",
+    activeRect: rects.translatedRect,
+    overRect: rects.overRect,
   });
 }
 
@@ -282,7 +283,14 @@ export function WorkspaceTabDragScope({
           uiTabs,
         });
         setDropPreview(null);
-        setTabDropPreview(preview);
+        // Preserve context identity between boundary crossings while dragging.
+        setTabDropPreview((current) =>
+          current?.paneId === preview?.paneId &&
+          current?.indicatorIndex === preview?.indicatorIndex &&
+          current?.insertionIndex === preview?.insertionIndex
+            ? current
+            : preview,
+        );
         return;
       }
 
@@ -292,7 +300,12 @@ export function WorkspaceTabDragScope({
         return;
       }
 
-      setDropPreview(computePaneOverDropPreview({ overData, rects }));
+      const preview = computePaneOverDropPreview({ overData, rects });
+      setDropPreview((current) =>
+        current?.paneId === preview?.paneId && current?.position === preview?.position
+          ? current
+          : preview,
+      );
     },
     [allowCrossPane, workspace.serverId, panesById, explorerSidebarPaneId, uiTabs],
   );

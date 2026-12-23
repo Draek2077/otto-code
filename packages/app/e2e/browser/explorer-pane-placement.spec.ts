@@ -15,6 +15,8 @@ import {
   openChangesTreePanel,
   openFilesPanel,
   waitForWorkspaceTabsVisible,
+  WORKSPACE_TAB_STRIP,
+  WORKSPACE_TAB_SELECTOR,
 } from "../support/helpers/workspace-tabs";
 
 function visible(page: Page, testId: string): Locator {
@@ -29,15 +31,15 @@ function draftTabChip(page: Page): Locator {
   return page.locator('[data-testid^="workspace-tab-draft_"]').filter({ visible: true });
 }
 
-/** Scope the shared tab row to the Explorer dock. */
-function explorerTabRow(page: Page): Locator {
-  return visible(page, "workspace-explorer-sidebar").getByTestId("workspace-tabs-row");
+/** Scope the shared tab strip to the Explorer dock. */
+function explorerTabStrip(page: Page): Locator {
+  return visible(page, "workspace-explorer-sidebar").getByTestId(WORKSPACE_TAB_STRIP);
 }
 
-function mainTabRow(page: Page): Locator {
+function mainTabStrip(page: Page): Locator {
   return page
     .locator('[data-testid^="workspace-pane-"]')
-    .getByTestId("workspace-tabs-row")
+    .getByTestId(WORKSPACE_TAB_STRIP)
     .filter({ visible: true });
 }
 
@@ -67,19 +69,26 @@ function newTabPaneChild(page: Page): Locator {
 async function emptyPaneBox(page: Page) {
   const paneChild = newTabPaneChild(page);
   await expect(paneChild).toBeVisible({ timeout: 15_000 });
-  const box = await paneChild.boundingBox();
-  expect(box).not.toBeNull();
-  if (!box) throw new Error("New tab pane has no bounding box");
-  return box;
+  return paneContentBox(paneChild);
 }
 
 async function paneBoxContainingChip(page: Page, chip: Locator) {
   const paneChild = page.getByTestId("split-group-child").filter({ has: chip }).first();
   await expect(paneChild).toBeVisible({ timeout: 15_000 });
-  const box = await paneChild.boundingBox();
-  expect(box).not.toBeNull();
+  return paneContentBox(paneChild);
+}
+
+// Split zones cover the panel, excluding the tab rail. A point near the
+// pane's outer left edge would land on another tab in a vertical layout.
+async function paneContentBox(pane: Locator) {
+  const box = await pane.boundingBox();
   if (!box) throw new Error("Pane has no bounding box");
-  return box;
+  const rail = pane.getByTestId("workspace-tabs-rail").filter({ visible: true });
+  if (!(await rail.isVisible())) return box;
+  const bounds = await rail.boundingBox();
+  if (!bounds) throw new Error("Visible rail has no bounding box");
+  const x = bounds.x + bounds.width;
+  return { x, y: bounds.y, width: box.x + box.width - x, height: bounds.height };
 }
 
 /** dnd-kit pointer drag from a tab chip to an absolute point. */
@@ -150,10 +159,10 @@ test.describe("explorer pane tab placement", () => {
       await expect(agentTabChip(page, agentId).first()).toBeVisible({ timeout: 30_000 });
 
       await expect(
-        mainTabRow(page).first().getByTestId(`workspace-tab-agent_${agentId}`),
+        mainTabStrip(page).first().getByTestId(`workspace-tab-agent_${agentId}`),
       ).toBeVisible();
       await expect(
-        explorerTabRow(page).first().getByTestId(`workspace-tab-agent_${agentId}`),
+        explorerTabStrip(page).first().getByTestId(`workspace-tab-agent_${agentId}`),
       ).toHaveCount(0);
       // The background open must not change the selected Explorer view.
       await expect(visible(page, "changes-tree-panel").first()).toBeVisible();
@@ -161,9 +170,7 @@ test.describe("explorer pane tab placement", () => {
 
     await test.step("close the draft; the agent is the main pane's only tab", async () => {
       await closeSeededDraftInMainPane(page);
-      await expect(mainTabRow(page).first().locator('[data-testid^="workspace-tab-"]')).toHaveCount(
-        1,
-      );
+      await expect(mainTabStrip(page).first().locator(WORKSPACE_TAB_SELECTOR)).toHaveCount(1);
       await testInfo.attach("before-drag", {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -183,8 +190,8 @@ test.describe("explorer pane tab placement", () => {
         contentType: "image/png",
       });
       // The split must have taken: agent pane + New main. Explorer keeps its own rail.
-      await expect(mainTabRow(page)).toHaveCount(2, { timeout: 10_000 });
-      await expect(explorerTabRow(page)).toHaveCount(1);
+      await expect(mainTabStrip(page)).toHaveCount(2, { timeout: 10_000 });
+      await expect(explorerTabStrip(page)).toHaveCount(1);
       await expect(page.getByTestId("workspace-new-tab-panel")).toBeVisible();
     });
 
@@ -246,14 +253,14 @@ async function closeOnlyDraft(page: Page): Promise<void> {
 }
 
 async function moveOnlyDraftIntoRightSplit(page: Page): Promise<void> {
-  await mainTabRow(page).getByRole("button", { name: "More actions", exact: true }).click();
+  await mainTabStrip(page).getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Split pane right/ }).click();
   const target = await emptyPaneBox(page);
   await dragChipTo(page, draftTabChip(page), {
     x: target.x + target.width / 2,
     y: target.y + target.height / 2,
   });
-  await expect(mainTabRow(page)).toHaveCount(1);
+  await expect(mainTabStrip(page)).toHaveCount(1);
 }
 
 async function expectNewLauncher(page: Page): Promise<void> {
@@ -358,7 +365,7 @@ test("dragging a file tab into a split returns the previous pane to the tab you 
   });
 
   const initialTabs = await mainPane
-    .locator('[data-testid^="workspace-tab-"]:not([data-testid^="workspace-tab-context-"])')
+    .locator(WORKSPACE_TAB_SELECTOR)
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
   const firstTab = mainPane.getByTestId(initialTabs[0]!);
   const secondTab = mainPane.getByTestId(initialTabs[1]!);
@@ -383,8 +390,7 @@ test("dragging a file tab into a split returns the previous pane to the tab you 
   await fileTab.click({ position: { x: 12, y: 13 } });
   await expect(fileTab).toHaveAttribute("aria-selected", "true");
 
-  const mainBox = await mainPane.boundingBox();
-  if (!mainBox) throw new Error("mainPane has no bounding box");
+  const mainBox = await paneContentBox(mainPane);
   await dragChipTo(page, fileTab, {
     x: mainBox.x + mainBox.width * 0.92,
     y: mainBox.y + mainBox.height * 0.5,

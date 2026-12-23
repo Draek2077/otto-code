@@ -1,0 +1,153 @@
+# OTTO(android): standalone phone build for the development desktop, separate from releases.
+name: Otto Android Development
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otto-android-development-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: development-apk
+      OTTO_DEVELOPMENT_VERSION: "0.10.0"
+      EXPO_PUBLIC_PASEO_DEV_BUILD_LABEL: "0.10 Development"
+      PASEO_DIAGNOSTIC_REVISION: ${{ github.sha }}
+      PASEO_FDROID_BUILD: "0"
+      EXPO_NO_TELEMETRY: "1"
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Reserve memory for Hermes and the native toolchain
+        run: |
+          set -euo pipefail
+          df -h /
+          if [ "$(df -BG --output=avail / | tail -1 | tr -dc '0-9')" -gt 48 ]; then
+            sudo fallocate -l 20G /mnt/otto-android.swap
+            sudo chmod 600 /mnt/otto-android.swap
+            sudo mkswap /mnt/otto-android.swap
+            sudo swapon /mnt/otto-android.swap
+          fi
+          free -h
+
+      - name: Install from the committed lockfile
+        run: node scripts/npm-retry.mjs ci
+
+      - name: Stamp the disposable runner copy and build workspace dependencies
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const file = "packages/app/package.json";
+          const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+          pkg.version = process.env.OTTO_DEVELOPMENT_VERSION;
+          fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+          NODE
+          npm run eas-build-post-install --workspace=@getpaseo/app
+
+      - name: Generate the standalone Android project
+        working-directory: packages/app
+        env:
+          NODE_ENV: production
+        run: |
+          npx --no-install expo prebuild --platform android --no-install
+          grep -F 'me.ottocode.mobile.development' android/app/build.gradle
+
+      # Keep the Hermes memory peak separate from the native compile.
+      - name: Bundle JavaScript and Hermes bytecode
+        working-directory: packages/app/android
+        env:
+          NODE_ENV: production
+        run: |
+          ./gradlew :app:createBundleReleaseJsAndAssets --no-parallel --max-workers=1 --no-daemon
+
+      - name: Build and sign the development APK
+        working-directory: packages/app/android
+        env:
+          NODE_ENV: production
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$RUNNER_TEMP/otto-development.jks"
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "${ANDROID_KEYSTORE_BASE64:?Missing Android signing key}" | base64 -d > "$store"
+          unset ANDROID_KEYSTORE_BASE64
+          ./gradlew :getpaseo-expo-two-way-audio:testReleaseUnitTest :app:assembleRelease \
+            --no-parallel --max-workers=2 --no-daemon \
+            -x lint -x lintVitalAnalyzeRelease -x lintVitalRelease \
+            -x generateReleaseLintModel -x generateReleaseLintVitalModel \
+            -Pandroid.injected.signing.store.file="$store" \
+            -Pandroid.injected.signing.store.password="${ANDROID_KEYSTORE_PASSWORD:?}" \
+            -Pandroid.injected.signing.key.alias="${ANDROID_KEY_ALIAS:?}" \
+            -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD:?}"
+
+      - name: Verify signature, application ID, version, QR camera and embedded assets
+        run: |
+          set -euo pipefail
+          apk=packages/app/android/app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signer.txt"
+          if grep -qi 'CN=Android Debug' "$RUNNER_TEMP/signer.txt"; then
+            echo "::error::Unexpected debug signing certificate"
+            exit 1
+          fi
+          badging="$("$tools/aapt2" dump badging "$apk")"
+          expected="$(node -p "require('./packages/app/native-release-version').getNativeReleaseVersion(process.env.OTTO_DEVELOPMENT_VERSION).androidVersionCode")"
+          grep -F "package: name='me.ottocode.mobile.development'" <<< "$badging"
+          grep -F "versionCode='$expected'" <<< "$badging"
+          grep -F "versionName='$OTTO_DEVELOPMENT_VERSION'" <<< "$badging"
+          grep -F "application-label:'Otto Development'" <<< "$badging"
+          grep -F "android.permission.CAMERA" <<< "$badging"
+          if grep -q 'application-debuggable' <<< "$badging"; then exit 1; fi
+          python scripts/otto/verify-wake-android.py "$apk" apk
+          python - "$apk" <<'PY'
+          import json, os, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              config = json.loads(archive.read('assets/app.config'))
+              assert config['android']['package'] == 'me.ottocode.mobile.development'
+              assert config['version'] == os.environ['OTTO_DEVELOPMENT_VERSION']
+              assert config['extra']['diagnosticRevision'] == os.environ['GITHUB_SHA']
+              assert config['extra']['fdroidBuild'] is False
+              assert archive.getinfo('assets/index.android.bundle').file_size > 0
+          PY
+          mkdir -p "$RUNNER_TEMP/apk"
+          name="otto-development-$OTTO_DEVELOPMENT_VERSION-${GITHUB_SHA:0:9}.apk"
+          cp "$apk" "$RUNNER_TEMP/apk/$name"
+          cd "$RUNNER_TEMP/apk"
+          sha256sum "$name" | tee SHA256SUMS
+
+      - name: Retain the installable APK without publishing a release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: otto-android-development-${{ github.sha }}
+          path: ${{ runner.temp }}/apk/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

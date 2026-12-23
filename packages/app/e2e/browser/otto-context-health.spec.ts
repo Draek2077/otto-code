@@ -89,6 +89,7 @@ for (const compact of [false, true]) {
       await page.getByTestId("composer-context-health-manage").click();
       const context = page.getByTestId("otto-context-management").filter({ visible: true });
       await expect(context).toBeVisible();
+      await context.getByRole("button", { name: "Inspection options", exact: true }).click();
       const enabled = context.getByRole("switch", {
         name: "Composer context warnings",
         exact: true,
@@ -107,6 +108,7 @@ for (const compact of [false, true]) {
         CONTEXT_WARNING_PREFERENCE,
       );
       await page.reload();
+      await context.getByRole("button", { name: "Inspection options", exact: true }).click();
       await expect(
         context.getByText("Context warning preferences could not be read.", { exact: false }),
       ).toBeVisible();

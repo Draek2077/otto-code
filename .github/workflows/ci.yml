@@ -276,6 +276,10 @@ jobs:
       - name: Build server stack
         run: npm run build:server
 
+      # OTTO(continuity): the upgrade reader uses tsx and imports server dependencies.
+      - name: Check legacy home import without writes
+        run: node --test scripts/otto/check-upgrade-home.test.mjs
+
       # OTTO(architectural-views): source fallbacks cannot mask a missing packaged runtime.
       - name: Verify packaged Architectural Views renderer
         run: node --test scripts/otto/archify-package.test.mjs
@@ -752,6 +756,7 @@ jobs:
             "npm run build --workspace=@getpaseo/server && npm run build --workspace=@getpaseo/cli" \
             "cd packages/app && PASEO_WEB_PROFILING=1 npx expo export --platform web"
 
+      # OTTO(brain): the Brain owner fixture loads this workspace's compiled modules on each shard.
       - name: Package E2E build outputs
         run: |
           tar -cf - \
@@ -760,6 +765,7 @@ jobs:
             packages/client/dist \
             packages/expo-two-way-audio/build \
             packages/highlight/dist \
+            packages/otto-brain/dist \
             packages/plugin/dist \
             packages/protocol/dist \
             packages/relay/dist \

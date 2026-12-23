@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { SettingsSelect } from "@/components/settings";
-import { SettingsExpander } from "@/otto/plugin-settings-ui";
+import MessageSquare from "lucide-react-native/icons/message-square";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -25,6 +25,8 @@ export function ViewAuthoringForm({
   workspaceId,
   workspaces,
   accepted,
+  expanded,
+  toggle,
 }: {
   scope: ViewScope;
   identity: ViewIdentity;
@@ -34,6 +36,8 @@ export function ViewAuthoringForm({
   workspaceId: string;
   workspaces: { value: string; label: string }[];
   accepted(draft: ViewDraft, expectedRevision: string): void;
+  expanded: boolean;
+  toggle(): void;
 }) {
   const [model] = useState(() => new ViewAuthoringModel(workspaceId)),
     state = useSyncExternalStore(model.subscribe, model.getSnapshot),
@@ -77,51 +81,62 @@ export function ViewAuthoringForm({
   }, [draft.authoringAgentId, draft.authoringWorkspaceId, scope.hostId]);
   if (draft.authoringAgentId && draft.authoringWorkspaceId)
     return (
-      <View style={[styles.detailInset, styles.detailMessage]}>
-        <Button size="sm" variant="outline" onPress={open}>
-          Open authoring chat
-        </Button>
-      </View>
+      <Button size="sm" variant="ghost" leftIcon={MessageSquare} onPress={open}>
+        Open authoring chat
+      </Button>
     );
   return (
-    <SettingsExpander label="Author with a chat">
-      <View style={styles.content}>
-        <SettingsSelect
-          label="Authoring workspace"
-          value={state.workspaceId}
-          options={workspaces}
-          onValueChange={workspace}
-          disabled={state.busy || disabled}
-        />
-        <ReviewModelPicker
-          model={model}
-          hostId={scope.hostId}
-          active={active}
-          allowAutomatic={false}
-        />
-        <WorkflowSeatOptions
-          seat={seat}
-          hostId={scope.hostId}
-          active={active}
-          disabled={state.busy || disabled}
-          onMode={mode}
-          onThinking={thinking}
-        />
-        {state.error ? <Alert variant="error" description={state.error} /> : null}
-        <Button
-          onPress={start}
-          disabled={
-            !active ||
-            disabled ||
-            state.busy ||
-            state.blocked ||
-            !state.selection ||
-            !state.workspaceId
-          }
-        >
-          Start authoring chat
-        </Button>
-      </View>
-    </SettingsExpander>
+    <>
+      <Button
+        size="sm"
+        leftIcon={MessageSquare}
+        variant={expanded ? "secondary" : "ghost"}
+        onPress={toggle}
+        aria-expanded={expanded}
+      >
+        Author with a chat
+      </Button>
+      {expanded ? (
+        <View style={styles.authorFields}>
+          <SettingsSelect
+            label="Authoring workspace"
+            value={state.workspaceId}
+            options={workspaces}
+            onValueChange={workspace}
+            disabled={state.busy || disabled}
+          />
+          <ReviewModelPicker
+            model={model}
+            hostId={scope.hostId}
+            active={active}
+            allowAutomatic={false}
+          />
+          <WorkflowSeatOptions
+            seat={seat}
+            hostId={scope.hostId}
+            active={active}
+            disabled={state.busy || disabled}
+            onMode={mode}
+            onThinking={thinking}
+          />
+          {state.error ? <Alert variant="error" description={state.error} /> : null}
+          <Button
+            style={styles.startChat}
+            onPress={start}
+            loading={state.busy}
+            disabled={
+              !active ||
+              disabled ||
+              state.busy ||
+              state.blocked ||
+              !state.selection ||
+              !state.workspaceId
+            }
+          >
+            Start authoring chat
+          </Button>
+        </View>
+      ) : null}
+    </>
   );
 }

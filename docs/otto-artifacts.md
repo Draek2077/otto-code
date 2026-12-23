@@ -3,9 +3,9 @@
 Artifacts are durable, interactive HTML deliverables owned by a project on one daemon.
 The bundled `otto-artifacts` plugin contributes the sidebar library, workspace panel,
 Command Center action and host settings. Project Settings contains an independent
-Artifacts storage override. The library follows Paseo's host filter and page gutters;
-wide layouts keep the list beside the selected content, while compact layouts stack
-them without a second navigation hierarchy.
+Artifacts storage override. The library keeps the host, project and status filters
+above the searchable list. Wide layouts show the selected artifact beside the list.
+Compact layouts open it in place of the list. Back to artifacts returns to the results.
 
 Status filters require `ottoArtifactStatusFilter`. The host applies the filter to the
 same summaries it displays, after project and text matching and before pagination.

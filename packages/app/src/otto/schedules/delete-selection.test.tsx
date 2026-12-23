@@ -201,7 +201,7 @@ function fixture(initial = [record("one")]) {
 }
 async function select(id: string, project = "first") {
   const card = await screen.findByTestId("otto-schedule-" + id);
-  fireEvent.click(within(card).getByRole("button", { name: "Open Schedule" }));
+  fireEvent.click(within(card).getByRole("button", { name: /^Open schedule / }));
   await screen.findByText("Prompt " + project + "/" + id);
 }
 async function remove() {
@@ -227,7 +227,8 @@ it("closes the deleted detail without rereading its missing origin when the list
   expect(screen.queryByText(missing)?.textContent).toBeUndefined();
   expect(screen.queryByText("Prompt first/one")).toBeNull();
   expect(screen.queryByText("Close selection")).toBeNull();
-  expect(screen.getByText(/Choose a Schedule to inspect/).textContent).toContain("owning store");
+  expect(screen.queryByText("Select a schedule")).toBeNull();
+  expect(screen.getByText("No schedules yet")).toBeTruthy();
   expect(f.read).toHaveBeenCalledTimes(reads);
   expect(f.control).toHaveBeenCalledTimes(1);
 });
@@ -241,7 +242,7 @@ it("returns to the compact list on acknowledgement without waiting for the next 
   expect(screen.queryByText("Close selection")).toBeNull();
   expect(screen.queryByText("Prompt first/one")).toBeNull();
   f.publish([record("two")]);
-  await screen.findByText("1 schedules");
+  await screen.findByText("1 schedule");
   expect(screen.queryByTestId("otto-schedule-one")).toBeNull();
   await select("two");
   expect(f.control).toHaveBeenCalledTimes(1);
@@ -300,7 +301,7 @@ it("keeps a different detail selected while the first delete finishes", async ()
   await select("two");
   await f.respond({ ok: true, value: { deleted: true } });
   f.publish([record("two")]);
-  await screen.findByText("1 schedules");
+  await screen.findByText("1 schedule");
   expect(screen.getByText("Prompt first/two").textContent).toBe("Prompt first/two");
   expect(f.control).toHaveBeenCalledTimes(1);
 });
@@ -320,11 +321,11 @@ it("does not close a same-ID Schedule selected in a different project during del
   const f = fixture([record("one"), record("one", "second")]);
   const project = screen.getByLabelText("Project");
   fireEvent.change(project, { target: { value: "project:host:first" } });
-  await screen.findByText("1 schedules");
+  await screen.findByText("1 schedule");
   await select("one");
   await remove();
   fireEvent.change(project, { target: { value: "project:host:second" } });
-  await screen.findByText("1 schedules");
+  await screen.findByText("1 schedule");
   await select("one", "second");
   await f.respond({ ok: true, value: { deleted: true } });
   expect(screen.getByText("Prompt second/one").textContent).toBe("Prompt second/one");

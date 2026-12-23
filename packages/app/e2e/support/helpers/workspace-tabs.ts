@@ -1,7 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+// OTTO(workspace-tabs): Share strip and chip selectors across orientations.
+export const WORKSPACE_TAB_STRIP = /^workspace-tabs-(?:row|rail)$/;
+// Only selectable chips belong in tab counts. Other controls share the test ID prefix.
+export const WORKSPACE_TAB_SELECTOR =
+  '[data-testid^="workspace-tab-"][aria-selected]:not([data-testid="workspace-tab-orientation-toggle"])';
+
 export async function getWorkspaceTabTestIds(page: Page): Promise<string[]> {
-  const tabs = page.locator('[data-testid^="workspace-tab-"]');
+  const tabs = page.locator(WORKSPACE_TAB_SELECTOR);
   const count = await tabs.count();
   const ids: string[] = [];
   for (let index = 0; index < count; index += 1) {
@@ -53,7 +59,7 @@ export async function closeSetupTab(page: Page, workspaceId: string): Promise<vo
   await expect(page.getByTestId(tabId)).toHaveCount(0);
 }
 
-function visibleTestId(page: Page, testId: string) {
+function visibleTestId(page: Page, testId: string | RegExp) {
   return page.getByTestId(testId).filter({ visible: true });
 }
 
@@ -156,7 +162,7 @@ export async function openPullRequestPanel(page: Page): Promise<void> {
 }
 
 export async function waitForWorkspaceTabsVisible(page: Page): Promise<void> {
-  await expect(visibleTestId(page, "workspace-tabs-row").first()).toBeVisible({
+  await expect(visibleTestId(page, WORKSPACE_TAB_STRIP).first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(visibleTestId(page, "workspace-new-tab-button").first()).toBeVisible({
@@ -219,7 +225,7 @@ export async function ensureWorkspaceAgentPaneVisible(page: Page): Promise<void>
 }
 
 export async function expectWorkspaceTabsAbsent(page: Page): Promise<void> {
-  await expect(page.getByTestId("workspace-tabs-row")).toHaveCount(0);
+  await expect(page.getByTestId(WORKSPACE_TAB_STRIP)).toHaveCount(0);
 }
 
 export async function expectNoTerminalTabs(page: Page): Promise<void> {
@@ -227,7 +233,11 @@ export async function expectNoTerminalTabs(page: Page): Promise<void> {
 }
 
 export async function panWorkspaceTabsWithWheel(page: Page): Promise<void> {
-  const strip = page.getByTestId("workspace-tabs-scroll").filter({ visible: true }).first();
+  const strip = page
+    .getByTestId("workspace-pane-main")
+    .getByTestId("workspace-tabs-scroll")
+    .filter({ visible: true })
+    .first();
   await expect(strip).toBeVisible({ timeout: 30_000 });
 
   const overflow = () => strip.evaluate((element) => element.scrollWidth - element.clientWidth);

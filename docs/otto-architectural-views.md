@@ -11,7 +11,9 @@ The Architectural Views navigation item opens the host/project library. The
 workspace panel and Command Center action open that workspace's project. A root
 or record in Knowledge has a Views action filtered to that source. No new
 workspace or chat is created by browsing. Wide layouts keep the library beside
-the selected document. A narrow workspace pane or compact layout shows one pane
+the selected document. Search Views filters the library. New View opens source
+selection, while the selected document keeps draft actions above the diagram.
+A narrow workspace pane or compact layout shows one pane
 at a time. Resizing keeps the selected renderer mounted. Authoring uses
 the normal chat beside its live draft preview, with a persisted app-local splitter;
 compact authoring exposes Chat and View controls. The existing

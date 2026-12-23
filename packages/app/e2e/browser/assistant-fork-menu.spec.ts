@@ -1,4 +1,5 @@
 import { expect, test as base } from "../support/fixtures";
+import { WORKSPACE_TAB_STRIP } from "../support/helpers/workspace-tabs";
 import { awaitAssistantMessage } from "../support/helpers/agent-stream";
 import {
   expectChatHistoryAttachment,
@@ -121,7 +122,9 @@ test.describe("Assistant fork menu", () => {
     await forkMostRecentAssistantTurnToNewTab(page);
 
     const selectedTab = page
-      .getByTestId("workspace-tabs-row")
+      .getByTestId("workspace-pane-main")
+      // OTTO(workspace-tabs): Forks can land in a row or a rail.
+      .getByTestId(WORKSPACE_TAB_STRIP)
       .getByRole("button")
       .and(page.locator('[aria-selected="true"]'));
     await expect(selectedTab).toHaveAttribute("data-testid", /^workspace-tab-draft_/, {

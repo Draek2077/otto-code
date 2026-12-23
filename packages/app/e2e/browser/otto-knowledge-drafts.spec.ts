@@ -69,7 +69,7 @@ for (const compact of [false, true]) {
         const surface = page.getByTestId("otto-knowledge-page").filter({ visible: true });
         await surface
           .getByTestId("knowledge-record-retained-edit")
-          .getByRole("button", { name: "Open", exact: true })
+          .getByRole("button", { name: "Open Retained edit", exact: true })
           .click();
         await surface.getByRole("button", { name: "Edit truth", exact: true }).click();
         const editor = surface.getByTestId("knowledge-editor");

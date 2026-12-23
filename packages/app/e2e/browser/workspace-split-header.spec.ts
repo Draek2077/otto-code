@@ -61,7 +61,85 @@ async function dragDivider(divider: Locator, deltaX: number): Promise<void> {
   await page.mouse.up();
 }
 
+// OTTO(tab-orientation): fresh desktop panes start vertical. Width is a device
+// preference, while switching to a row changes only the selected pane.
+test("vertical rails remember their width and each pane keeps its own tab orientation", async ({
+  page,
+}) => {
+  const workspace = await openSplitWorkspace(page, "split-tabs-orientation-", "Split pane down");
+  try {
+    const main = visible(page, "workspace-pane-main");
+    const other = panes(page).last();
+    const mainRail = main.getByTestId("workspace-tabs-rail");
+    const otherRail = other.getByTestId("workspace-tabs-rail");
+    const row = main.getByTestId("workspace-tabs-row");
+    const toggle = main.getByTestId("workspace-tab-orientation-toggle");
+    const width = (rail: Locator) =>
+      rail.evaluate((element) => Math.round(element.getBoundingClientRect().width));
+    await expect(mainRail).toBeVisible();
+    await expect(otherRail).toBeVisible();
+    await expect(row).toBeHidden();
+    const selected = main.locator('[data-testid^="workspace-tab-"][aria-selected="true"]');
+    await expect(selected).toBeVisible();
+    const tabId = await selected.getAttribute("data-testid");
+
+    await toggle.click();
+    await expect(row).toBeVisible();
+    await expect(mainRail).toBeHidden();
+    await expect(selected).toHaveAttribute("data-testid", tabId!);
+    await expect(otherRail).toBeVisible();
+    const divider = other.getByTestId("workspace-tabs-rail-splitter");
+    await expect(divider).toBeVisible();
+    const before = await width(otherRail);
+    expect(before).toBeGreaterThanOrEqual(180);
+    expect(before).toBeLessThanOrEqual(450);
+    const direction = before > 320 ? -1 : 1;
+    await dragDivider(divider, direction * 64);
+    await expect
+      .poll(async () => direction * ((await width(otherRail)) - before))
+      .toBeGreaterThan(24);
+    const resized = await width(otherRail);
+    expect(Math.abs(resized - before - direction * 64)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}").verticalTabRailWidth,
+        ),
+      )
+      .toBe(resized);
+
+    await page.reload();
+    await expect(panes(page)).toHaveCount(2, { timeout: 30_000 });
+    await expect(row).toBeVisible();
+    await expect(mainRail).toBeHidden();
+    await expect(otherRail).toBeVisible();
+    await expect.poll(() => width(otherRail)).toBe(resized);
+    await toggle.click();
+    await expect(row).toBeHidden();
+    await expect(mainRail).toBeVisible();
+    await expect.poll(() => width(mainRail)).toBe(resized);
+    await divider.dblclick();
+    await expect.poll(() => width(otherRail)).toBe(before);
+    await expectOneSharedWorkspaceHeader(page);
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 test.describe("Workspace header with split panes", () => {
+  // OTTO(tab-orientation): exercise the original horizontal layout explicitly.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      if (window.top !== window) return;
+      const key = "@otto:app-settings";
+      const previous = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...previous, defaultTabOrientation: "horizontal" }),
+      );
+    });
+  });
+
   test("side-by-side panes share a header through resizing and closing", async ({ page }) => {
     const workspace = await openSplitWorkspace(page, "split-header-wide-", "Split pane right");
     try {
@@ -92,7 +170,10 @@ test.describe("Workspace header with split panes", () => {
         await page.setViewportSize({ width: 1600, height: 900 });
         const [, emptyPane] = await panes(page).all();
         const emptyPaneRail = emptyPane.getByTestId("workspace-tabs-row");
-        await emptyPaneRail.locator('[data-testid^="workspace-tab-"]').first().hover();
+        // OTTO(tab-orientation): only the actual tab, never its adjacent orientation button.
+        await emptyPaneRail
+          .locator('[data-testid^="workspace-tab-"][aria-selected="true"]')
+          .hover();
         await emptyPaneRail.locator('[data-testid*="-close-"]').first().click();
         await expect(splitDividers(page)).toHaveCount(0);
         await expect(visible(page, "workspace-header-title")).toHaveCount(1);

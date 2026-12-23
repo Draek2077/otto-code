@@ -139,7 +139,7 @@ export function buildAgentHookShellCommand<TConfig>(
 ): string {
   // OTTO(identity): the fallback command on PATH is otto.
   const hookCommand = `"\${PASEO_HOOK_CLI:-otto}" hooks ${shellToken(provider.id)} ${shellToken(event.event)}`;
-  return `if [ -n "$PASEO_TERMINAL_ID" ]; then ${hookCommand}; fi`;
+  return `if [ -n "$PASEO_TERMINAL_ID" ]; then ${hookCommand} || true; fi`;
 }
 
 export function buildAgentHookWindowsCommand<TConfig>(
@@ -147,8 +147,10 @@ export function buildAgentHookWindowsCommand<TConfig>(
   event: AgentHookEventDefinition,
 ): string {
   const hookArgs = `hooks ${windowsToken(provider.id)} ${windowsToken(event.event)}`;
-  // OTTO(identity): the fallback command on PATH is otto.
-  return `if defined PASEO_TERMINAL_ID (if defined PASEO_HOOK_CLI ("%PASEO_HOOK_CLI%" ${hookArgs}) else (otto ${hookArgs})) else (exit /b 0)`;
+  // OTTO(windows-hook-shell): Codex runs hooks through PowerShell, older builds through cmd.exe.
+  // This parses in both. It has no quotes because cmd.exe /C launchers escape them differently;
+  // delayed expansion (/v:on) keeps a CLI path with spaces as one token. Missing env or CLI skips.
+  return `cmd.exe /d /v:on /c if defined PASEO_TERMINAL_ID if defined PASEO_HOOK_CLI if exist !PASEO_HOOK_CLI! !PASEO_HOOK_CLI! ${hookArgs} ; exit 0`;
 }
 
 function installAgentHookPluginFile(
