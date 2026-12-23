@@ -1,6 +1,16 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { getServerId } from "./server-id";
 import { projectEquivalenceViewKey } from "./project-view-key";
+
+// OTTO(sidebar): host shortcuts can arrive while the pointer approaches a row.
+// Reacquire the hover target if it moves. Dispatch the actual click only once.
+export async function revealWorkspaceAction(row: Locator, action: Locator) {
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await row.hover({ timeout: 2_000 });
+    await action.hover({ timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
+}
 
 interface ContextMenuAnchor {
   x: number;

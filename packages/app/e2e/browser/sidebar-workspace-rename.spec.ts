@@ -3,6 +3,7 @@ import { gotoAppShell } from "../support/helpers/app";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
+import { revealWorkspaceAction } from "../support/helpers/sidebar"; // OTTO(sidebar)
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 
 function workspaceRowTestId(workspaceId: string): string {
@@ -20,11 +21,8 @@ function workspaceRenameInputTestId(workspaceId: string): string {
 async function chooseRenameFromKebab(page: Page, workspaceId: string): Promise<void> {
   const serverId = getServerId();
   const row = page.getByTestId(workspaceRowTestId(workspaceId));
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.hover();
-
   const kebab = page.getByTestId(`sidebar-workspace-kebab-${serverId}:${workspaceId}`);
-  await expect(kebab).toBeVisible({ timeout: 10_000 });
+  await revealWorkspaceAction(row, kebab);
   await kebab.click();
 
   const renameItem = page.getByTestId(`sidebar-workspace-menu-rename-${serverId}:${workspaceId}`);
