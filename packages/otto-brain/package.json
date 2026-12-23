@@ -94,17 +94,17 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@clack/prompts": "^1.0.0",
-    "chalk": "^4.1.2",
-    "commander": "^12.0.0",
-    "selfsigned": "^2.4.1",
-    "yaml": "^2.8.4",
-    "zod": "^4.4.3"
+    "@clack/prompts": "1.1.0",
+    "chalk": "5.6.2",
+    "commander": "12.1.0",
+    "selfsigned": "2.4.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20.9.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.6"
+    "@types/node": "20.19.37",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=20.6.0"

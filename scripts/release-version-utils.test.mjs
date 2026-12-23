@@ -3,7 +3,7 @@ import test from "node:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PUBLISH_WORKSPACES } from "./publish-release-packages.mjs";
+import { RELEASE_WORKSPACES } from "./publish-release-packages.mjs";
 import {
   compareReleaseVersions,
   computeNextReleaseVersion,
@@ -201,11 +201,9 @@ test("exact versions reject ranges and accept prerelease and build metadata", ()
   }
 });
 
-const publishedManifests = PUBLISH_WORKSPACES.map((packageName) => {
-  const workspace = packageName.replace("@getpaseo/", "");
-  const manifest = JSON.parse(
-    readFileSync(new URL(`../packages/${workspace}/package.json`, import.meta.url), "utf8"),
-  );
+// OTTO(release): source names, npm names and directories differ (e.g. packages/otto-brain).
+const publishedManifests = RELEASE_WORKSPACES.map(({ workspace, directory }) => {
+  const manifest = JSON.parse(readFileSync(path.join(repoRoot, directory, "package.json"), "utf8"));
   return { workspace, manifest };
 });
 
@@ -267,12 +265,28 @@ function findPackageManifests(dir, results = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (ignoredPackageDirs.has(entry.name)) continue;
+      // OTTO(release): ignored scratch copies and other checkouts aren't part of this release.
+      if (dir === repoRoot && entry.name.startsWith(".tmp")) continue;
+      if (dir === path.join(repoRoot, ".claude") && entry.name === "worktrees") continue;
       findPackageManifests(path.join(dir, entry.name), results);
     } else if (entry.isFile() && entry.name === "package.json") {
       results.push(path.join(dir, entry.name));
     }
   }
   return results;
+}
+
+// OTTO(release): vendor/archify/OTTO-PATCHES.md pins this upstream tree byte-for-byte.
+// Its development tools aren't installed by Otto. Still check all runtime dependencies.
+function isPinnedArchifyTool(relativePath, manifest, section, name, version) {
+  return (
+    relativePath === "vendor/archify/archify/package.json" &&
+    manifest.name === "archify" &&
+    manifest.private === true &&
+    manifest.version === "2.17.0-dev.1" &&
+    ((section === "devDependencies" && name === "ajv" && version === "^8.17.1") ||
+      (section === "overrides" && name === "fast-uri" && version === "^3.1.7"))
+  );
 }
 
 function isAllowedDependencySpec({
@@ -286,10 +300,11 @@ function isAllowedDependencySpec({
   if (exactVersion.test(version)) {
     return true;
   }
+  if (isPinnedArchifyTool(relativePath, manifest, section, name, version)) return true;
 
   // Unpublished internal workspaces reference sibling workspace packages via "*".
-  // Published @getpaseo/* packages must keep exact versions for standalone npm install.
-  const isPublished = PUBLISH_WORKSPACES.includes(manifest.name);
+  // Otto's published packages must keep exact versions for standalone npm install.
+  const isPublished = RELEASE_WORKSPACES.some(({ workspace }) => workspace === manifest.name);
   if (!isPublished && manifest.private === true && workspacePackagesByName.has(name)) {
     if (version === "*") {
       return true;
@@ -390,13 +405,29 @@ test("all root, workspace, and package dependencies use exact pinned versions", 
       }
     }
     for (const { label, version } of collectOverrideEntries(manifest.overrides)) {
-      if (!exactVersion.test(version)) {
+      if (
+        !exactVersion.test(version) &&
+        !isPinnedArchifyTool(relativePath, manifest, "overrides", label, version)
+      ) {
         violations.push(`${relativePath} overrides: ${label}@${version}`);
       }
     }
   }
 
   assert.deepEqual(violations, []);
+});
+
+test("the Archify development pins cannot exempt Otto packages or runtime ranges", () => {
+  const vendor = "vendor/archify/archify/package.json";
+  const upstream = { name: "archify", private: true, version: "2.17.0-dev.1" };
+  assert.equal(isPinnedArchifyTool(vendor, upstream, "devDependencies", "ajv", "^8.17.1"), true);
+  assert.equal(isPinnedArchifyTool(vendor, upstream, "overrides", "fast-uri", "^3.1.7"), true);
+  assert.equal(isPinnedArchifyTool(vendor, upstream, "dependencies", "ajv", "^8.17.1"), false);
+  assert.equal(isPinnedArchifyTool(vendor, upstream, "overrides", "fast-uri", "^3.1.8"), false);
+  assert.equal(
+    isPinnedArchifyTool("packages/cli/package.json", upstream, "devDependencies", "ajv", "^8.17.1"),
+    false,
+  );
 });
 
 test("exact pin policy rejects floating ranges and external wildcards while allowing internal workspace links", () => {
@@ -428,16 +459,22 @@ test("exact pin policy rejects floating ranges and external wildcards while allo
     }),
     true,
   );
-  assert.equal(
-    isAllowedDependencySpec({
-      relativePath: "packages/server/package.json",
-      manifest: { name: "@getpaseo/server" },
-      name: "@getpaseo/plugin",
-      version: "*",
-      workspacePackagesByName,
-    }),
-    false,
-  );
+  // Even an erroneous private flag must not exempt a workspace in the release plan.
+  for (const manifest of [
+    { name: "@getpaseo/server" },
+    { name: "@getpaseo/server", private: true },
+  ]) {
+    assert.equal(
+      isAllowedDependencySpec({
+        relativePath: "packages/server/package.json",
+        manifest,
+        name: "@getpaseo/plugin",
+        version: "*",
+        workspacePackagesByName,
+      }),
+      false,
+    );
+  }
   for (const badVersion of ["^1.2.3", "~1.2.3", "*", ">=1.2.3", "latest", "github:foo/bar#main"]) {
     assert.equal(
       isAllowedDependencySpec({
