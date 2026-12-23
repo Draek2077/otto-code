@@ -101,9 +101,8 @@ export async function runProfileJourney({
   const screenshot = async (name) => {
     const frames = "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))";
     await page.evaluate(frames);
-    await active()
-      .evaluate((view, code) => view.executeJavaScript(code, true), frames)
-      .catch(() => undefined);
+    // OTTO(browser): Settings parks every guest. Only wait for a presented page to paint.
+    await active().evaluateAll(([view], code) => view?.executeJavaScript(code, true), frames);
     const png = await inspect(
       "return win.capturePage().then(image => image.toPNG().toString('base64'));",
     );
@@ -325,7 +324,7 @@ export async function runProfileJourney({
     await expect(removeAction).toBeInViewport();
     await removeAction.click();
     await expect(page.getByTestId("settings-browser-profile-row-customer")).toHaveCount(0);
-    expect(await customerDirExists()).toBe(false);
+    if (process.platform !== "win32") expect(await customerDirExists()).toBe(false);
 
     // Back in workspace: Alice's tab still shows updated name and stays signed in.
     await page.getByTestId("settings-back-to-workspace").click();
@@ -335,6 +334,17 @@ export async function runProfileJourney({
       await guest(alice, "({cookie: document.cookie, storage: localStorage.getItem('account')})"),
     ).toEqual({ cookie: "account=Alice", storage: "Alice" });
     await expect(tab(bob)).toHaveCount(0);
+
+    // Chromium can hold its database files open on Windows until shutdown.
+    // Check Otto's startup pruning with the same profile home after those handles close.
+    if (process.platform === "win32") {
+      page = await restart();
+      await expect.poll(customerDirExists, { timeout: 15_000 }).toBe(false);
+      await workspace(0);
+      await focus(alice);
+      await waitForAccount(alice, "Alice");
+      await expect(tab(bob)).toHaveCount(0);
+    }
 
     save();
     return evidence;

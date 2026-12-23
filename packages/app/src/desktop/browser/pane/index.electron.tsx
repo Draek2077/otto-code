@@ -18,6 +18,7 @@ import {
   type PressableStateCallbackType,
   type StyleProp,
   type ViewStyle,
+  type TextInputSubmitEditingEvent,
 } from "react-native";
 import {
   EditingTextInput as TextInput,
@@ -1049,6 +1050,15 @@ export function BrowserPane({
           : (webview.getURL?.() ?? webview.getAttribute("src") ?? "");
       const normalized = normalizeWorkspaceBrowserUrl(nextUrl);
       const previousUrl = browserRef.current?.url ?? initialUrlRef.current;
+      // OTTO(browser): a new profile can finish its initial blank load after the user
+      // starts typing or submits a URL. Keep that draft and the outstanding navigation.
+      if (
+        normalized === "about:blank" &&
+        (previousUrl === normalized || pendingNavigationUrlRef.current)
+      ) {
+        syncNavigationState({ syncUrl: false });
+        return;
+      }
       pendingNavigationUrlRef.current = null;
       updateBrowser(browserIdRef.current, {
         url: normalized,
@@ -1355,9 +1365,10 @@ export function BrowserPane({
     };
   }, [focusUrlBar, isInteractive]);
 
-  const handleNavigateDraftUrl = useCallback(() => {
-    navigate(draftUrl);
-  }, [draftUrl, navigate]);
+  const handleNavigateDraftUrl = useCallback(
+    (event: TextInputSubmitEditingEvent) => navigate(event.nativeEvent.text),
+    [navigate],
+  );
 
   const addElementAttachment = useCallback(
     (
