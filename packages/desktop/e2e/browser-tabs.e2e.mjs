@@ -251,14 +251,10 @@ async function waitForDesktopStatus(page) {
   );
 }
 
-// OTTO(workspace-tabs): the Electron drag scenarios exercise horizontal tab
-// geometry. Set only this fresh test profile, including both local fixture hosts.
+// OTTO(plugins): prepare only the two test hosts on the first launch.
 async function prepareBrowserFixture(page, localServerId) {
   await page.evaluate(
     ({ serverId, builtins }) => {
-      const settings = JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}");
-      settings.defaultTabOrientation = "horizontal";
-      localStorage.setItem("@otto:app-settings", JSON.stringify(settings));
       // Match the browser fixtures. The directory plugin still requires its
       // own interactive consent, and a restart must reuse that decision.
       const approved = Object.fromEntries(builtins.map((id) => [id, "approved"]));
@@ -294,6 +290,25 @@ async function settleDesktopStartup(page, { approveSeededPlugin = false } = {}) 
   if (await connectionPrompt.isVisible()) {
     await connectionPrompt.getByRole("button", { name: "Close", exact: true }).click();
     await expect(connectionPrompt).toBeHidden();
+  }
+  if (approveSeededPlugin) {
+    // OTTO(workspace-tabs): drag scenarios need horizontal rows. Use Appearance
+    // so the fresh profile keeps its real font defaults and persists on restart.
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page
+      .getByTestId("settings-sidebar")
+      .getByRole("button", { name: "Appearance", exact: true })
+      .click();
+    await page.getByTestId("settings-tabs-horizontal").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}").defaultTabOrientation,
+        ),
+      )
+      .toBe("horizontal");
+    await page.getByTestId("settings-back-to-workspace").click();
   }
 }
 
