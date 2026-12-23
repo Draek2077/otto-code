@@ -36,12 +36,12 @@ async function toggleAlwaysUseFromTabMenu(page: Page, name: string) {
   await openWithFromTabMenu(page, name, "Always use for .md");
 }
 
-/** The built-in panel's toolbar control between its Preview and Source views. */
+/** OTTO(editor): editable Markdown has a split mode between Source and Preview. */
 function viewControl(page: Page) {
   return page.getByTestId("file-preview-mode").filter({ visible: true });
 }
 
-async function selectFileView(page: Page, view: "Preview" | "Source") {
+async function selectFileView(page: Page, view: "Preview" | "Split" | "Source") {
   const option = viewControl(page).getByRole("button", { name: view, exact: true });
   await option.click();
   await expect(option).toHaveAttribute("aria-selected", "true");
@@ -60,7 +60,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path: file, contentType: "image/png" });
 }
 
-test("opens Markdown with the built-in panel and its Preview and Source without asking", async ({
+test("opens editable Markdown with Source, Split and Preview without asking", async ({
   page,
 }, testInfo) => {
   const workspace = await seedWorkspace({
@@ -73,13 +73,16 @@ test("opens Markdown with the built-in panel and its Preview and Source without 
     await openFileExplorer(page);
     await openMarkdown(page, "notes.md");
     await expectBuiltinMarkdown(page, "notes heading");
-    await expect(viewControl(page).getByRole("button")).toHaveText(["Preview", "Source"]);
+    await expect(viewControl(page).getByRole("button")).toHaveText(["Source", "Split", "Preview"]);
     await expect(filePanelPicker(page)).toBeHidden();
     await expectNoOpenWith(page, "notes.md");
     await capture(page, testInfo, "file-panel-builtins-wide");
 
     await selectFileView(page, "Source");
     await expect(page.getByTestId("file-source-editor").filter({ visible: true })).toBeVisible();
+    await selectFileView(page, "Split");
+    await expect(page.getByTestId("file-source-editor").filter({ visible: true })).toBeVisible();
+    await expectBuiltinMarkdown(page, "notes heading");
     await selectFileView(page, "Preview");
     await expectBuiltinMarkdown(page, "notes heading");
 

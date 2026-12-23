@@ -14,7 +14,9 @@ import type {
 import type { OwnedSubscription, SubscriptionObserver } from "../connection/index.js";
 import { DiffStream } from "./stream.js";
 export type { DiffEndpoint } from "@getpaseo/protocol/messages";
-export type DiffCompare = Omit<DiffSubscribeRequest, "type" | "requestId">;
+// OTTO(structural-diff): a checkout reviewer can opt in to complete source pairs.
+export type DiffCompare = Omit<DiffSubscribeRequest, "type" | "requestId"> &
+  Pick<LegacyCompare, "includeStructuralSource">;
 
 export type DiffEntry = Omit<WireEntry, "body">;
 export type ResolvedShas = Pick<DiffBegin, "baseSha" | "headSha" | "mergeBaseSha">;
@@ -122,7 +124,9 @@ export class DiffStreamRouter {
           if (current === generation) fail(error);
         };
         stream = new DiffStream(publish);
-        if (modern) {
+        // OTTO(structural-diff): only the JSON checkout subscription carries bounded
+        // source pairs. Keep the binary stream for every ordinary line comparison.
+        if (modern && !compare.includeStructuralSource) {
           const observation = this.port.modern(compare);
           backend = observation;
           observation.subscribe({
@@ -234,13 +238,16 @@ export class DiffStreamRouter {
 }
 function legacyCompare(compare: DiffCompare): LegacyCompare | null {
   if (compare.highlight === false) return null;
-  const { base, head } = compare;
+  const { base, head, ignoreWhitespace, includeStructuralSource } = compare;
   if (base.kind !== "rev") return null;
-  if (base.rev === "HEAD" && head.kind === "worktree")
-    return { mode: "uncommitted", ignoreWhitespace: compare.ignoreWhitespace };
+  const options = {
+    ignoreWhitespace,
+    ...(includeStructuralSource ? { includeStructuralSource: true as const } : {}),
+  };
+  if (base.rev === "HEAD" && head.kind === "worktree") return { mode: "uncommitted", ...options };
   if (compare.mergeBase && head.kind === "rev" && head.rev === "HEAD")
-    return { mode: "base", baseRef: base.rev, ignoreWhitespace: compare.ignoreWhitespace };
+    return { mode: "base", baseRef: base.rev, ...options };
   if (compare.mergeBase && head.kind === "worktree")
-    return { mode: "all", baseRef: base.rev, ignoreWhitespace: compare.ignoreWhitespace };
+    return { mode: "all", baseRef: base.rev, ...options };
   return null;
 }

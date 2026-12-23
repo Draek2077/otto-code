@@ -1,3 +1,4 @@
+// OTTO(file-panels): use the Otto built-in owner and settings key.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,7 +90,7 @@ async function openWorkspaceFile(page: Page, name: string) {
 }
 async function associateMarkdownWithPlugin(page: Page) {
   await page.evaluate(() => {
-    const key = "@paseo:app-settings";
+    const key = "@otto:app-settings";
     const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
     settings.filePanelAssociations = { "ext:md": "plugin:file-panel-e2e/markdown" };
     localStorage.setItem(key, JSON.stringify(settings));
@@ -113,7 +114,7 @@ async function openFileDetailsScreenFromPanel(page: Page, name: string) {
 async function openBuiltinMarkdownSource(page: Page, name: string) {
   await page.getByTestId(`workspace-tab-file_${name}`).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open with…" }).hover();
-  await page.getByRole("menuitem", { name: "Markdown — Paseo" }).click();
+  await page.getByRole("menuitem", { name: "Markdown — Otto" }).click();
   await page
     .getByTestId("file-preview-mode")
     .filter({ visible: true })

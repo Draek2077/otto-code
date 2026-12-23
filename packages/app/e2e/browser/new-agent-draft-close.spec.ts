@@ -14,9 +14,10 @@ async function openDraftTab(page: Page): Promise<void> {
   await waitForDraftComposer(page);
 }
 
+// OTTO(storage): direct browser access must match the physical keys used by Otto's storage adapter.
 async function persistedDraftTexts(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const drafts = JSON.parse(localStorage.getItem("paseo-drafts") ?? "{}").state?.drafts ?? {};
+    const drafts = JSON.parse(localStorage.getItem("otto-drafts") ?? "{}").state?.drafts ?? {};
     return Object.values(drafts).map(
       (record) => (record as { input: { text: string } }).input.text,
     );
@@ -32,13 +33,13 @@ async function seedOrphanBeforeUpgrade(page: Page): Promise<void> {
         updatedAt: Date.now(),
         version: 1,
       });
-      const envelope = JSON.parse(localStorage.getItem("paseo-drafts") ?? "{}");
+      const envelope = JSON.parse(localStorage.getItem("otto-drafts") ?? "{}");
       envelope.state.drafts["draft:old-server:previously-closed-tab"] = makeDraft(orphan);
       envelope.state.drafts["agent:old-server:archived-agent"] = makeDraft(archived);
-      localStorage.setItem("paseo-drafts", JSON.stringify(envelope));
-      localStorage.removeItem("paseo:orphaned-workspace-drafts-swept");
-      const nonce = localStorage.getItem("@paseo:e2e-seed-nonce");
-      if (nonce) localStorage.setItem("@paseo:e2e-disable-default-seed-once", nonce);
+      localStorage.setItem("otto-drafts", JSON.stringify(envelope));
+      localStorage.removeItem("otto:orphaned-workspace-drafts-swept");
+      const nonce = localStorage.getItem("@otto:e2e-seed-nonce");
+      if (nonce) localStorage.setItem("@otto:e2e-disable-default-seed-once", nonce);
     },
     { orphan: orphanText, archived: existingAgentText },
   );

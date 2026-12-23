@@ -171,6 +171,46 @@ test("an unknown version fails only its subscription and readDiff resolves typed
     await client.close();
   }
 });
+// OTTO(structural-diff): source-bearing subscriptions must not leak into line reviews.
+test("keeps line diffs binary and requests complete structural source through JSON", async () => {
+  const { wire, client } = await setup();
+  try {
+    const line = client.observeDiff(compare);
+    acknowledge(wire);
+    wire.frame(begin);
+    wire.frame(end);
+    const review = client.readDiff({ ...compare, includeStructuralSource: true });
+    const binary = wire.sent.filter((value) => value.type === "diff.subscribe.request");
+    expect(binary).toHaveLength(1);
+    expect(binary[0]).not.toHaveProperty("includeStructuralSource");
+    const request = wire.sent.find((value) => value.type === "subscribe_checkout_diff_request");
+    expect(request?.compare).toEqual({ mode: "uncommitted", includeStructuralSource: true });
+    const structuralSource = { before: "let a = 1;", after: "let a=1;" };
+    const file = {
+      path: "source.ts",
+      isNew: false,
+      isDeleted: false,
+      additions: 1,
+      deletions: 1,
+      hunks: [],
+      structuralSource,
+    };
+    wire.receive({
+      type: "subscribe_checkout_diff_response",
+      payload: {
+        requestId: request?.requestId,
+        subscriptionId: "structural",
+        cwd: compare.cwd,
+        files: [file],
+        error: null,
+      },
+    });
+    expect(await review).toMatchObject({ phase: "ready", files: [file] });
+    await line.release();
+  } finally {
+    await client.close();
+  }
+});
 test.each(["uncommitted", "base", "all"] as const)(
   "old hosts serve the %s comparison through the tagged compatibility route",
   async (mode) => {

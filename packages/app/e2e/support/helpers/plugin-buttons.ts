@@ -654,6 +654,9 @@ export async function withButtonShowcase(
             "Header status",
             "Open deployment logs",
             "Production locked",
+            // OTTO(workspace): built-in tools follow the plugin actions.
+            "Open Visualizer",
+            "New browser tab",
             "Copy workspace path",
           ]);
           await expect(workspaceMenuRow(page, "Production locked")).toBeDisabled();

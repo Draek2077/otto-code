@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { decodePluginFrame, encodePluginEventFrame } from "@getpaseo/protocol/binary-frames/plugin";
 import {
   encodeBrowserPaintFrame,
   encodeBrowserPaintEnd,
@@ -59,7 +60,25 @@ test("disconnect invalidates all old tickets before reconnect and release is ide
   hub.handle(paint(1));
   expect(second.paint).toHaveBeenCalledTimes(1);
 });
-test("malformed paint is consumed without image delivery or breaking another ticket", () => {
+test("binary plugin events reach their subscription even with an active browser viewer", () => {
+  const hub = new BrowserPaintSubscriptions();
+  const observer = { paint: vi.fn(), closed: vi.fn() };
+  hub.observe(ticket, observer);
+  // A plugin event and a legacy paint share the opcode, even for a UUID already in use.
+  for (const subscriptionId of [ticket, "x"]) {
+    const payload = paint(1);
+    const event = encodePluginEventFrame(subscriptionId, payload);
+    expect(hub.handle(event)).toBe(false);
+    expect(decodePluginFrame(event)).toMatchObject({ subscriptionId, payload });
+  }
+  expect(observer.paint).not.toHaveBeenCalled();
+  expect(observer.closed).not.toHaveBeenCalled();
+  expect(hub.handle(paint(1))).toBe(true);
+  expect(observer.paint).toHaveBeenCalledTimes(1);
+  expect(hub.handle(encodeBrowserPaintEnd({ ticket, reason: "closed" }))).toBe(true);
+  expect(observer.closed).toHaveBeenCalledExactlyOnceWith("closed");
+});
+test("malformed paint cannot deliver an image or break another ticket", () => {
   const hub = new BrowserPaintSubscriptions(),
     observer = { paint: vi.fn(), closed: vi.fn() };
   hub.observe(ticket, observer);

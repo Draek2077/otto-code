@@ -32,9 +32,9 @@ function AlphaFooter({ agentId, theme }) {
       </View>
     );
   }
-  const height = title === "Agent footer tall" ? 240 : title === "Agent footer compact" ? 36 : 72;
+  const height = title === "Agent footer tallest" ? 240 : title === "Agent footer compact" ? 36 : 72;
   const label =
-    title === "Agent footer tall"
+    title === "Agent footer tallest"
       ? "Alpha tall"
       : title === "Agent footer compact"
         ? "Alpha compact"
@@ -251,7 +251,9 @@ export async function verifyChatFooterItemsJourney(page: Page): Promise<void> {
 
         await expectPinnedToBottom(page);
 
-        await agent.client.updateAgent(agent.agentId, { name: "Agent footer tall" });
+        // OTTO(tabs): equal-length names keep the automatic tab rail width stable.
+        // Changing the chat's line wrapping would also move the scroll anchor.
+        await agent.client.updateAgent(agent.agentId, { name: "Agent footer tallest" });
         await expect(footerContainer.getByText("Alpha tall", { exact: true })).toBeVisible();
         await expectPinnedToBottom(page);
 
@@ -265,7 +267,7 @@ export async function verifyChatFooterItemsJourney(page: Page): Promise<void> {
         ).not.toBeInViewport();
         const detachedBeforeGrowth = await readScrollMetrics(page);
 
-        await agent.client.updateAgent(agent.agentId, { name: "Agent footer tall" });
+        await agent.client.updateAgent(agent.agentId, { name: "Agent footer tallest" });
         await expect(footerContainer.getByText("Alpha tall", { exact: true })).toBeAttached();
         const detachedAfterGrowth = await readScrollMetrics(page);
         expect(

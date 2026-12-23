@@ -70,11 +70,14 @@ test.describe("Settings → Notifications and OS notification filtering", () => 
 
       await test.step("renders Settings → Notifications with expected out-of-the-box defaults", async () => {
         await expectDefaultNotificationSettings(page);
+        // OTTO(plugins): fresh hosts already include bundled plugins. Only the example is absent.
+        const bundled = page.getByTestId("notifications-plugin-switch-otto-brain");
+        await expect(bundled).toBeVisible();
+        await expect(bundled).toBeChecked();
+        await expect(bundled).toBeEnabled();
         await expect(
-          page.getByText("Installed plugins appear here so you can mute them individually", {
-            exact: true,
-          }),
-        ).toBeVisible();
+          page.getByTestId("notifications-plugin-switch-notifications-example"),
+        ).toHaveCount(0);
       });
 
       await test.step("default preferences suppress finished turn notifications while delivering permission and error notifications", async () => {

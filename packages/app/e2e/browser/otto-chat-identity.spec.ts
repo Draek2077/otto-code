@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import {
   seedAgentProfiles,
-  openModelPicker,
+  openProfilePicker,
   applyProfileFromPicker,
 } from "../support/helpers/agent-profiles";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
@@ -52,7 +52,7 @@ for (const viewport of [
     try {
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
-      await openModelPicker(page, viewport.width < 720);
+      await openProfilePicker(page, viewport.width < 720); // OTTO(profiles)
       await applyProfileFromPicker(page, profile.name);
       await workspace.client.sendAgentMessage(
         workspace.agentId,

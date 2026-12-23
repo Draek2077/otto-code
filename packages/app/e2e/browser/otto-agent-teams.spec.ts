@@ -6,6 +6,7 @@ import {
   agentProfileRow,
   openAgentProfileSettings,
   openModelPicker,
+  openProfilePicker,
   applyProfileFromPicker,
   profilePickerRow,
   closeModelPicker,
@@ -16,37 +17,18 @@ import { openMobileAgentSidebar, closeMobileAgentSidebar } from "../support/help
 import type { MutableDaemonConfig, MutableDaemonConfigPatch } from "@getpaseo/protocol/messages";
 
 import type { Locator, Page } from "@playwright/test";
-async function openPicker(page: Page, width: number) {
-  if (width >= 720) return openModelPicker(page);
-  await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
-  await page.getByTestId("agent-controls-model").click();
-  await expect(page.getByTestId("agent-controls-model-browser-sheet")).toBeVisible();
-}
-function scopedRow(page: Page, width: number, name: string) {
-  if (width >= 720) return profilePickerRow(page, name);
-  return page
-    .getByTestId("agent-controls-model-browser-viewport")
-    .locator('[data-testid^="model-profile-row-"]')
-    .filter({ hasText: name });
-}
-
-async function expectSidebarTeamInsets(page: Page, picker: Locator) {
-  const shortcuts = page.getByTestId("sidebar-shortcuts").filter({ visible: true }).first();
-  const schedules = shortcuts.getByTestId("sidebar-schedules");
+async function expectSidebarTeamInsets(picker: Locator) {
+  // OTTO(agent-teams): measure the full-width sidebar field. Its adjacent shortcuts differ by platform.
   await expect
-    .poll(async () => {
-      const [group, row, trigger] = await Promise.all([
-        shortcuts.boundingBox(),
-        schedules.boundingBox(),
-        picker.boundingBox(),
-      ]);
-      if (!group || !row || !trigger) return null;
-      const rowInset = row.x - group.x;
-      const pickerRightInset = group.x + group.width - trigger.x - trigger.width;
-      return (
-        rowInset > 0 && Math.abs(trigger.x - row.x) < 1 && Math.abs(pickerRightInset - rowInset) < 1
-      );
-    })
+    .poll(() =>
+      picker.evaluate((node) => {
+        const field = node.parentElement!.getBoundingClientRect();
+        const trigger = node.getBoundingClientRect();
+        const left = trigger.left - field.left;
+        const right = field.right - trigger.right;
+        return left > 0 && right > 0 && Math.abs(left - right) < 1;
+      }),
+    )
     .toBe(true);
 }
 
@@ -99,7 +81,8 @@ test("Team settings preserve ordered members across wide and compact edits", asy
     await expect(editor.getByRole("switch").first()).toHaveAttribute("aria-label", "Sage");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(button("Save changes")).toBeInViewport();
-    await expect(page.getByTestId("team-search")).toHaveCount(0);
+    await expect(page.getByTestId("teams-sidebar")).toBeHidden();
+    await expect(page.getByTestId("team-search")).toBeHidden();
     await editor.getByTestId("team-name").fill("Revised crew");
     await button("Save changes").click();
     await expect(button("Revised crew, 2")).toBeVisible();
@@ -163,11 +146,10 @@ for (const width of [1280, 390]) {
       });
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
-      await openPicker(page, width);
-      await expect(scopedRow(page, width, profile.name)).toBeVisible();
-      await expect(scopedRow(page, width, writer.name)).toHaveCount(0);
-      if (width >= 720) await applyProfileFromPicker(page, profile.name);
-      else await scopedRow(page, width, profile.name).click();
+      await openProfilePicker(page, width < 720);
+      await expect(profilePickerRow(page, profile.name)).toBeVisible();
+      await expect(profilePickerRow(page, writer.name)).toHaveCount(0);
+      await applyProfileFromPicker(page, profile.name);
       await expect
         .poll(
           async () => {
@@ -186,7 +168,7 @@ for (const width of [1280, 390]) {
         .toContain(profile.name);
       if (width < 720) await openMobileAgentSidebar(page);
       const teamPicker = page.getByTestId("active-team-switcher").filter({ visible: true }).first();
-      await expectSidebarTeamInsets(page, teamPicker);
+      await expectSidebarTeamInsets(teamPicker);
       await teamPicker.click();
       if (width >= 720) await expectTeamPopupToMatchTrigger(page, teamPicker);
       await page
@@ -198,15 +180,16 @@ for (const width of [1280, 390]) {
         .poll(async () => (await client.getDaemonConfig()).config.agentTeams?.activeTeamId)
         .toBe("b");
       if (width < 720) await closeMobileAgentSidebar(page);
-      await openPicker(page, width);
-      await expect(scopedRow(page, width, second.name)).toBeVisible();
-      await expect(scopedRow(page, width, profile.name)).toHaveCount(0);
+      await openProfilePicker(page, width < 720);
+      await expect(profilePickerRow(page, second.name)).toBeVisible();
+      await expect(profilePickerRow(page, profile.name)).toHaveCount(0);
       await expect(page.getByText(/Aster/).filter({ visible: true }).first()).toBeVisible();
       if (width >= 720) await closeModelPicker(page);
       else {
         // Same provider/model, but an explicit bare-model pick releases the existing Profile.
+        await page.getByTestId("agent-controls-model").click();
         await page
-          .getByTestId("agent-controls-model-browser-viewport")
+          .getByTestId("mobile-model-page")
           .getByTestId("model-row-mock-one-minute-stream")
           .click();
         await expect

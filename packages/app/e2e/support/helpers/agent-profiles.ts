@@ -602,7 +602,8 @@ export async function expectAgentProfileForm(
 function pickerViewport(page: Page): Locator {
   return page
     .getByTestId("combobox-desktop-container")
-    .or(page.getByTestId("agent-controls-model-browser-viewport"))
+    .or(page.getByTestId("mobile-model-page"))
+    .or(page.getByTestId("agent-controls-profiles-list"))
     .filter({ visible: true });
 }
 
@@ -634,6 +635,21 @@ export async function openPickerProfiles(page: Page): Promise<void> {
   if (await rail.isVisible().catch(() => false)) {
     await rail.click();
   }
+}
+
+// OTTO(profiles): on phones, Profiles has its own accordion on the agent settings home.
+export async function openProfilePicker(page: Page, compact: boolean): Promise<void> {
+  if (!compact) {
+    await openModelPicker(page);
+    await openPickerProfiles(page);
+    return;
+  }
+  await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
+  const profiles = page.getByTestId("agent-controls-profiles");
+  const list = page.getByTestId("agent-controls-profiles-list");
+  await expect(profiles).toBeVisible();
+  if (!(await list.isVisible())) await profiles.click();
+  await expect(list).toBeVisible();
 }
 
 export async function expectPickerProfile(

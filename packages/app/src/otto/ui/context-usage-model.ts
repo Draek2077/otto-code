@@ -33,17 +33,35 @@ function currentRequestCategories(
     { name: "Assistant output", tokens: outputTokens, kind: "used" as const },
   ];
 }
+function observedWindow(observed?: AgentUsage): ContextWindowSummary | null {
+  const liveUsed = observed?.contextWindowUsedTokens;
+  const liveMax = observed?.contextWindowMaxTokens;
+  return liveUsed !== undefined &&
+    Number.isFinite(liveUsed) &&
+    liveUsed >= 0 &&
+    liveMax !== undefined &&
+    Number.isFinite(liveMax) &&
+    liveMax > 0
+    ? { usedTokens: liveUsed, maxTokens: liveMax, percentage: (liveUsed / liveMax) * 100 }
+    : null;
+}
+
 export function contextUsageView(
   report: ContextUsageReport | undefined,
   current: ContextWindowSummary | null,
   observed?: AgentUsage,
 ) {
+  // The popup can open before the first usage event. Use the same live pair as
+  // the composer while its opening snapshot and the cached host read are empty.
+  const window = current ?? observedWindow(observed);
   const reportedCategories = report?.breakdown?.categories ?? [];
   const requestCategories =
-    reportedCategories.length === 0 ? currentRequestCategories(current, observed) : null;
-  const details = requestCategories ? undefined : report;
-  const used = details ? details.usedTokens : current?.usedTokens;
-  const max = details ? details.maxTokens : current?.maxTokens;
+    reportedCategories.length === 0 ? currentRequestCategories(window, observed) : null;
+  // A host count with an unknown limit must stay unknown. Never splice the
+  // limit of a different reading onto that count.
+  const details = requestCategories || report?.usedTokens === undefined ? undefined : report;
+  const used = details ? details.usedTokens : window?.usedTokens;
+  const max = details ? details.maxTokens : window?.maxTokens;
   const percentage = used !== undefined && max !== undefined && max > 0 ? (used / max) * 100 : null;
   const categories = requestCategories ?? reportedCategories;
   return {

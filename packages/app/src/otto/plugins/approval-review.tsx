@@ -146,6 +146,6 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.medium,
   },
   description: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.base },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[2] },
+  actions: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[2] },
   action: { flexGrow: 1, maxWidth: "100%" },
 }));

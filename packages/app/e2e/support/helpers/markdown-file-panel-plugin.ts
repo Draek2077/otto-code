@@ -1,3 +1,4 @@
+// OTTO(file-panels): use the Otto built-in owner and settings key.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,7 +10,7 @@ import { expectFileTabOpen, openFileFromExplorer } from "./file-explorer";
 /** A directory plugin whose "Rich Markdown" file panel claims `.md`, next to the built-in. */
 export const MARKDOWN_PANEL_PLUGIN_ID = "file-panel-picker-e2e";
 export const MARKDOWN_PANEL_ID = `plugin:${MARKDOWN_PANEL_PLUGIN_ID}/rich-markdown`;
-export const BUILTIN_MARKDOWN_OPTION = "Markdown — Paseo";
+export const BUILTIN_MARKDOWN_OPTION = "Markdown — Otto";
 export const PLUGIN_MARKDOWN_OPTION = `Rich Markdown — ${MARKDOWN_PANEL_PLUGIN_ID}`;
 
 const SOURCE = `import React from "react";
@@ -70,7 +71,7 @@ export async function expectPluginMarkdown(page: Page, name: string): Promise<vo
 
 export async function storedFilePanelAssociations(page: Page): Promise<unknown> {
   return page.evaluate(() => {
-    const settings = JSON.parse(localStorage.getItem("@paseo:app-settings") ?? "{}");
+    const settings = JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}");
     return settings.filePanelAssociations ?? {};
   });
 }

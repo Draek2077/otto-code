@@ -406,14 +406,16 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
           {!isCompactLayout ? <DesktopSidebarNavRows onBeforeNavigate={closeSidebar} /> : null}
 
           <SidebarListTopScrimProvider height={desktopTopScrimHeight}>
-            <SidebarWorkspaceBody
-              active={active}
-              closeSidebar={closeSidebar}
-              leading={listLeading}
-              onAddProject={handleOpenProject}
-              onImportSession={openImportSession}
-              parentGestureRef={closeGestureRef}
-            />
+            <View style={styles.workspaceBody(!isCompactLayout)}>
+              <SidebarWorkspaceBody
+                active={active}
+                closeSidebar={closeSidebar}
+                leading={listLeading}
+                onAddProject={handleOpenProject}
+                onImportSession={openImportSession}
+                parentGestureRef={closeGestureRef}
+              />
+            </View>
           </SidebarListTopScrimProvider>
 
           {!isCompactLayout ? <SidebarCalloutSlot /> : null}
@@ -1018,6 +1020,12 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
     maxHeight: "50%",
   },
+  // OTTO(sidebar): the team switcher and plugin footers share the available height.
+  // Let navigation scroll before it clips the heading, project and first workspace.
+  workspaceBody: (desktop: boolean) => ({
+    flex: 1,
+    minHeight: desktop ? 3 * HEADER_INNER_HEIGHT + theme.spacing[2] : 0,
+  }),
   sidebarSurface: (hasRightBorder: boolean) => ({
     flex: 1,
     minHeight: 0,

@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDraftStoreKey } from "@/stores/draft-keys";
-import { applyPersistedDraftStorageUpdate, useDraftStore } from "./index";
+import { applyDraftStorageEvent, applyPersistedDraftStorageUpdate, useDraftStore } from "./index";
 import { DRAFT_STORE_VERSION } from "./state";
+
+// These Node tests have no browser attachment database.
+vi.mock("@/attachments/service", async (original) => ({
+  ...(await original<typeof import("@/attachments/service")>()),
+  garbageCollectAttachments: async () => undefined,
+}));
 
 const draftKey = "draft:metadata";
 
@@ -51,7 +57,8 @@ describe("cross-window draft storage sync", () => {
     });
   });
 
-  it("skips setState on no-op storage updates and notifies mounted editors when peer text changes", () => {
+  // OTTO(storage): Otto and legacy tabs can notify a mounted editor using either storage key.
+  it.each(["otto-drafts", "paseo-drafts"])("notifies once for a peer edit in %s", (key) => {
     useDraftStore.setState({
       drafts: {
         agentA: {
@@ -80,7 +87,7 @@ describe("cross-window draft storage sync", () => {
           createModalDraft: null,
         },
       });
-      expect(applyPersistedDraftStorageUpdate(sameEnvelope)).toBe(false);
+      expect(applyDraftStorageEvent({ key, newValue: sameEnvelope })).toBe(false);
       expect(listener).not.toHaveBeenCalled();
 
       const updatedEnvelope = JSON.stringify({
@@ -97,7 +104,12 @@ describe("cross-window draft storage sync", () => {
           createModalDraft: null,
         },
       });
-      expect(applyPersistedDraftStorageUpdate(updatedEnvelope)).toBe(true);
+      expect(applyDraftStorageEvent({ key: null, newValue: updatedEnvelope })).toBe(false);
+      expect(applyDraftStorageEvent({ key: "otto-drafts-backup", newValue: updatedEnvelope })).toBe(
+        false,
+      );
+      expect(listener).not.toHaveBeenCalled();
+      expect(applyDraftStorageEvent({ key, newValue: updatedEnvelope })).toBe(true);
       expect(listener).toHaveBeenCalledTimes(1);
       expect(useDraftStore.getState().getDraftInput("agentA")?.text).toBe("from peer window");
       expect(useDraftStore.getState().textReplacementRequestByDraftKey.agentA).toBe(1);

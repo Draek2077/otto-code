@@ -544,11 +544,11 @@ test("Profile parity: Context lessons persist and an Artificer generates the wor
       .toContain("scoped Studio checks");
     await context.getByRole("button", { name: "Context", exact: true }).click();
     await expect(context.getByRole("button", { name: "Profile: " + profile.name })).toBeVisible();
-    await expect(
-      context.getByText("The selected Profile’s lesson brief for this workspace.", {
-        exact: false,
-      }),
-    ).toBeVisible();
+    // OTTO(context): inspect the current profile brief, beyond its screen-reader hint.
+    await context.getByTestId("context-category-otto_injected").click();
+    await expect(context.getByTestId("context-source-preview")).toContainText(
+      "scoped Studio checks",
+    );
     await openWorkspaceContextMenu(page, workspace.workspaceId);
     await page.getByText("Open Artifacts", { exact: true }).last().click();
     const surface = page.getByTestId("otto-artifacts-page").filter({ visible: true });

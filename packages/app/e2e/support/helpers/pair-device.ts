@@ -1,4 +1,5 @@
 // OTTO(storage): browser fixtures seed the physical Otto storage keys.
+import { seedFixturePlugins } from "./otto-fixture-plugins";
 import { expect, type Page } from "@playwright/test";
 import type { IsolatedHostDaemon } from "./isolated-host-daemon";
 import type { OutdatedDaemon } from "./daemon-update";
@@ -152,6 +153,11 @@ async function openAppOnPairingHost(
       endpoint: "port" in daemon ? `127.0.0.1:${daemon.port}` : daemon.endpoint,
     },
     ...additionalHosts,
+  ]);
+  // The browser switches from the worker to explicitly provisioned pairing hosts.
+  await seedFixturePlugins(page, [
+    daemon.serverId,
+    ...additionalHosts.map((host) => host.serverId),
   ]);
   await gotoAppShell(page);
 }

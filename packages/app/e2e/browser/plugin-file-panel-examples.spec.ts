@@ -1,3 +1,4 @@
+// OTTO(file-panels): use the Otto built-in owner and settings key.
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -75,7 +76,7 @@ async function captureWideAndCompact(
 /** Turns on vim keybindings without discarding settings the test writes later. */
 async function enableVimKeybindings(page: Page) {
   await page.addInitScript(() => {
-    const key = "@paseo:app-settings";
+    const key = "@otto:app-settings";
     const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
     localStorage.setItem(key, JSON.stringify({ ...settings, vimKeybindings: true }));
   });
@@ -202,7 +203,7 @@ test("directory examples mount the PDF frame and write Markdown through the file
     });
 
     await openFile(page, "notes.md");
-    await expect(page.getByRole("radio", { name: "Markdown — Paseo", exact: true })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Markdown — Otto", exact: true })).toBeChecked();
     await expect(
       page.getByRole("radio", { name: "Rich Markdown — markdown-panel", exact: true }),
     ).toBeVisible();
@@ -236,17 +237,16 @@ test("directory examples mount the PDF frame and write Markdown through the file
     await rememberMarkdownViewAcrossReload(page, "Preview");
     await rememberMarkdownViewAcrossReload(page, "Source");
 
-    // "Open with…" switches to Paseo's Markdown panel; its Source view is the editor, with the
-    // cursor and vim mode in the panel's toolbar.
-    await openWithFromTabMenu(page, "notes.md", "Markdown — Paseo");
+    // OTTO(editor): Source puts the cursor and Vim mode in its status bar.
+    await openWithFromTabMenu(page, "notes.md", "Markdown — Otto");
     await expect(page.getByRole("heading", { name: "Edited by Rich Markdown" })).toBeVisible();
     await selectFileView(page, "Source");
     const source = page.getByTestId("file-source-editor").filter({ visible: true });
     await expect(source.locator(".cm-content")).toContainText("Edited by Rich Markdown");
     await source.locator(".cm-line").nth(2).click();
-    const bar = page.getByTestId("file-panel-bar").filter({ visible: true });
-    await expect(bar.getByText("NORMAL", { exact: true })).toBeVisible();
-    await expect(bar.getByText(/^Ln 3, Col \d+$/)).toBeVisible();
+    const bar = page.getByTestId("editor-status-bar").filter({ visible: true });
+    await expect(bar.getByLabel("Vim mode NORMAL", { exact: true })).toBeVisible();
+    await expect(bar.getByLabel(/^Line 3, column \d+$/)).toBeVisible();
     await capture(page, testInfo, "markdown-example-source-wide");
     await openWithFromTabMenu(page, "notes.md", "Rich Markdown — markdown-panel");
     await writeFile(path.join(workspace.repoPath, "notes.md"), "# External update\n");

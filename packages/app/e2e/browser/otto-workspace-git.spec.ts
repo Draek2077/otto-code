@@ -126,17 +126,7 @@ for (const compact of [false, true]) {
           localStorage.setItem("@otto:e2e-disable-default-seed-once", nonce);
         });
         await page.goto(buildHostWorkspaceRoute(host.serverId, workspace.workspaceId));
-        // CompactWorkspaceHeader does not mount the desktop header's action row.
-        // Use Paseo's existing Changes toolbar, rather than adding another control.
-        if (compact) {
-          const changes = page.getByTestId("explorer-tab-changes").filter({ visible: true });
-          if (!(await changes.isVisible()))
-            await page.getByTestId("workspace-explorer-toggle").first().click();
-          await expect(changes).toBeVisible();
-          await changes.click();
-        } else {
-          await openChangesTreePanel(page);
-        }
+        await openChangesTreePanel(page);
         const trigger = page
           .getByTestId("changes-overflow-menu")
           .or(page.getByTestId("changes-actions-menu-trigger"))
@@ -177,7 +167,9 @@ for (const compact of [false, true]) {
         git(`--git-dir=${origin}`, "update-ref", "refs/heads/main", commandNext);
         await page.keyboard.press("Escape");
         if (compact) {
-          await page.getByTestId("explorer-close").filter({ visible: true }).click();
+          const explorer = page.getByTestId("workspace-explorer-sidebar").filter({ visible: true });
+          await explorer.getByTestId("workspace-explorer-toggle").click();
+          await expect(explorer).toBeHidden();
           await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
         }
         const palette = await openCommandCenter(page);

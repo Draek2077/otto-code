@@ -126,7 +126,6 @@ test("Structural tool edits display captured before and after source", async ({ 
     model: "ten-second-stream",
   });
   const seen = new Set<string>();
-  let exactCall: string | undefined;
   try {
     // Replay tool metadata through the same timeline frames as the provider uses.
     await page.routeWebSocket(daemonWsRoutePattern(), (socket) => {
@@ -138,21 +137,22 @@ test("Structural tool edits display captured before and after source", async ({ 
         const item = payload?.event?.item;
         if (payload?.agentId === workspace.agentId && item?.type === "tool_call") {
           seen.add(item.callId);
-          exactCall ??= item.callId;
+          // OTTO(structural-diff): the virtualized transcript can mount any cycle first.
+          // Give each read/search and edit/shell pair one full source and one patch.
+          const captured = item.detail?.type === "read" || item.detail?.type === "edit";
           item.name = "Edit";
-          item.detail =
-            item.callId === exactCall
-              ? {
-                  type: "edit",
-                  filePath: "source.ts",
-                  oldString: "const total = 17;",
-                  newString: "const total = 19;",
-                }
-              : {
-                  type: "edit",
-                  filePath: "source.ts",
-                  unifiedDiff: "@@ -1 +1 @@\n-const total = 19;\n+const total = 21;",
-                };
+          item.detail = captured
+            ? {
+                type: "edit",
+                filePath: "source.ts",
+                oldString: "const total = 17;",
+                newString: "const total = 19;",
+              }
+            : {
+                type: "edit",
+                filePath: "patch.ts",
+                unifiedDiff: "@@ -1 +1 @@\n-const total = 19;\n+const total = 21;",
+              };
         }
         socket.send(JSON.stringify(frame));
       });
@@ -174,11 +174,26 @@ test("Structural tool edits display captured before and after source", async ({ 
     await header.focus();
     await page.keyboard.press("Enter");
     await expect(group.getByTestId("action-group-members")).toBeVisible();
-    await group.getByRole("button", { name: "Edit source.ts", exact: true }).first().click();
-    const picker = page.getByTestId("otto-diff-presentation").filter({ visible: true }).last();
-    await selectStructural(page, picker);
-    await expect(page.getByText("const total = 17;", { exact: false }).last()).toBeVisible();
-    await expect(page.getByText("const total = 19;", { exact: false }).last()).toBeVisible();
+    const card = (file: string) =>
+      group.getByTestId("tool-call-badge").filter({
+        has: page.getByRole("button", { name: `Edit ${file}`, exact: true }),
+      });
+    const source = card("source.ts");
+    await source.getByRole("button", { name: "Edit source.ts", exact: true }).click();
+    await selectStructural(page, source.getByTestId("otto-diff-presentation"));
+    await expectPreviewAlignment(
+      source.getByText("const total = 17;", { exact: false }),
+      source.getByText("const total = 19;", { exact: false }),
+      "paired",
+    );
+
+    const patch = card("patch.ts");
+    await patch.getByRole("button", { name: "Edit patch.ts", exact: true }).click();
+    await selectStructural(page, patch.getByTestId("otto-diff-presentation"));
+    await expect(
+      patch.getByText(/Structural view needs complete before and after source/),
+    ).toBeVisible();
+    await expect(patch.getByText(/const total = 21;/)).toBeVisible();
   } finally {
     await page.close();
     await workspace.cleanup();

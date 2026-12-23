@@ -409,6 +409,14 @@ function surfaceShowsComposer(surface: ConversationSurface): boolean {
   return surface.kind === "pane" ? surface.host !== "sheet" : surface.composer !== null;
 }
 
+// OTTO(visualizer): plugin embeds have focus and sometimes a workspace, but no tab of their own.
+function visualizerWorkspaceForSurface(
+  surface: ConversationSurface,
+  workspace: WorkspaceRef | null,
+): WorkspaceRef | null {
+  return surface.kind === "pane" ? workspace : null;
+}
+
 /**
  * Drafts and agents render through one chain so the timeline stays mounted when the draft's
  * first prompt creates the agent and the tab retargets. The agent gates are idle for a draft.
@@ -1450,16 +1458,18 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     </>
   );
 
+  const visualizerWorkspace = visualizerWorkspaceForSurface(surface, workspace);
   const dock = (
     <ChatSurface
       serverId={serverId}
       disabled={isArchivingCurrentAgent}
       fullscreen={isComposerFullscreen}
+      withVisualizer={visualizerWorkspace !== null}
     >
-      {workspace
+      {visualizerWorkspace
         ? visualizerChatViewport({
             serverId,
-            workspaceId: workspace.workspaceId,
+            workspaceId: visualizerWorkspace.workspaceId,
             agentId,
             children: dockContent,
           })
@@ -1606,21 +1616,22 @@ function ChatSurface({
   children,
   disabled,
   fullscreen,
+  withVisualizer,
 }: {
   serverId: string;
   children: [ReactNode, ReactNode, ReactNode];
   disabled: boolean;
   fullscreen: boolean;
+  withVisualizer: boolean;
 }) {
+  const dock = <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>;
   // The tracks above the composer open their pages from outside it, so focusing the composer
   // closes everything the chat opened.
   return (
     <OverlayDismissalScope>
       <ChatColumnRailSurface serverId={serverId}>
         <FileDropZone style={styles.container} disabled={disabled}>
-          <VisualizerChatBackdrop>
-            <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
-          </VisualizerChatBackdrop>
+          {withVisualizer ? <VisualizerChatBackdrop>{dock}</VisualizerChatBackdrop> : dock}
         </FileDropZone>
       </ChatColumnRailSurface>
     </OverlayDismissalScope>

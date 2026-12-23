@@ -10,6 +10,10 @@ import {
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
+import { unassignedRoster } from "../support/helpers/otto-provider-roster";
+
+// OTTO(profiles): this race requires the mock provider, without a starter Chatter override.
+test.use({ e2eDaemonConfig: { daemon: unassignedRoster } });
 
 // The creation response carries the descriptor captured when the workspace was provisioned. With an
 // initial agent it is sent only after the agent starts, so a pin made in between (by a plugin's

@@ -10,14 +10,10 @@ import { openChangesTreePanel } from "../support/helpers/workspace-tabs";
 import { buildHostWorkspaceRoute } from "../../src/utils/host-routes";
 import { readComparisonBase } from "../../../server/src/server/otto/workspace-git/comparison-base-store";
 
-async function openChanges(page: Page, compact: boolean) {
-  if (compact) {
-    await page.getByTestId("workspace-explorer-toggle").filter({ visible: true }).first().click();
-    await page.getByTestId("explorer-tab-changes").filter({ visible: true }).click();
-  } else await openChangesTreePanel(page);
-  const panel = page
-    .getByTestId(compact ? "explorer-content-area" : "changes-tree-panel")
-    .filter({ visible: true });
+async function openChanges(page: Page) {
+  // OTTO(comparison-base): both layouts use the Explorer's Changes tab.
+  await openChangesTreePanel(page);
+  const panel = page.getByTestId("changes-tree-panel").filter({ visible: true });
   await expect(panel.getByTestId("changes-header")).toBeVisible();
   return panel;
 }
@@ -75,7 +71,7 @@ for (const compact of [false, true]) {
       projectId = created.workspace.projectId;
       const route = buildHostWorkspaceRoute(getServerId(), created.workspace.id);
       await page.goto(route, { waitUntil: "commit" });
-      const panel = await openChanges(page, compact);
+      const panel = await openChanges(page);
       await expect(panel.getByTestId("changes-branch-switcher")).toContainText("child");
       const mode = panel.getByTestId("changes-diff-status-trigger");
       await mode.click();
@@ -83,45 +79,32 @@ for (const compact of [false, true]) {
       await expectFiles(panel, compact, ["child.txt", "parent.txt"]);
       const picker = panel.getByTestId("changes-diff-base");
       await picker.click();
-      await expect(
-        page.getByText("origin/parent", { exact: true }).filter({ visible: true }),
-      ).toBeVisible();
+      // The desktop combobox is a listbox. Compact presents the rows as sheet buttons.
+      const branchOption = (name: string) =>
+        page.getByRole(compact ? "button" : "option", { name, exact: true });
+      await expect(branchOption("origin/parent")).toBeVisible();
       await page.screenshot({ path: info.outputPath("parent-branch-options.png") });
-      await page
-        .getByRole("button", { name: "origin/parent", exact: true })
-        .filter({ visible: true })
-        .click();
+      await branchOption("origin/parent").click();
       await expect(picker).toContainText("vs origin/parent");
       await expectFiles(panel, compact, ["child.txt", "parent.txt"]);
       await picker.click();
-      await page
-        .getByRole("button", { name: "parent", exact: true })
-        .filter({ visible: true })
-        .click();
+      await branchOption("parent").click();
       await expect(picker).toContainText("vs parent");
       await expectFiles(panel, compact, ["child.txt"]);
       await page.screenshot({ path: info.outputPath("parent-branch-picker.png") });
       await page.reload({ waitUntil: "commit" });
-      await openChanges(page, compact);
+      await openChanges(page);
       await expect(picker).toContainText("vs parent");
       await expectFiles(panel, compact, ["child.txt"]);
       await picker.click();
-      await expect(
-        page.getByText("disappearing-parent", { exact: true }).filter({ visible: true }),
-      ).toBeVisible();
+      await expect(branchOption("disappearing-parent")).toBeVisible();
       git("branch", "-D", "disappearing-parent");
-      await page
-        .getByText("disappearing-parent", { exact: true })
-        .filter({ visible: true })
-        .click();
+      await branchOption("disappearing-parent").click();
       await expect(
         page.getByRole("alert").filter({ hasText: "That parent branch no longer exists" }),
       ).toBeVisible();
       await expect(picker).toContainText("vs parent");
-      const repositoryDefault = page.getByRole("button", {
-        name: "Repository default",
-        exact: true,
-      });
+      const repositoryDefault = branchOption("Repository default");
       await expect(repositoryDefault).toBeEnabled();
       await repositoryDefault.click();
       await expect.poll(() => readComparisonBase(repo.path, "child")).toBe("refs/heads/main");

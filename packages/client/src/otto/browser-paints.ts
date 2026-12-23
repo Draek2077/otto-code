@@ -39,7 +39,9 @@ export class BrowserPaintSubscriptions {
       return true;
     }
     const frame = decodeBrowserPaintFrame(bytes);
-    if (!frame) return true;
+    // Paseo plugin events also start with 0x20. Only claim a complete legacy
+    // paint or end frame; let the plugin decoder handle its own envelope.
+    if (!frame) return false;
     const viewer = this.viewers.get(frame.ticket);
     if (!viewer || frame.sequence <= viewer.sequence) return true;
     viewer.sequence = frame.sequence;

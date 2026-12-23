@@ -9120,7 +9120,7 @@ export class DaemonClientCore {
   }
 
   private tryHandleBinaryFrame(rawBytes: Uint8Array): boolean {
-    if (this.ottoBrowserPaints.handle(rawBytes)) return true; // OTTO(browser-frames): consume only its reserved application opcode.
+    if (this.ottoBrowserPaints.handle(rawBytes)) return true; // OTTO(browser-frames): valid legacy paints share 0x20 with plugin events.
     const hostFrame = decodeHostRouteFrame(rawBytes);
     if (rawBytes[0] === HOST_ROUTE_OPCODE && !hostFrame) {
       this.disposeTransport(1008, "Invalid host routing frame");

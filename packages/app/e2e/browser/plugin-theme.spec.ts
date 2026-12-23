@@ -1,3 +1,4 @@
+// OTTO(plugins): inspect the persisted Otto settings.
 import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { pluginRequirements } from "../support/helpers/plugin-fixture";
@@ -67,7 +68,7 @@ const PLUGIN_SOURCE = `export default function contribute(plugin) {
 // contributed palette reached the semantic tokens rather than just the swatch.
 const MOCHA_MUTED_FOREGROUND = "rgb(166, 173, 200)";
 const LATTE_MUTED_FOREGROUND = "rgb(108, 111, 133)";
-const LATTE_RING = "rgb(156, 160, 176)";
+const LATTE_ACCENT = "rgb(136, 57, 239)";
 
 async function selectTheme(page: Page, name: string, approvePluginId?: string) {
   await page.goto("/settings");
@@ -189,11 +190,12 @@ test("applies a contributed theme and falls back when its plugin is gone", async
       await expect(sectionTitle).toHaveCSS("color", LATTE_MUTED_FOREGROUND);
     });
 
-    await test.step("keyboard focus draws the outline in the theme's ring color", async () => {
+    // OTTO(theme): shared control geometry uses the active theme's accent for keyboard focus.
+    await test.step("keyboard focus draws the outline in the theme's accent color", async () => {
       await page.getByRole("radio", { name: "Catppuccin Latte", exact: true }).click();
       await page.mouse.move(0, 0);
       await page.keyboard.press("Tab");
-      await expect(page.locator(":focus-visible").first()).toHaveCSS("outline-color", LATTE_RING);
+      await expect(page.locator(":focus-visible").first()).toHaveCSS("outline-color", LATTE_ACCENT);
     });
 
     await mochaItem.click();
@@ -340,7 +342,7 @@ async function expectStoredThemeSnapshotCleared(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const raw = localStorage.getItem("@paseo:app-settings");
+        const raw = localStorage.getItem("@otto:app-settings");
         if (!raw) return null;
         return (JSON.parse(raw) as { pluginThemeSnapshot?: unknown }).pluginThemeSnapshot ?? null;
       }),

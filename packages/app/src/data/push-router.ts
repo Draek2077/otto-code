@@ -355,7 +355,7 @@ function reconcileCheckoutDiffSubscriptions(input: {
   }
   for (const [key, desired] of input.desired) {
     if (input.active.has(key)) continue;
-    const { mode, baseRef, ignoreWhitespace } = desired.compare;
+    const { mode, baseRef, ignoreWhitespace, includeStructuralSource } = desired.compare;
     const revision = mode === "uncommitted" ? "HEAD" : baseRef;
     if (!revision) continue;
     const subscription = input.client.observeDiff({
@@ -364,6 +364,7 @@ function reconcileCheckoutDiffSubscriptions(input: {
       head: mode === "base" ? { kind: "rev", rev: "HEAD" } : { kind: "worktree" },
       mergeBase: mode !== "uncommitted",
       ignoreWhitespace,
+      ...(includeStructuralSource ? { includeStructuralSource } : {}), // OTTO(structural-diff)
     });
     const registration = { ...desired, subscription };
     input.active.set(key, registration);

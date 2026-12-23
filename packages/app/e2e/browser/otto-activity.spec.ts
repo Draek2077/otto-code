@@ -2,7 +2,7 @@ import { test, expect } from "../support/fixtures";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { installUsageReportsFixture } from "../support/helpers/usage-reports";
-import { openUsageFromIcon } from "../support/helpers/usage-sidebar-item";
+import { openUsageFromItem } from "../support/helpers/usage-sidebar-item";
 import { installPromptPredictions } from "../support/helpers/prompt-suggestions";
 import { getServerId } from "../support/helpers/server-id";
 
@@ -306,7 +306,7 @@ test("Usage shows live host activity and opens the itemized log", async ({ page 
       page.getByRole("textbox", { name: "Message agent..." }).filter({ visible: true }),
     ).toBeVisible();
     await workspace.client.sendAgentMessage(workspace.agentId, "Record this message.");
-    await openUsageFromIcon(page);
+    await openUsageFromItem(page);
     const modal = page.getByTestId("usage-modal");
     await modal.getByRole("button", { name: "Activity", exact: true }).click();
     await expect(modal.getByText("Messages sent", { exact: true })).toBeVisible();

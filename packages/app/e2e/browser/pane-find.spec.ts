@@ -87,6 +87,28 @@ async function expectFindAtTopRight(page: Page) {
   expect(widget.y).toBeLessThan(pane.y + 70);
 }
 
+// OTTO(pane-find): vertical tabs can leave a single split editor only 140px wide.
+async function expectUsableFindFields(page: Page) {
+  const widget = page.getByLabel("Find", { exact: true }).filter({ visible: true });
+  await expect
+    .poll(() =>
+      widget.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const inputs = Array.from(element.querySelectorAll("input"));
+        const actions = Array.from(element.querySelectorAll('button, [role="button"]'));
+        return (
+          inputs.length === 2 &&
+          inputs.every((input) => input.getBoundingClientRect().width >= 64) &&
+          [...inputs, ...actions].every((item) => {
+            const rect = item.getBoundingClientRect();
+            return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right;
+          })
+        );
+      }),
+    )
+    .toBe(true);
+}
+
 test("finds literal text at the top of editable source and returns focus at the inspected match", async ({
   page,
   withWorkspace,
@@ -382,6 +404,7 @@ test.describe("the active match stays visible under the floating widget", () => 
     await test.step("stays visible when Replace expands the widget", async () => {
       await page.getByRole("button", { name: "Toggle replace" }).click();
       await page.getByRole("textbox", { name: "Replace with" }).fill("hay");
+      await expectUsableFindFields(page);
       await expectActiveMatchUncovered(page);
       await page.screenshot({ path: testInfo.outputPath("split-replace-uncovered.png") });
     });

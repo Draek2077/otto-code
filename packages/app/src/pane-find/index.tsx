@@ -12,6 +12,7 @@ import {
 import {
   Text,
   View,
+  type LayoutChangeEvent,
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
   type TextInputProps,
@@ -36,6 +37,7 @@ import {
 import { paneContentToolbarIconSize, ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
+import { shouldStackPaneFind } from "@/otto/ui/pane-find-layout"; // OTTO(pane-find)
 import { isImeComposingKeyboardEvent } from "@/utils/keyboard-ime";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { isFindShortcut, type FindShortcutPlatform } from "./find-shortcut";
@@ -145,6 +147,13 @@ export const PaneFind = forwardRef<PaneFindHandle, PaneFindProps>(function PaneF
   const controlSize = smallIconButtonChromeFrameSize(isCompact);
   const glyphSize = paneContentToolbarIconSize(isCompact);
   const rowHeight = Math.max(COLLAPSED_FIELD_HEIGHT, controlSize);
+  // OTTO(pane-find): a split editor can be much narrower than the window.
+  const [widgetWidth, setWidgetWidth] = useState(FIND_WIDGET_WIDTH);
+  const stacked = shouldStackPaneFind(widgetWidth, controlSize, Boolean(replace));
+  const measureWidget = useCallback((event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    if (width > 0) setWidgetWidth(width);
+  }, []);
   const input = useRef<EditingTextInputHandle>(null);
   const replacementInput = useRef<EditingTextInputHandle>(null);
   useLayoutEffect(() => {
@@ -216,10 +225,27 @@ export const PaneFind = forwardRef<PaneFindHandle, PaneFindProps>(function PaneF
     ),
     [status, t],
   );
+  const disclosure = replace ? (
+    <View style={gutterStyle}>
+      <ToolbarButton
+        label={t("paneFind.toggleReplace")}
+        aria-expanded={replaceExpanded}
+        compact={isCompact}
+        onPress={toggleReplace}
+      >
+        {replaceExpanded ? (
+          <ChevronDownIcon size={glyphSize} />
+        ) : (
+          <ChevronRightIcon size={glyphSize} />
+        )}
+      </ToolbarButton>
+    </View>
+  ) : null;
 
   return (
     <View
       style={styles.widget}
+      onLayout={measureWidget}
       accessibilityLabel={t("paneFind.title")}
       {...(isWeb
         ? {
@@ -233,24 +259,9 @@ export const PaneFind = forwardRef<PaneFindHandle, PaneFindProps>(function PaneF
           }
         : {})}
     >
-      {replace ? (
-        <View style={gutterStyle}>
-          <ToolbarButton
-            label={t("paneFind.toggleReplace")}
-            aria-expanded={replaceExpanded}
-            compact={isCompact}
-            onPress={toggleReplace}
-          >
-            {replaceExpanded ? (
-              <ChevronDownIcon size={glyphSize} />
-            ) : (
-              <ChevronRightIcon size={glyphSize} />
-            )}
-          </ToolbarButton>
-        </View>
-      ) : null}
+      {stacked ? null : disclosure}
       <View style={styles.rows}>
-        <View style={styles.row}>
+        <View style={stacked ? styles.stacked : styles.row}>
           <FindField
             ref={input}
             autoFocus
@@ -258,32 +269,36 @@ export const PaneFind = forwardRef<PaneFindHandle, PaneFindProps>(function PaneF
             initialValue={query}
             height={rowHeight}
             returnKeyType="search"
-            trailing={matchCount}
+            trailing={stacked ? null : matchCount}
             onChangeText={onQueryChange}
             onKeyPress={onKeyPress}
           />
-          <ToolbarButton
-            label={t("paneFind.previous")}
-            compact={isCompact}
-            disabled={!canNavigate}
-            onPress={onPrevious}
-          >
-            <ArrowUpIcon size={glyphSize} />
-          </ToolbarButton>
-          <ToolbarButton
-            label={t("paneFind.next")}
-            compact={isCompact}
-            disabled={!canNavigate}
-            onPress={onNext}
-          >
-            <ArrowDownIcon size={glyphSize} />
-          </ToolbarButton>
-          <ToolbarButton label={t("paneFind.close")} compact={isCompact} onPress={onClose}>
-            <CloseIcon size={glyphSize} />
-          </ToolbarButton>
+          {stacked ? matchCount : null}
+          <View style={stacked ? styles.wrappedActions : styles.row}>
+            {stacked ? disclosure : null}
+            <ToolbarButton
+              label={t("paneFind.previous")}
+              compact={isCompact}
+              disabled={!canNavigate}
+              onPress={onPrevious}
+            >
+              <ArrowUpIcon size={glyphSize} />
+            </ToolbarButton>
+            <ToolbarButton
+              label={t("paneFind.next")}
+              compact={isCompact}
+              disabled={!canNavigate}
+              onPress={onNext}
+            >
+              <ArrowDownIcon size={glyphSize} />
+            </ToolbarButton>
+            <ToolbarButton label={t("paneFind.close")} compact={isCompact} onPress={onClose}>
+              <CloseIcon size={glyphSize} />
+            </ToolbarButton>
+          </View>
         </View>
         {replace && replaceExpanded ? (
-          <View style={styles.row}>
+          <View style={stacked ? styles.stacked : styles.row}>
             <FindField
               ref={replacementInput}
               label={t("paneFind.replaceWith")}
@@ -292,24 +307,26 @@ export const PaneFind = forwardRef<PaneFindHandle, PaneFindProps>(function PaneF
               onChangeText={replace.onChange}
               onKeyPress={onKeyPress}
             />
-            <Button
-              variant="ghost"
-              size="sm"
-              style={styles.replaceAction}
-              disabled={!canNavigate}
-              onPress={replace.onReplace}
-            >
-              {t("paneFind.replace")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              style={styles.replaceAction}
-              disabled={!canNavigate}
-              onPress={replace.onReplaceAll}
-            >
-              {t("paneFind.replaceAll")}
-            </Button>
+            <View style={stacked ? styles.wrappedActions : styles.row}>
+              <Button
+                variant="ghost"
+                size="sm"
+                style={styles.replaceAction}
+                disabled={!canNavigate}
+                onPress={replace.onReplace}
+              >
+                {t("paneFind.replace")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                style={styles.replaceAction}
+                disabled={!canNavigate}
+                onPress={replace.onReplaceAll}
+              >
+                {t("paneFind.replaceAll")}
+              </Button>
+            </View>
           </View>
         ) : null}
       </View>
@@ -341,6 +358,14 @@ const styles = StyleSheet.create((theme) => {
     gutter: { alignItems: "center", justifyContent: "center", flexShrink: 0 },
     rows: { flex: 1, minWidth: 0, gap: theme.spacing[1] },
     row: { flexDirection: "row", alignItems: "center", gap: theme.spacing[1] },
+    stacked: { gap: theme.spacing[1] },
+    wrappedActions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing[1],
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
     field: {
       flex: 1,
       minWidth: 0,

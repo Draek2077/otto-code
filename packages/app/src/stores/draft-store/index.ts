@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { fromOttoStorageKey } from "@/otto/async-storage"; // OTTO(storage)
 import type { AttachmentMetadata, WorkspaceFileComposerAttachment } from "@/attachments/types";
 import { appendWorkspaceFileAttachment } from "@/attachments/workspace-file";
 import {
@@ -668,13 +669,17 @@ export function applyPersistedDraftStorageUpdate(rawValue: string | null): boole
   return true;
 }
 
+// OTTO(storage): browser events carry physical storage keys, outside the AsyncStorage adapter.
+export function applyDraftStorageEvent({
+  key,
+  newValue,
+}: Pick<StorageEvent, "key" | "newValue">): boolean {
+  if (key === null || fromOttoStorageKey(key) !== DRAFT_STORE_STORAGE_KEY) return false;
+  return applyPersistedDraftStorageUpdate(newValue);
+}
+
 if (isWeb && typeof window !== "undefined" && typeof window.addEventListener === "function") {
-  window.addEventListener("storage", (event) => {
-    if (event.key !== DRAFT_STORE_STORAGE_KEY) {
-      return;
-    }
-    applyPersistedDraftStorageUpdate(event.newValue);
-  });
+  window.addEventListener("storage", applyDraftStorageEvent);
   window.addEventListener("pagehide", () => {
     void flushDraftPersistStorage();
   });

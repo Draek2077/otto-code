@@ -217,11 +217,24 @@ async function withToolbarPlugin(
   );
   await writeFile(path.join(directory, "index.client.tsx"), pluginSource);
   try {
+    // OTTO(workspace-tabs): these density thresholds assume the tab strip consumes no horizontal space.
+    await page.addInitScript(() => {
+      if (window.top !== window) return;
+      const key = "@otto:app-settings";
+      const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...settings, defaultTabOrientation: "horizontal" }),
+      );
+    });
     await client.patchDaemonConfig({ pluginsEnabled: true });
     await client.installDirectoryPlugin(directory);
     await gotoAppShell(page);
     await approveClientPluginsInUi(page, [ONE_TOGGLE_PLUGIN_ID]);
     await openAgentRoute(page, { workspaceId: workspace.workspaceId, agentId: agent.id });
+    await expect(
+      page.getByTestId("workspace-pane-main").getByTestId("workspace-tabs-row"),
+    ).toBeVisible();
     await expect(toolbar(page)).toBeVisible({ timeout: 30_000 });
     await run({
       setWindowWidth: (width) =>

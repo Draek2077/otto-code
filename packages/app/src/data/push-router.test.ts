@@ -1,7 +1,11 @@
 import type { DiffState, OwnedSubscription, SubscriptionObserver } from "@getpaseo/client";
 import { QueryClient, QueryObserver, skipToken } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { MutableDaemonConfig, SessionOutboundMessage } from "@getpaseo/protocol/messages";
+import type {
+  MutableDaemonConfig,
+  SessionOutboundMessage,
+  SubscribeCheckoutDiffRequest,
+} from "@getpaseo/protocol/messages";
 import { deriveCheckoutDiffResult, type CheckoutDiffSnapshot } from "@/git/diff-snapshot";
 import { shareCheckoutDiff } from "@/git/diff-sharing";
 import { checkoutDiffQueryKey } from "@/git/query-keys";
@@ -58,7 +62,7 @@ function createFakeClient(config: { rejectCheckoutDiffSubscribe?: boolean } = {}
   emit: <K extends RouterMessageType>(message: Extract<RouterMessage, { type: K }>) => void;
   subscribeCheckoutDiffCalls: Array<{
     cwd: string;
-    compare: { mode: "uncommitted" | "base" | "all"; baseRef?: string; ignoreWhitespace?: boolean };
+    compare: SubscribeCheckoutDiffRequest["compare"];
     subscriptionId: string;
   }>;
   unsubscribeCheckoutDiffCalls: string[];
@@ -74,7 +78,7 @@ function createFakeClient(config: { rejectCheckoutDiffSubscribe?: boolean } = {}
   };
   const subscribeCheckoutDiffCalls: Array<{
     cwd: string;
-    compare: { mode: "uncommitted" | "base" | "all"; baseRef?: string; ignoreWhitespace?: boolean };
+    compare: SubscribeCheckoutDiffRequest["compare"];
     subscriptionId: string;
   }> = [];
   const unsubscribeCheckoutDiffCalls: string[] = [];
@@ -162,6 +166,7 @@ function createFakeClient(config: { rejectCheckoutDiffSubscribe?: boolean } = {}
             ? { baseRef: input.base.rev }
             : {}),
           ignoreWhitespace: input.ignoreWhitespace,
+          ...(input.includeStructuralSource ? { includeStructuralSource: true as const } : {}),
         };
         const subscriptionId = `server-diff-${subscribeCheckoutDiffCalls.length + 1}`;
         subscribeCheckoutDiffCalls.push({ cwd, compare, subscriptionId });
@@ -636,12 +641,25 @@ describe("server data push router", () => {
     unsubscribeSnapshot();
   });
 
-  it.each(["base", "all"] as const)("routes %s diff snapshots and updates", (mode) => {
+  // OTTO(structural-diff): verify the opt-in flag reaches the client and stays off for Line.
+  it.each([
+    ["base", false],
+    ["all", false],
+    ["base", true],
+    ["all", true],
+  ] as const)("routes %s diff updates with source %s", (mode, structural) => {
     const queryClient = new QueryClient();
     const fake = createFakeClient();
     const serverId = "server-1";
     const cwd = "/repo";
-    const queryKey = checkoutDiffQueryKey(serverId, cwd, mode, "main", true);
+    const baseKey = checkoutDiffQueryKey(serverId, cwd, mode, "main", true);
+    const queryKey = structural ? [...baseKey, "structural-source"] : baseKey;
+    const compare = {
+      mode,
+      baseRef: "main",
+      ignoreWhitespace: true,
+      ...(structural ? { includeStructuralSource: true as const } : {}),
+    };
     const subscriptionId = `checkoutDiff:${JSON.stringify(queryKey)}`;
     const observer = new QueryObserver(queryClient, {
       queryKey,
@@ -654,7 +672,7 @@ describe("server data push router", () => {
         serverId,
         subscriptionId,
         cwd,
-        compare: { mode, baseRef: "main", ignoreWhitespace: true },
+        compare,
       }),
     });
     const unsubscribeObserver = observer.subscribe(() => undefined);
@@ -665,7 +683,7 @@ describe("server data push router", () => {
     expect(fake.subscribeCheckoutDiffCalls).toEqual([
       {
         cwd,
-        compare: { mode, baseRef: "main", ignoreWhitespace: true },
+        compare,
         subscriptionId: serverSubscriptionId,
       },
     ]);

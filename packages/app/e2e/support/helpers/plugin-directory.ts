@@ -1,3 +1,4 @@
+// OTTO(plugins): the listing link and install button have separate hit targets.
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -5,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test as base, type Page } from "../fixtures";
-import appPackage from "../../../package.json";
+import { OTTO_PASEO_BASE_VERSION } from "@getpaseo/protocol/otto/identity";
 import { gotoAppShell, openSettings } from "./app";
 import { addConnectedHostAndReload } from "./hosts";
 import { approveClientPluginsInUi } from "./plugin-execution-approval";
@@ -46,7 +47,8 @@ export const test = base.extend<{
     const registry = await startRegistry(await createListedPlugin(root));
     try {
       const host = await startHostDaemon({
-        version: appPackage.version,
+        // The versioned daemon uses this value for plugin API compatibility.
+        version: OTTO_PASEO_BASE_VERSION,
         pluginRegistryUrl: registry.url,
       });
       try {
@@ -428,7 +430,7 @@ export async function expectStillBrowsing(page: Page) {
 }
 
 export async function openListingPage(page: Page) {
-  await listingRow(page).getByText(LISTING.name, { exact: true }).click();
+  await listingRow(page).getByRole("button", { name: LISTING.name, exact: true }).click();
   await expect(pluginPageName(page)).toHaveText(LISTING.name);
   await expect(page.getByText(LISTING.overview, { exact: true })).toBeVisible();
 }
@@ -589,7 +591,7 @@ function assertOverviewNeverCollapsed(
 export async function expectStableUncachedListingOpen(page: Page) {
   const frames = await sampleFramesDuring(page, {
     action: async () => {
-      await listingRow(page).getByText(LISTING.name, { exact: true }).click();
+      await listingRow(page).getByRole("button", { name: LISTING.name, exact: true }).click();
     },
     waitUntilSettled: async () => {
       await expect(page.getByText(LISTING.overview, { exact: true })).toBeVisible();
@@ -674,7 +676,7 @@ export async function expectStackedFirstFrameOnNarrowDesktop(page: Page) {
       await page
         .getByTestId("plugin-listing-acme/commit-diff")
         .filter({ visible: true })
-        .getByText("Commit Diff", { exact: true })
+        .getByRole("button", { name: "Commit Diff", exact: true })
         .click();
     },
     waitUntilSettled: async () => {
