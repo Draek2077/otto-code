@@ -75,7 +75,7 @@ describe("Paseo AgentManager with the narrow Workflow ownership seams", () => {
     await expect(manager.replaceAgentRun(worker.id, "Replace")).rejects.toThrow("Workflow");
     await expect(manager.steerAgentRun(worker.id, "Steer")).rejects.toThrow("Workflow");
     await expect(manager.steerOrReplaceActiveTurn(worker.id, "Steer")).rejects.toThrow("Workflow");
-    expect(() => manager.tryRunOutOfBand(worker.id, "/command")).toThrow("Workflow");
+    await expect(manager.tryRunOutOfBand(worker.id, "/command")).rejects.toThrow("Workflow");
     await expect(manager.reloadAgentSession(worker.id)).rejects.toThrow("captured");
     await expect(manager.setAgentMode(worker.id, "bypassPermissions")).rejects.toThrow("captured");
     await expect(manager.setAgentModel(worker.id, "other")).rejects.toThrow("captured");

@@ -1,9 +1,14 @@
+// OTTO(identity): supervise only the disposable Otto home and read its own readiness file.
+import { OTTO_DAEMON_PID_FILENAME } from "@getpaseo/protocol/otto/identity";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { removeTempDir } from "../../test-utils/temp-dir.js";
+import { readDaemonInstance } from "../daemon-files.js";
 import type { DaemonLifecycleIntent } from "../bootstrap.js";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
@@ -53,7 +58,9 @@ test("refuses startup when an enabled required plugin has pluginsEnabled false",
           guard: { source: "directory", path: pluginDir, enabled: true, required: true },
         },
       }),
-    ).rejects.toThrow(/Required plugin failed to start because plugins are disabled: guard/);
+    ).rejects.toThrow(
+      /Required plugin failed to start because plugins are disabled: guard.*"otto daemon config set pluginsEnabled true".*"otto plugin unrequire guard --offline"/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -265,157 +272,160 @@ test("intentional remove of a required plugin does not trigger fatal daemon exit
   }
 }, 60_000);
 
-test("supervised daemon exits non-zero without boot-looping when a required plugin crashes at runtime", async () => {
+// OTTO(test): cold TSX startup on Windows can take as long as the terminal worker supervisor.
+const STARTUP_MS = process.platform === "win32" ? 90_000 : 60_000;
+const EXIT_MS = 20_000;
+const SUPERVISED_TEST_MS = STARTUP_MS + EXIT_MS * 2 + 30_000;
+
+async function exerciseRequiredPlugin(id: string, source: string, crashAtRuntime: boolean) {
   const root = await mkdtemp(path.join(tmpdir(), "paseo-req-supervisor-"));
   const paseoHome = path.join(root, "home");
   await mkdir(paseoHome, { recursive: true });
-  const guardDir = await writePlugin(root, "guard", HEALTHY_RPC_PLUGIN);
+  const pluginDir = await writePlugin(root, id, source);
   await writeFile(
     path.join(paseoHome, "config.json"),
     JSON.stringify({
       version: 1,
-      daemon: {
-        listen: "127.0.0.1:0",
-        relay: { enabled: false },
-      },
+      daemon: { listen: "127.0.0.1:0", relay: { enabled: false } },
       pluginsEnabled: true,
       plugins: {
-        guard: { source: "directory", path: guardDir, enabled: true, required: true },
+        [id]: { source: "directory", path: pluginDir, enabled: true, required: true },
       },
     }),
   );
 
   const cleanEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("PASEO_") && !key.startsWith("OTTO_"),
+    ),
   );
-  const supervisor = spawn(process.execPath, ["--import", "tsx", SUPERVISOR_ENTRYPOINT, "--dev"], {
-    cwd: REPO_ROOT,
-    env: { ...cleanEnv, HOME: root, PASEO_HOME: paseoHome, PASEO_NODE_INSPECT: "0" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  // Windows cannot deliver a graceful SIGTERM with ChildProcess.kill. Disconnecting
+  // this fixture's private pipe invokes the supervisor's own worker shutdown path.
+  const onDisconnect = "process.once('disconnect', () => process.emit('SIGTERM'));";
+  const supervisor = spawn(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--import",
+      `data:text/javascript,${encodeURIComponent(onDisconnect)}`,
+      SUPERVISOR_ENTRYPOINT,
+      "--dev",
+      "--no-relay",
+    ],
+    {
+      cwd: REPO_ROOT,
+      env: {
+        ...cleanEnv,
+        HOME: root,
+        USERPROFILE: root,
+        OTTO_HOME: paseoHome,
+        PASEO_HOME: paseoHome,
+        PASEO_LISTEN: "127.0.0.1:0",
+        PASEO_RELAY_ENABLED: "false",
+        PASEO_NODE_INSPECT: "0",
+        PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+        PASEO_DICTATION_ENABLED: "0",
+        PASEO_VOICE_MODE_ENABLED: "0",
+        CI: "true",
+      },
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+      windowsHide: true,
+    },
+  );
 
   let output = "";
-  supervisor.stdout.on("data", (chunk) => {
-    output += chunk.toString();
+  const capture = (chunk: unknown) => {
+    output += String(chunk);
+  };
+  supervisor.stdout?.on("data", capture);
+  supervisor.stderr?.on("data", capture);
+  supervisor.on("error", capture);
+  // The process can exit before the RPC client has finished disconnecting.
+  let closed = false;
+  supervisor.once("close", () => {
+    closed = true;
   });
-  supervisor.stderr.on("data", (chunk) => {
-    output += chunk.toString();
-  });
+  async function waitFor(check: () => boolean | Promise<boolean>, timeout: number, stage: string) {
+    const deadline = Date.now() + timeout;
+    while (!(await check())) {
+      if (closed || Date.now() >= deadline) {
+        const log = await readFile(path.join(paseoHome, "daemon.log"), "utf8").catch(() => "");
+        throw new Error(
+          `Supervisor ${supervisor.pid} failed during ${stage} (exit ${supervisor.exitCode}, signal ${supervisor.signalCode}).\n${output.slice(-10000)}\ndaemon.log:\n${log.slice(-10000)}`,
+        );
+      }
+      await delay(100);
+    }
+  }
 
   try {
-    // Wait for paseo.pid to publish the bound listen address.
-    let listen = "";
-    await expect
-      .poll(
+    if (crashAtRuntime) {
+      let listen = "";
+      await waitFor(
         async () => {
-          try {
-            const raw = JSON.parse(await readFile(path.join(paseoHome, "paseo.pid"), "utf8")) as {
-              listen?: string | null;
-            };
-            if (raw.listen) {
-              listen = raw.listen;
-              return true;
-            }
-          } catch {
-            return false;
+          const instance = await readDaemonInstance(paseoHome);
+          if (!instance?.listen || instance.pid !== supervisor.pid) return false;
+          if (!/^127\.0\.0\.1:[1-9]\d*$/.test(instance.listen)) {
+            throw new Error(`Unexpected test daemon address: ${instance.listen}`);
           }
-          return false;
+          listen = instance.listen;
+          return true;
         },
-        { timeout: 30_000, message: () => `Supervisor output:\n${output}` },
-      )
-      .toBe(true);
+        STARTUP_MS,
+        `startup (${OTTO_DAEMON_PID_FILENAME})`,
+      );
 
-    const client = new DaemonClient({
-      url: `ws://${listen}/ws`,
-      appVersion: "0.20.4",
-
-      reconnect: { enabled: false },
-    });
-    await client.connect();
-    await client.invokePluginRpc("guard", "crash", {});
-    await client.close().catch(() => undefined);
-
-    const exitCode = await new Promise<number | null>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        supervisor.kill("SIGKILL");
-        reject(new Error(`Supervisor did not exit after required plugin crash:\n${output}`));
-      }, 20_000);
-      supervisor.once("close", (code) => {
-        clearTimeout(timer);
-        resolve(code);
+      const client = new DaemonClient({
+        url: `ws://${listen}/ws`,
+        appVersion: "0.20.4",
+        connectTimeoutMs: 5_000,
+        reconnect: { enabled: false },
       });
-    });
+      try {
+        await client.connect();
+        await client.invokePluginRpc(id, "crash", {});
+      } finally {
+        await client.close().catch(() => undefined);
+      }
+    }
 
-    expect(exitCode).toBe(1);
+    await waitFor(
+      () => closed,
+      crashAtRuntime ? EXIT_MS : STARTUP_MS,
+      crashAtRuntime ? "runtime crash" : "boot failure",
+    );
+    expect(supervisor.exitCode, output.slice(-10000)).toBe(1);
     expect(output).not.toContain("Restarting worker");
+    return output;
   } finally {
-    if (supervisor.exitCode === null) supervisor.kill("SIGKILL");
-    await rm(root, { recursive: true, force: true });
+    if (!closed && supervisor.connected) supervisor.disconnect();
+    await waitFor(() => closed, EXIT_MS, "test cleanup");
+    await removeTempDir(root);
   }
-}, 60_000);
+}
 
-test("supervised daemon refuses startup without boot-looping when a required plugin fails to load", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "paseo-req-supervisor-boot-"));
-  const paseoHome = path.join(root, "home");
-  await mkdir(paseoHome, { recursive: true });
-  const brokenDir = await writePlugin(
-    root,
-    "broken-guard",
-    `export default function contribute() { throw new Error("required boot error"); }`,
-  );
-  await writeFile(
-    path.join(paseoHome, "config.json"),
-    JSON.stringify({
-      version: 1,
-      daemon: {
-        listen: "127.0.0.1:0",
-        relay: { enabled: false },
-      },
-      pluginsEnabled: true,
-      plugins: {
-        "broken-guard": { source: "directory", path: brokenDir, enabled: true, required: true },
-      },
-    }),
-  );
+test(
+  "supervised daemon exits non-zero without boot-looping when a required plugin crashes at runtime",
+  async () => {
+    await exerciseRequiredPlugin("guard", HEALTHY_RPC_PLUGIN, true);
+  },
+  SUPERVISED_TEST_MS,
+);
 
-  const cleanEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("PASEO_")),
-  );
-  const supervisor = spawn(process.execPath, ["--import", "tsx", SUPERVISOR_ENTRYPOINT, "--dev"], {
-    cwd: REPO_ROOT,
-    env: { ...cleanEnv, HOME: root, PASEO_HOME: paseoHome, PASEO_NODE_INSPECT: "0" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  let output = "";
-  supervisor.stdout.on("data", (chunk) => {
-    output += chunk.toString();
-  });
-  supervisor.stderr.on("data", (chunk) => {
-    output += chunk.toString();
-  });
-
-  try {
-    const exitCode = await new Promise<number | null>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        supervisor.kill("SIGKILL");
-        reject(new Error(`Supervisor did not exit after boot failure:\n${output}`));
-      }, 25_000);
-      supervisor.once("close", (code) => {
-        clearTimeout(timer);
-        resolve(code);
-      });
-    });
-
-    expect(exitCode).toBe(1);
-    expect(output).not.toContain("Restarting worker");
+test(
+  "supervised daemon refuses startup without boot-looping when a required plugin fails to load",
+  async () => {
+    const output = await exerciseRequiredPlugin(
+      "broken-guard",
+      `export default function contribute() { throw new Error("required boot error"); }`,
+      false,
+    );
     expect(output).toContain("broken-guard");
-    expect(output).toContain("paseo plugin unrequire broken-guard --offline");
-  } finally {
-    if (supervisor.exitCode === null) supervisor.kill("SIGKILL");
-    await rm(root, { recursive: true, force: true });
-  }
-}, 60_000);
+    expect(output).toContain("otto plugin unrequire broken-guard --offline");
+  },
+  SUPERVISED_TEST_MS,
+);
 
 test("schedules do not dispatch before required plugins finish starting", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "paseo-req-schedule-order-"));

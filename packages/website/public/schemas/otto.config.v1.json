@@ -213,14 +213,7 @@
               }
             },
             "activeTeamId": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "type": ["string", "null"]
             },
             "projectDefaults": {
               "type": "object",
@@ -447,6 +440,75 @@
             }
           },
           "additionalProperties": false
+        },
+        "ottoSpeech": {
+          "type": "object",
+          "properties": {
+            "apiKey": {
+              "type": "string"
+            },
+            "baseUrl": {
+              "type": "string"
+            },
+            "stt": {
+              "type": "object",
+              "properties": {
+                "apiKey": {
+                  "type": "string"
+                },
+                "baseUrl": {
+                  "type": "string"
+                }
+              }
+            },
+            "dictationStt": {
+              "type": "object",
+              "properties": {
+                "apiKey": {
+                  "type": "string"
+                },
+                "baseUrl": {
+                  "type": "string"
+                }
+              }
+            },
+            "voiceStt": {
+              "type": "object",
+              "properties": {
+                "apiKey": {
+                  "type": "string"
+                },
+                "baseUrl": {
+                  "type": "string"
+                }
+              }
+            },
+            "tts": {
+              "type": "object",
+              "properties": {
+                "apiKey": {
+                  "type": "string"
+                },
+                "baseUrl": {
+                  "type": "string"
+                }
+              }
+            },
+            "dictationConfidence": {
+              "type": "number"
+            },
+            "voiceConfidence": {
+              "type": "number"
+            },
+            "voice": {
+              "type": "string"
+            },
+            "speakerId": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -982,6 +1044,11 @@
                     "voice": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "speed": {
+                      "type": "number",
+                      "minimum": 0.25,
+                      "maximum": 4
                     }
                   },
                   "required": ["provider"],

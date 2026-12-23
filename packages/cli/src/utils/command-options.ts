@@ -1,5 +1,4 @@
 import { Command, CommanderError, type Option } from "commander";
-import { selectDaemonTarget } from "./daemon-target.js";
 import { OTTO_DEFAULT_HOME } from "@getpaseo/protocol/otto/identity";
 
 const JSON_OPTION_DESCRIPTION = "Output in JSON format";
@@ -152,9 +151,9 @@ export function addJsonAndDaemonHostOptions<T extends Command>(command: T): T {
 }
 
 export function withGlobalOptions<Args extends unknown[], Result>(
-  handler: (...args: Args) => Result,
-): (...args: Args) => Result {
-  return (...args) => {
+  handler: (...args: Args) => Result | Promise<Result>,
+): (...args: Args) => Promise<Result> {
+  return async (...args) => {
     const command = args.at(-1) as Command;
     const mergedArgs = [...args];
     const options = command.optsWithGlobals();
@@ -169,6 +168,8 @@ export function withGlobalOptions<Args extends unknown[], Result>(
       if (selectors[key].size > 1)
         throw { code: "TARGET_AMBIGUOUS", message: `Conflicting duplicate --${key} selectors.` };
     }
+    // OTTO(startup): --help and --version never need daemon files or transport parsing.
+    const { selectDaemonTarget } = await import("./daemon-target.js");
     const localOnly = localCommands.has(command);
     options.daemonTarget = selectDaemonTarget(options, process.env, localOnly);
     mergedArgs[mergedArgs.length - 2] = options;

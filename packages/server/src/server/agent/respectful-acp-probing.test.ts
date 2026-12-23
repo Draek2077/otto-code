@@ -411,8 +411,8 @@ describe("respectful ACP probing", () => {
       const init = events.find((event) => event.kind === "rpc" && event.method === "initialize");
       expect(init?.params).toMatchObject({
         clientInfo: {
-          name: "paseo",
-          title: "Paseo",
+          name: "otto", // OTTO(identity): the core client reports the installed product.
+          title: "Otto",
           version: resolveDaemonVersion(import.meta.url),
         },
       });

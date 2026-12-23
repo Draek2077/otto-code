@@ -4,6 +4,7 @@ import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import { Command } from "commander";
 import { afterEach, describe, expect, test } from "vitest";
+import { OTTO_DAEMON_PID_FILENAME } from "@getpaseo/protocol/otto/identity"; // OTTO(identity)
 import { createStopCommandRunner, type StopCommandDeps } from "./stop.js";
 
 // The daemon the gate is checked against: a connection whose server_info may or may not
@@ -45,7 +46,7 @@ function homeWithRunningSupervisor(): { home: string; supervisor: ChildProcess }
     stdio: "ignore",
   });
   writeFileSync(
-    path.join(home, "paseo.pid"),
+    path.join(home, OTTO_DAEMON_PID_FILENAME),
     JSON.stringify({
       pid: supervisor.pid,
       startedAt: new Date().toISOString(),

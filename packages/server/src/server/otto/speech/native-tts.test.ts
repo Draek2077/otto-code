@@ -5,6 +5,10 @@ import path from "node:path";
 import pino from "pino";
 import { SherpaOnnxTTS } from "../../speech/providers/local/sherpa/sherpa-tts.js";
 
+import { OTTO_SPEECH_MODELS } from "./model-catalog.js";
+
+const modelId = "kokoro-int8-multi-lang-v1_0";
+const engine = OTTO_SPEECH_MODELS[modelId].engine;
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) await removeTempDir(root);
@@ -32,22 +36,18 @@ it("uses the quantized model and required lexicons while serializing per-request
   let configuration: unknown;
   let nativeHandles = 0;
   const calls: { text: string; sid: number; speed: number; enableExternalBuffer: boolean }[] = [];
-  const tts = new SherpaOnnxTTS(
-    { preset: "kokoro-int8-multi-lang-v1_0", modelDir },
-    pino({ level: "silent" }),
-    () => ({
-      OfflineTts: class {
-        constructor(config: unknown) {
-          configuration = config;
-          nativeHandles++;
-        }
-        async generateAsync(args: (typeof calls)[number]) {
-          calls.push(args);
-          return { samples: new Float32Array([0, 0.5]), sampleRate: 24000 };
-        }
-      },
-    }),
-  );
+  const tts = new SherpaOnnxTTS({ modelId, engine, modelDir }, pino({ level: "silent" }), () => ({
+    OfflineTts: class {
+      constructor(config: unknown) {
+        configuration = config;
+        nativeHandles++;
+      }
+      async generateAsync(args: (typeof calls)[number]) {
+        calls.push(args);
+        return { samples: new Float32Array([0, 0.5]), sampleRate: 24000 };
+      }
+    },
+  }));
   const first = tts.synthesizeSpeech("First", { speakerId: 3, speed: 0.75 });
   const second = tts.synthesizeSpeech("Second", { speakerId: 52, speed: 1.5 });
   const results = await Promise.all([first, second]);
@@ -55,8 +55,11 @@ it("uses the quantized model and required lexicons while serializing per-request
   expect(configuration).toMatchObject({
     model: {
       kokoro: {
-        model: `${modelDir}/model.int8.onnx`,
-        lexicon: `${modelDir}/lexicon-us-en.txt,${modelDir}/lexicon-zh.txt`,
+        model: path.join(modelDir, "model.int8.onnx"),
+        lexicon: [
+          path.join(modelDir, "lexicon-us-en.txt"),
+          path.join(modelDir, "lexicon-zh.txt"),
+        ].join(","),
       },
     },
   });
@@ -79,7 +82,7 @@ it("rejects invalid voice configuration before allocating native state", async (
   expect(
     () =>
       new SherpaOnnxTTS(
-        { preset: "kokoro-int8-multi-lang-v1_0", modelDir, speakerId: 53 },
+        { modelId, engine, modelDir, speakerId: 53 },
         pino({ level: "silent" }),
         () => {
           loaded = true;

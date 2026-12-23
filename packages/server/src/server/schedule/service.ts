@@ -359,11 +359,12 @@ export class ScheduleService {
     this.resolveRole = options.resolveRole; // OTTO(schedule-profiles)
     this.otto = options.otto; // OTTO(schedules)
     this.agentManager = options.agentManager;
+    // OTTO(schedules): the injected registry owns writes in the packaged daemon.
+    const syncHeartbeat = this.syncHeartbeat.bind(this);
     this.store =
       options.store ??
-      new ScheduleStore(join(options.paseoHome, "schedules"), this.logger, (schedule, change) =>
-        this.syncHeartbeat(schedule, change),
-      );
+      new ScheduleStore(join(options.paseoHome, "schedules"), this.logger, syncHeartbeat);
+    options.store?.setHeartbeatListener?.(syncHeartbeat);
     this.agentStorage = options.agentStorage;
     this.createAgent = options.createAgent;
     this.createDirectoryWorkspace = options.createDirectoryWorkspace;
@@ -842,10 +843,10 @@ export class ScheduleService {
         (updated.status === "active" || runningIndex !== -1) &&
         shouldCompleteSchedule(updated, now)
       ) {
-        return completeSchedule(updated, now);
-      }
-
-      if (
+        // OTTO(schedules): an interrupted final attempt still needs target recovery below.
+        updated = completeSchedule(updated, now);
+        dirty = true;
+      } else if (
         updated.status === "active" &&
         updated.nextRunAt &&
         new Date(updated.nextRunAt).getTime() <= now.getTime()

@@ -189,7 +189,9 @@ describe("worktree setup commit status", () => {
     const repo = makeGitRepo({ worktree: { setup: "npm ci" } });
     const symlinkRepo = mkdtempSync(join(tmpdir(), "paseo-wt-setup-symgit-"));
     tempDirs.push(symlinkRepo);
-    symlinkSync(join(repo, ".git"), join(symlinkRepo, ".git"));
+    symlinkSync(join(repo, ".git"), join(symlinkRepo, ".git"), "junction");
+    // OTTO(identity): select the same legacy config in this alternate checkout.
+    writeConfig(symlinkRepo, { worktree: { setup: "npm ci" } });
 
     expect(
       await hasUncommittedWorktreeSetupChanges({

@@ -118,7 +118,7 @@ describe("OpenCodeBridge", () => {
       });
       const missing = {
         status: 404,
-        body: { error: "OpenCode session is not bound to a Paseo agent" },
+        body: { error: "OpenCode session is not bound to an Otto agent" }, // OTTO(identity)
       };
       expect(await discover("?sessionID=unknown")).toEqual(missing);
       expect(await discover("?sessionID=")).toEqual(missing);
@@ -214,10 +214,10 @@ describe("OpenCodeBridge", () => {
           submit.execute({ value: "child revision" }, { sessionID: "child" }),
         ).resolves.toMatchObject({ content: [{ type: "text", text: "Plugin action complete" }] });
         await expect(submit.execute({}, { sessionID: "other" })).rejects.toThrow(
-          "Paseo tool not found",
+          "Otto tool not found",
         );
         await expect(submit.execute({}, { sessionID: "disabled" })).rejects.toThrow(
-          "Paseo tools are disabled",
+          "Otto tools are disabled for this session",
         );
         await expect(submit.execute({}, { sessionID: "unrelated" })).rejects.toThrow("not bound");
         expect(calls).toEqual([{ value: "revision" }, { value: "child revision" }]);
@@ -282,6 +282,11 @@ describe("OpenCodeBridge", () => {
       const createDefinition = definitions.get("create_agent")!;
       const sendDefinition = definitions.get("send_agent_prompt")!;
       const topLevelCatalog = createPaseoToolCatalog(dependencies);
+      // OTTO(suggested-tasks): only agent-bound tools can manage a chat's suggestions.
+      for (const name of ["suggest_task", "dismiss_task"]) {
+        expect(definitions.has(name)).toBe(true);
+        expect(topLevelCatalog.getTool(name)).toBeUndefined();
+      }
       expect(
         serializePaseoToolInputParameters(topLevelCatalog.getTool("create_agent")!),
       ).toMatchObject({

@@ -3485,6 +3485,8 @@ describe("WorkspaceGitServiceImpl background fetch backoff", () => {
 
     // Releasing fetch 1 starts fetch 2 sequentially.
     releaseFirstFetch.resolve();
+    // OTTO(git-fetch): the serialized follow-up waits for the shared operation to settle.
+    await vi.advanceTimersByTimeAsync(0);
     await secondFetchStarted.promise;
     expect(git.fetchesIn(workspace)).toBe(2);
     expect(service.getMetrics().fetchInFlightCount).toBe(1);

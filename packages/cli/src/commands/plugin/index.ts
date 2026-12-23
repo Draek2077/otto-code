@@ -275,7 +275,8 @@ export async function runPluginSetRequiredCommand(
       if (!instance) {
         const subcommand = required ? "require" : "unrequire";
         throw new Error(
-          `Daemon is not running. Pass --offline to edit config.json directly: paseo plugin ${subcommand} ${pluginId} --offline`,
+          // OTTO(identity)
+          `Daemon is not running. Pass --offline to edit config.json directly: otto plugin ${subcommand} ${pluginId} --offline`,
           { cause: error },
         );
       }

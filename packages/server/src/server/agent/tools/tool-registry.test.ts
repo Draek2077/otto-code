@@ -8,7 +8,11 @@ import type { ProviderSnapshotManager } from "../provider-snapshot-manager.js";
 import type { BrowserToolsBroker } from "../../browser-tools/broker.js";
 import type { ChangeRequestWatches } from "../change-request-watches/index.js";
 import { createTestProjectConfigStore } from "../../../test-utils/project-config-store.js";
-import { createPaseoToolCatalog, type PaseoToolHostDependencies } from "./paseo-tools.js";
+import {
+  createPaseoAgentToolManifest,
+  createPaseoToolCatalog,
+  type PaseoToolHostDependencies,
+} from "./paseo-tools.js";
 
 function createMinimalDeps(
   overrides: Partial<PaseoToolHostDependencies> = {},
@@ -187,6 +191,18 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
     expect(catalog.getTool("demo_plugin_tool")).toBeDefined();
   });
 
+  test("agent manifests advertise task tools without authorizing an unbound caller", async () => {
+    const { tools } = createPaseoAgentToolManifest(createMinimalDeps());
+    const suggest = tools.get("suggest_task")!;
+    const dismiss = tools.get("dismiss_task")!;
+    await expect(
+      suggest.handler({ title: "Review", tldr: "Check the change", prompt: "Review the fix" }, {}),
+    ).rejects.toThrow("Only an active, workspace-bound chat");
+    await expect(dismiss.handler({ task_id: "other-chat-task" }, {})).rejects.toThrow(
+      "Only an active, workspace-bound chat",
+    );
+  });
+
   test("keeps voice speak tool and plugin tools available when all built-in groups are disabled", () => {
     const catalog = createPaseoToolCatalog(
       createMinimalDeps({
@@ -204,7 +220,15 @@ describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
       }),
     );
 
-    expect([...catalog.tools.keys()].sort()).toEqual(["demo_plugin_tool", "speak"]);
+    // OTTO(tools): widgets and chat suggestions are local plugin tools, outside built-in groups.
+    expect([...catalog.tools.keys()].sort()).toEqual([
+      "demo_plugin_tool",
+      "dismiss_task",
+      "show_widget",
+      "speak",
+      "suggest_task",
+      "widget_contract",
+    ]);
   });
 
   test("keeps only speak for an active voice session when master tools.enabled is false", () => {

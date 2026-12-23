@@ -7,7 +7,11 @@ import { OttoStoredSchedule as StoredScheduleSchema } from "@getpaseo/plugin/ott
 import type { ScheduleTarget, StoredSchedule, ScheduleMutation } from "../otto/schedules/types.js";
 import { assertScheduleMutation } from "../otto/schedules/legacy.js";
 // OTTO(store-continuity): preserve dormant schedule fields and skip unsupported saved targets.
-import { parseOttoStoredSchedule, writeOttoStoredSchedule } from "../otto/schedule-continuity.js";
+import {
+  DormantOttoScheduleError,
+  parseOttoStoredSchedule,
+  writeOttoStoredSchedule,
+} from "../otto/schedule-continuity.js";
 import { isPathInsideRoot } from "../../utils/path.js";
 
 const SCHEDULE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
@@ -144,6 +148,8 @@ export class ScheduleStore {
   private loaded = false;
   private loading: Promise<void> | null = null;
   private readonly schedules = new Map<string, StoredSchedule>();
+  // OTTO(store-continuity): explain dormant records by id without scheduling them or rereading disk.
+  private readonly dormant = new Map<string, DormantOttoScheduleError>();
   private readonly activeIds = new Set<string>();
   private readonly scheduleMutations = new Map<string, Promise<unknown>>();
   private readonly identityMutations = new Map<string, Promise<unknown>>();
@@ -172,6 +178,7 @@ export class ScheduleStore {
   }
 
   private trackSchedule(schedule: StoredSchedule): void {
+    this.dormant.delete(schedule.id);
     this.schedules.set(schedule.id, schedule);
     if (schedule.status === "active") {
       this.activeIds.add(schedule.id);
@@ -207,11 +214,20 @@ export class ScheduleStore {
     );
 
     const schedules = new Map<string, StoredSchedule>();
+    this.dormant.clear();
     for (const file of files) {
       if (!file) {
         continue;
       }
       if (!file.parsed.success) {
+        const id = basename(file.fileName, ".json");
+        if (
+          file.parsed.error instanceof DormantOttoScheduleError &&
+          file.parsed.error.scheduleId === id &&
+          isValidScheduleId(id)
+        ) {
+          this.dormant.set(id, file.parsed.error);
+        }
         this.logger.error(
           { err: file.parsed.error, filePath: file.filePath },
           "Skipping invalid schedule file",
@@ -265,6 +281,8 @@ export class ScheduleStore {
   async get(id: string): Promise<StoredSchedule | null> {
     this.filePath(id);
     await this.ensureLoaded();
+    const dormant = this.dormant.get(id);
+    if (dormant) throw dormant;
     const schedule = this.schedules.get(id);
     return schedule ? structuredClone(schedule) : null;
   }
@@ -367,6 +385,7 @@ export class ScheduleStore {
       }
       await rm(filePath, { force: true });
       this.schedules.delete(id);
+      this.dormant.delete(id);
       this.activeIds.delete(id);
       if (schedule) {
         this.onChange?.(structuredClone(schedule), "delete");

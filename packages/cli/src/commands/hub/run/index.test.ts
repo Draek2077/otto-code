@@ -141,11 +141,16 @@ describe("Hub manual run", () => {
       "HUB_RUN_PROMPT_CONFLICT",
       /prompt argument or --prompt-file/u,
     );
-    await rejectsWith(
-      cli.run("deploy", undefined, { promptFile: "/nonexistent/prompt.md" }),
+    // OTTO(test): use an absent file with the platform's native path separators.
+    const directory = await mkdtemp(path.join(tmpdir(), "paseo-hub-run-"));
+    directories.push(directory);
+    const promptFile = path.join(directory, "prompt.md");
+    const unreadable = await rejectsWith(
+      cli.run("deploy", undefined, { promptFile }),
       "HUB_RUN_PROMPT_UNREADABLE",
-      /\/nonexistent\/prompt\.md/u,
+      /Could not read the prompt file/u,
     );
+    assert.equal(unreadable.message, `Could not read the prompt file ${promptFile}.`);
     assert.deepEqual(hub.requests, []);
   });
 
@@ -319,7 +324,8 @@ legacy_multistep:
     [
       problem(401, "unauthorized", "Authentication required"),
       "HUB_REQUEST_FAILED",
-      /paseo hub login http/u,
+      // OTTO(identity)
+      /otto hub login http/u,
     ],
     [
       problem(409, "dispatch_conflict", "Run not dispatched"),
@@ -380,7 +386,8 @@ legacy_multistep:
     await rejectsWith(
       cli.run("deploy", undefined),
       "HUB_API_KEY_REQUIRED",
-      /paseo hub login https:\/\/hub\.test/u,
+      // OTTO(identity)
+      /otto hub login https:\/\/hub\.test/u,
     );
   });
 
@@ -397,7 +404,8 @@ legacy_multistep:
       await rejectsWith(
         cli.run(undefined, undefined),
         "HUB_TRIGGER_REQUIRED",
-        /paseo hub run <trigger>/u,
+        // OTTO(identity)
+        /otto hub run <trigger>/u,
       );
     }
     assert.deepEqual(hub.requests, []);
@@ -534,7 +542,8 @@ legacy_multistep:
 
     await assert.rejects(cli.run("deploy", undefined, { input: ["a=b"] }), (error) => {
       assert.ok(error instanceof HubCommandError);
-      assert.match(error.details ?? "", /paseo hub login http/u);
+      // OTTO(identity)
+      assert.match(error.details ?? "", /otto hub login http/u);
       return true;
     });
     assert.deepEqual(hub.dispatches(), []);

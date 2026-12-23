@@ -1,17 +1,17 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
-const Input = z.object({ html: z.string().max(4 * 1024 * 1024) });
 let printing = false;
 /** Static printing is device-local; the resulting bytes return to the owning
  * daemon. Main never writes a remote workspace into a local directory. */
 export function registerEditorPrint() {
-  ipcMain.handle("otto:editor:print", (_event, value: unknown) =>
-    printEditorPdf(Input.parse(value).html),
-  );
+  ipcMain.handle("otto:editor:print", (_event, value: unknown) => printDocument(value));
 }
-export async function printEditorPdf(html: string): Promise<string> {
-  Input.parse({ html });
+export function printEditorPdf(html: string): Promise<string> {
+  return printDocument({ html });
+}
+async function printDocument(value: unknown): Promise<string> {
+  const { z } = await import("zod");
+  const { html } = z.object({ html: z.string().max(4 * 1024 * 1024) }).parse(value);
   if (printing) throw new Error("Another document is being printed. Wait before exporting again.");
   const window = new BrowserWindow({
     show: false,

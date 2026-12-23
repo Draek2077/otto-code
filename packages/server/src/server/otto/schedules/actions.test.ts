@@ -2,6 +2,38 @@ import { expect, test } from "vitest";
 import { ScheduleError } from "./files.js";
 import { scheduleApiFixture } from "./test-utils/api-fixture.js";
 
+test("registry heartbeats update workspace counts on write, pause, resume, delete and Stop", async () => {
+  const f = await scheduleApiFixture();
+  try {
+    const { target } = f.draft;
+    if (target.type !== "agent") throw new Error("Expected an agent schedule");
+    const { agentId } = target;
+    const count = () => f.manager.getAgentBackgroundWorkSummary(agentId)?.heartbeatCount;
+    const first = await f.scheduler.create(f.draft);
+    const second = await f.scheduler.create({ ...f.draft, name: "Second" });
+    expect(count()).toBe(2);
+    expect(f.manager.getAgentWaitingOn(agentId)).toBe(0);
+    await f.scheduler.pause(first.id);
+    expect(count()).toBe(1);
+    await f.scheduler.resume(first.id);
+    expect(count()).toBe(2);
+    await f.scheduler.delete(second.id);
+    expect(count()).toBe(1);
+    const [item] = f.manager.listAgentBackgroundWork(agentId);
+    if (!item?.stopToken) throw new Error("Expected a stoppable heartbeat");
+    await f.manager.stopAgentBackgroundWork({
+      agentId,
+      itemId: item.id,
+      stopToken: item.stopToken,
+      canManageAutomation: true,
+    });
+    expect(await f.registry.get(first.id)).toBeNull();
+    expect(count()).toBeUndefined();
+  } finally {
+    await f.cleanup();
+  }
+});
+
 test.each(["agent", "new-agent"] as const)(
   "legacy %s controls retain the host-global origin and validate native policy",
   async (kind) => {

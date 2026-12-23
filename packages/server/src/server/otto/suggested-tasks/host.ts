@@ -74,9 +74,9 @@ function publishCard(manager: AgentManager, card: TaskSuggestion) {
 export function registerSuggestedTaskTools(
   register: RegisterTaskTool,
   manager: AgentManager,
-  callerId?: string,
+  callerId: string | undefined,
 ) {
-  if (!callerId) return;
+  // A schema-only agent manifest has no caller. Both handlers require a live caller via parentFor.
   register(
     "suggest_task",
     {
@@ -107,12 +107,13 @@ export function registerSuggestedTaskTools(
       inputSchema: { task_id: Id, reason: z.string().max(400).optional() },
       outputSchema: { dismissed: z.boolean() },
     },
-    async ({ task_id }: { task_id: string }) => ({
-      content: [],
-      structuredContent: {
-        dismissed: suggestionsFor(manager).dismiss(parentFor(manager, callerId).parent, task_id),
-      },
-    }),
+    async ({ task_id }: { task_id: string }) => {
+      const { parent } = parentFor(manager, callerId);
+      return {
+        content: [],
+        structuredContent: { dismissed: suggestionsFor(manager).dismiss(parent, task_id) },
+      };
+    },
   );
 }
 

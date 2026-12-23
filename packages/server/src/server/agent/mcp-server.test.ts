@@ -1055,6 +1055,9 @@ describe("bundled Otto skill", () => {
       expect([...fieldNames(bullets)].sort()).toEqual(advertised.sort());
       // Every `settings.X` destination must be a setting create_agent accepts.
       const createAgent = tools.find((entry) => entry.name === "create_agent")!;
+      // OTTO(agent-teams): a host Profile can also be selected directly without copying its settings.
+      expect(tool.description).toContain("profileId");
+      expect(createAgent.inputSchema.properties).toHaveProperty("profileId");
       const settingsSchema = (
         createAgent.inputSchema.properties as Record<
           string,
@@ -8216,9 +8219,9 @@ describe("agent profile listing MCP tool", () => {
         },
       },
       profiles: [
-        { ...profiles[0], usageReportIds: ["claude:account"] },
-        { ...profiles[1], usageReportIds: ["claude:account"] },
-        profiles[2],
+        { ...profiles[0], roles: [], usageReportIds: ["claude:account"] },
+        { ...profiles[1], roles: [], usageReportIds: ["claude:account"] },
+        { ...profiles[2], roles: [] },
       ],
     });
   });

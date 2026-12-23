@@ -11,7 +11,8 @@ import {
 } from "../../speech/speech-runtime.js";
 import { SpeechModelsSession } from "./speech-models-session.js";
 
-const [firstModel] = listLocalSpeechModels();
+// OTTO(speech): Otto voices may precede the default recognition model in the catalog.
+const firstModel = listLocalSpeechModels().find((spec) => spec.defaultFor === "stt")!;
 
 function createSession(models: LocalSpeechModelStatus[], inUse: LocalSpeechModelId[] = []) {
   const emitted: SessionOutboundMessage[] = [];

@@ -99,7 +99,8 @@ try {
   assert.match(unquoted.stderr, /too many arguments/u);
   const unnamed = await hubRun();
   assert.equal(unnamed.exitCode, 1);
-  assert.match(unnamed.stderr, /paseo hub run <trigger>/u);
+  // OTTO(identity)
+  assert.match(unnamed.stderr, /otto hub run <trigger>/u);
   assert.equal(dispatched.length, before);
 
   console.log("✅ installed Paseo CLI runs Hub manual triggers");

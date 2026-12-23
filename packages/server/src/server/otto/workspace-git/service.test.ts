@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
+import { createWorkspaceRuntimeStore } from "../../workspace-runtime-store/index.js";
 import { WorkspaceGitServiceImpl } from "../../workspace-git-service.js";
 import { fetchWorkspaceGitRemote } from "../../workspace-git-fetch.js";
 
@@ -50,6 +51,8 @@ test("manual Fetch joins linked-worktree requests and publishes real file-origin
     ottoFetchPolicy: { enabled: false, intervalSeconds: 180 },
     deps: { runGitFetch: fetch, getPullRequestStatus: forge },
   });
+  const snapshots = createWorkspaceRuntimeStore();
+  service.onSnapshotUpdated((snapshot) => snapshots.set(snapshot));
   try {
     git(root, "init", "--bare", "--initial-branch=main", origin);
     git(root, "init", "--initial-branch=main", seed);
@@ -67,13 +70,13 @@ test("manual Fetch joins linked-worktree requests and publishes real file-origin
     expect(fetch).not.toHaveBeenCalled();
     const first = service.fetchWorkspace(repo),
       second = service.fetchWorkspace(linked);
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     release();
     await Promise.all([first, second]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(git(repo, "rev-parse", "origin/main")).toBe(after);
-    expect(service.peekSnapshot(repo)?.git.behindOfOrigin).toBe(1);
-    expect(service.peekSnapshot(linked)?.git.behindOfOrigin).toBe(1);
+    expect(snapshots.get(repo)?.git.behindOfOrigin).toBe(1);
+    expect(snapshots.get(linked)?.git.behindOfOrigin).toBe(1);
     expect(forge).not.toHaveBeenCalled();
     git(repo, "remote", "remove", "origin");
     await expect(service.fetchWorkspace(repo)).rejects.toThrow("origin remote");

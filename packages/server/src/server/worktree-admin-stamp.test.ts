@@ -1,3 +1,4 @@
+// OTTO(integration): exercise the Otto runtime against the current upstream contracts.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +39,7 @@ test("adding and removing a child changes the stamp", async () => {
 });
 test("metadata creation changes the stamp", async () => {
   const root = temp();
-  const dir = join(root, "worktrees", "x", "paseo");
+  const dir = join(root, "worktrees", "x", "otto");
   mkdirSync(dir, { recursive: true });
   const before = await readWorktreeAdminStamp(root);
   writeFileSync(join(dir, "worktree.json"), "{}");
@@ -47,7 +48,7 @@ test("metadata creation changes the stamp", async () => {
 test("repairing a blocked metadata directory changes the stamp", async () => {
   const root = temp();
   mkdirSync(join(root, "worktrees", "x"), { recursive: true });
-  const dir = join(root, "worktrees", "x", "paseo");
+  const dir = join(root, "worktrees", "x", "otto");
   writeFileSync(dir, "file");
   const blocked = await readWorktreeAdminStamp(root);
   rmSync(dir);

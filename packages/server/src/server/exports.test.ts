@@ -75,7 +75,10 @@ test("daemon-control stays zero-Zod and excludes persisted-config and terminal-w
 test("CLI command registration does not load the daemon implementation", async () => {
   const inputs = await runtimeDependencies("../../../cli/src/cli.ts");
   expect(
-    inputs.filter((file) => /\/(?:bootstrap|agent-manager|session)\.[jt]s$/.test(file)),
+    // OTTO(brain): Brain has its own service/session module. Guard the daemon modules specifically.
+    inputs.filter((file) =>
+      /\/server\/(?:agent\/)?(?:bootstrap|agent-manager|session)\.[jt]s$/.test(file),
+    ),
   ).toEqual([]);
 });
 

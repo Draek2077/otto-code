@@ -146,7 +146,9 @@ test("a timed-out exact cancellation retains its fence after old completion unti
     await run;
     expect(f.manager.hasInFlightRun(f.agent.id)).toBe(false);
     expect(() => f.manager.streamAgent(f.agent.id, "Later manual work")).toThrow("still settling");
-    expect(() => f.manager.tryRunOutOfBand(f.agent.id, "/command")).toThrow("still settling");
+    await expect(f.manager.tryRunOutOfBand(f.agent.id, "/command")).rejects.toThrow(
+      "still settling",
+    );
     await expect(f.manager.reloadAgentSession(f.agent.id)).rejects.toThrow("still settling");
     f.interrupt.resolve();
     await f.interruptions.mock.results[0].value;

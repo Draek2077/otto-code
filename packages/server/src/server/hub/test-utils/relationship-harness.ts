@@ -11,6 +11,7 @@ import pino from "pino";
 import { WebSocket } from "ws";
 import { Client as McpSdkClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { OTTO_MCP_SERVER_NAME } from "@getpaseo/protocol/otto/identity"; // OTTO(identity)
 import type {
   AgentSnapshotPayload,
   HubExecutionAgentCreateResponse,
@@ -1568,9 +1569,9 @@ export class HubRelationshipHarness {
     modeId?: string;
     subscribe?: boolean;
   }): Promise<{ agentId: string }> {
-    const paseoMcp = this.latestProviderCreateConfig()?.mcpServers?.paseo;
+    const paseoMcp = this.latestProviderCreateConfig()?.mcpServers?.[OTTO_MCP_SERVER_NAME];
     if (!paseoMcp || paseoMcp.type !== "http") {
-      throw new Error("Latest created agent did not receive an HTTP Paseo MCP configuration");
+      throw new Error("Latest created agent did not receive an HTTP Otto MCP configuration");
     }
     const client = new McpSdkClient({ name: "hub-test-mcp-client", version: "1.0.0" });
     const transport = new StreamableHTTPClientTransport(new URL(paseoMcp.url), {

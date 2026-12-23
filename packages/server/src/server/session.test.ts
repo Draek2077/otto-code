@@ -6154,7 +6154,7 @@ describe("agent config setters", () => {
       requestId: "req-model-ok",
     });
 
-    expect(selectChatProfile).toHaveBeenCalledWith("agent-1", null, "claude-opus-4-8");
+    expect(selectChatProfile).toHaveBeenCalledWith("agent-1", null, "claude-opus-4-8", undefined);
     expect(messages).toEqual([
       {
         type: "set_agent_model_response",

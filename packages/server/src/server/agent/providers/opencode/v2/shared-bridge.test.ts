@@ -551,7 +551,7 @@ test("a shared plugin gives each session its own MCP tools behind OpenCode's per
       content: [{ type: "text", text: "hub_marker:B:{}" }],
     });
     await expect(hub.execute({}, { ...call, sessionID: "other" })).rejects.toThrow(
-      "not bound to a Paseo agent",
+      "not bound to an Otto agent", // OTTO(identity)
     );
     // A session without its own `local_env` runs the user's tool, which checks its own permission.
     const env = installed.get("local_env")!;

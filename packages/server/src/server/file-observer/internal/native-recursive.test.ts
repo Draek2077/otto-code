@@ -98,6 +98,7 @@ test("a missing classification consumes inventory before a later shallow deletio
       metrics: observer.getDiagnostics(),
       isActive: () => active,
       isIgnored: () => false,
+      isIgnoredRoot: () => false,
       isPathInside: paths.isInside,
       queueEvent: (type, path) => events.push({ type, path }),
       fail: (error) => {

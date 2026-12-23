@@ -30,6 +30,8 @@ describe("sherpa model downloader", () => {
     );
     try {
       mkdirSync(path.dirname(archive), { recursive: true });
+      const sourceDir = path.join(modelsDir, "source", spec.extractedDir);
+      mkdirSync(sourceDir, { recursive: true });
       writeFileSync(path.join(sourceDir, "model.onnx"), Buffer.alloc(32_768, 1));
       execFileSync(
         "tar",

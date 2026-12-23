@@ -3,7 +3,7 @@ import log from "electron-log/main";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { loadSherpaOnnxNode } from "@getpaseo/server";
+import { loadSherpaOnnxNode } from "@getpaseo/server/otto/sherpa-onnx";
 import { resolveWakeWordModelDir } from "./wake-word-model-path.js";
 import { resolveWakeWordDetectorTuning } from "./wake-word-tuning.js";
 import {

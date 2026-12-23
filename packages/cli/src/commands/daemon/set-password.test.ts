@@ -6,6 +6,7 @@ import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import type { Command } from "commander";
 import { WebSocketServer } from "ws";
+import { OTTO_DAEMON_PID_FILENAME } from "@getpaseo/protocol/otto/identity"; // OTTO(identity)
 import { readPersistedConfig } from "@getpaseo/server/configuration";
 import { readDaemonInstance } from "@getpaseo/server/daemon-control";
 import { isBearerTokenValidAsync } from "@getpaseo/server/auth";
@@ -247,7 +248,7 @@ describe("daemon set-password command", () => {
 
     // Write a valid live PID lock (current process PID) pointing to an unreachable loopback port.
     await writeFile(
-      path.join(home, "paseo.pid"),
+      path.join(home, OTTO_DAEMON_PID_FILENAME),
       JSON.stringify({
         pid: process.pid,
         startedAt: new Date().toISOString(),
@@ -287,7 +288,7 @@ describe("daemon set-password command", () => {
       const previousPassword = process.env.PASEO_PASSWORD;
       const fakeServer = await startFakeSetPasswordServer(home, ipc);
       await writeFile(
-        path.join(home, "paseo.pid"),
+        path.join(home, OTTO_DAEMON_PID_FILENAME),
         JSON.stringify({
           pid: process.pid,
           startedAt: new Date().toISOString(),
@@ -332,7 +333,7 @@ describe("daemon set-password command", () => {
     const legacyToken = randomBytes(32).toString("base64url");
     const fakeServer = await startFakeSetPasswordServer(home, false);
     await writeFile(
-      path.join(home, "paseo.pid"),
+      path.join(home, OTTO_DAEMON_PID_FILENAME),
       JSON.stringify({
         pid: process.pid,
         startedAt: new Date().toISOString(),
@@ -366,9 +367,9 @@ describe("daemon set-password command", () => {
         { auth: { kind: "localCredential", token: legacyToken } },
       ]);
 
-      // 3. Once paseo.pid advertises ownerEndpoint, explicit --host must never send legacy local-credential.
+      // 3. Once the lock advertises ownerEndpoint, explicit --host must never send legacy local-credential.
       await writeFile(
-        path.join(home, "paseo.pid"),
+        path.join(home, OTTO_DAEMON_PID_FILENAME),
         JSON.stringify({
           pid: process.pid,
           startedAt: new Date().toISOString(),

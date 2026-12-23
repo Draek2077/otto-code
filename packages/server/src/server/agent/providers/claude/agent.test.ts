@@ -1282,9 +1282,9 @@ describe("ClaudeAgentSession features", () => {
       expect(launches[0]?.options.mcpServersDelivery).toBeUndefined();
       expect(
         Object.keys((launches[0]?.options.mcpServers as Record<string, unknown>) ?? {}),
-      ).toEqual(["paseo"]);
+      ).toEqual(["otto"]); // OTTO(identity): the SDK server uses Otto's registered MCP name.
       expect(
-        (launches[0]?.options.mcpServers as Record<string, { type?: string }>)?.paseo?.type,
+        (launches[0]?.options.mcpServers as Record<string, { type?: string }>)?.otto?.type,
       ).toBe("sdk");
       expect(
         events.filter((e) => e.type === "timeline" && e.item.type === "notification"),
@@ -1312,7 +1312,7 @@ describe("ClaudeAgentSession features", () => {
           Object.keys(
             (launches.at(-1)?.options.mcpServers as Record<string, unknown>) ?? {},
           ).sort(),
-        ).toEqual(["docs", "paseo"]);
+        ).toEqual(["docs", "otto"]);
       } finally {
         await fresh.close();
       }
@@ -1432,10 +1432,10 @@ describe("ClaudeAgentSession features", () => {
         launches[0]?.options.mcpServers as
           | Record<string, McpSdkServerConfigWithInstance>
           | undefined
-      )?.paseo;
-      if (!sdkServer) throw new Error("Expected in-process paseo SDK MCP server");
+      )?.otto;
+      if (!sdkServer) throw new Error("Expected in-process Otto SDK MCP server");
       expect(sdkServer.type).toBe("sdk");
-      expect(sdkServer.name).toBe("paseo");
+      expect(sdkServer.name).toBe("otto");
 
       const rpc = await connectInMemoryMcpTransport(sdkServer.instance);
       await rpc.request(1, "initialize", {
@@ -1477,8 +1477,8 @@ describe("ClaudeAgentSession features", () => {
         launches[1]?.options.mcpServers as
           | Record<string, McpSdkServerConfigWithInstance>
           | undefined
-      )?.paseo;
-      if (!restartedServer) throw new Error("Expected restarted in-process paseo SDK MCP server");
+      )?.otto;
+      if (!restartedServer) throw new Error("Expected restarted in-process Otto SDK MCP server");
       expect(restartedServer.type).toBe("sdk");
       expect(restartedServer.instance).not.toBe(sdkServer.instance);
     } finally {
@@ -1579,11 +1579,11 @@ describe("ClaudeAgentSession features", () => {
         expect(launches[0]?.options.mcpServersDelivery).toBe("initialize");
         expect(
           Object.keys((launches[0]?.options.mcpServers as Record<string, unknown>) ?? {}).sort(),
-        ).toEqual(["docs", "paseo"]);
+        ).toEqual(["docs", "otto"]);
         expect(launches[1]?.options.mcpServersDelivery).toBeUndefined();
         expect(
           Object.keys((launches[1]?.options.mcpServers as Record<string, unknown>) ?? {}),
-        ).toEqual(["paseo"]);
+        ).toEqual(["otto"]);
         const expectedPattern = reportedVersion
           ? new RegExp(`docs.*${reportedVersion.replaceAll(".", "\\.")}.*2\\.1\\.326`, "s")
           : /docs.*2\.1\.326/s;

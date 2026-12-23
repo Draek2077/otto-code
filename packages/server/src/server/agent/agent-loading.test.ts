@@ -166,10 +166,8 @@ test("reopening an agent with no resumable session keeps a metadata write that o
       const session = await base.createSession(config, context);
       session.describePersistence = () => null;
       const runtimeInfo = session.getRuntimeInfo.bind(session);
-      session.getRuntimeInfo = async () => {
-        const { sessionId: _sessionId, ...rest } = await runtimeInfo();
-        return rest;
-      };
+      // OTTO(upgrade): the persisted contract represents a handleless session with null.
+      session.getRuntimeInfo = async () => ({ ...(await runtimeInfo()), sessionId: null });
       return session;
     },
     resumeSession: (handle, overrides, context, options) =>

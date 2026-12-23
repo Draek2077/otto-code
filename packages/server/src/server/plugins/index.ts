@@ -366,11 +366,12 @@ export class PluginService {
     this.globalStartsBlocked = config.pluginsEnabled !== true;
     if (config.pluginsEnabled !== true && enabledRequired.length > 0) {
       const list = enabledRequired.join(", ");
+      // OTTO(identity): recovery commands must use the installed CLI.
       const recovery =
         enabledRequired.length === 1
-          ? `paseo plugin unrequire ${enabledRequired[0]} --offline`
-          : "paseo plugin unrequire <id> --offline";
-      const message = `Required plugin${enabledRequired.length === 1 ? "" : "s"} failed to start because plugins are disabled: ${list}. Enable plugins with "paseo daemon config set pluginsEnabled true", or clear the required flag with "${recovery}" or in config.json.`;
+          ? `otto plugin unrequire ${enabledRequired[0]} --offline`
+          : "otto plugin unrequire <id> --offline";
+      const message = `Required plugin${enabledRequired.length === 1 ? "" : "s"} failed to start because plugins are disabled: ${list}. Enable plugins with "otto daemon config set pluginsEnabled true", or clear the required flag with "${recovery}" or in config.json.`;
       this.logger.fatal({ requiredPlugins: enabledRequired }, message);
       throw new Error(message);
     }
@@ -406,10 +407,11 @@ export class PluginService {
               (pluginId) => `${pluginId} (${this.errors.get(pluginId) ?? "plugin did not start"})`,
             )
             .join("; ");
+          // OTTO(identity)
           const recovery =
             failed.length === 1
-              ? `paseo plugin unrequire ${failed[0]} --offline`
-              : "paseo plugin unrequire <id> --offline";
+              ? `otto plugin unrequire ${failed[0]} --offline`
+              : "otto plugin unrequire <id> --offline";
           const message = `Required plugin${failed.length === 1 ? "" : "s"} failed to start: ${details}. Fix the plugin, or clear the required flag with "${recovery}" or in config.json.`;
           this.logger.fatal({ failedPlugins: failed }, message);
           await this.stopAllPlugins().catch(() => undefined);

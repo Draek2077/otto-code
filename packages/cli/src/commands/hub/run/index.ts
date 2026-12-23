@@ -148,7 +148,8 @@ export function addHubRunCommand(parent: Command, dependencies: HubRunDependenci
         .allowExcessArguments(false)
         .addHelpText(
           "after",
-          '\nExamples:\n  paseo hub run triage\n  paseo hub run deploy -i environment=staging "ship the hotfix"\n  RUN_ID=$(paseo hub run triage --prompt-file report.md --quiet)\n',
+          // OTTO(identity)
+          '\nExamples:\n  otto hub run triage\n  otto hub run deploy -i environment=staging "ship the hotfix"\n  RUN_ID=$(otto hub run triage --prompt-file report.md --quiet)\n',
         ),
     ),
   ).action(
@@ -256,6 +257,7 @@ async function readPrompt(
 function triggerRequired(): HubCommandError {
   return new HubCommandError(
     "HUB_TRIGGER_REQUIRED",
-    "Name the trigger to run: paseo hub run <trigger>",
+    // OTTO(identity)
+    "Name the trigger to run: otto hub run <trigger>",
   );
 }

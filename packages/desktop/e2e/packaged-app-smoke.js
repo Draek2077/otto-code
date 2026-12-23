@@ -1236,8 +1236,10 @@ async function stopCliDaemon({ appPath, env }) {
 }
 
 async function expectPageDownKeepsWorkspaceAligned(page) {
-  const composer = page.getByRole("textbox", { name: "Message agent..." });
-  const newTab = page.getByRole("button", { name: "New tab", exact: true });
+  // OTTO(workspace-tabs): measure the same main-pane control on the rail and row.
+  const main = page.getByTestId("workspace-pane-main").filter({ visible: true });
+  const composer = main.getByRole("textbox", { name: "Message agent..." });
+  const newTab = main.getByTestId("workspace-new-tab-button").filter({ visible: true });
   await composer.fill("Keep the workspace in place");
   await composer.press("ArrowLeft");
   const before = await newTab.boundingBox();
@@ -1275,14 +1277,13 @@ async function openSmokeWorkspace({ appPath, env, page, daemonHome }) {
     ],
     label: "Create packaged smoke workspace",
   });
-  // The fresh daemon had no projects at launch, so first-run setup is open over the sidebar.
-  await page.evaluate(() =>
-    localStorage.setItem("@paseo:onboarding", JSON.stringify({ completedAt: "1970-01-01" })),
-  );
   await page.reload();
-  await page.getByRole("button", { name: "Sandbox smoke workspace", exact: true }).click();
+  await page
+    .getByTestId(/^sidebar-workspace-row-/)
+    .filter({ hasText: "Sandbox smoke workspace", visible: true })
+    .click();
   await page.waitForURL((url) => url.pathname.endsWith(`/workspace/${workspace.workspaceId}`));
-  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await page.getByTestId("workspace-new-tab-agent").filter({ visible: true }).click();
   await expectPageDownKeepsWorkspaceAligned(page);
   console.log(`Packaged desktop smoke: renderer opened workspace ${workspace.workspaceId}`);
 }

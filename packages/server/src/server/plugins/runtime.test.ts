@@ -21,7 +21,7 @@ import {
   writeTranscript,
 } from "../../../../../plugins/antigravity-provider/server/test/transcript-fixtures.js";
 import { PluginRuntime, spawnPluginChild } from "./runtime.js";
-import { resolveDaemonVersion } from "../daemon-version.js";
+import { OTTO_PASEO_BASE_VERSION } from "@getpaseo/protocol/otto/identity";
 import type { PluginSessionSocket } from "./session-socket.js";
 
 const temporaryDirectories: string[] = [];
@@ -2723,7 +2723,8 @@ it.each(examples)("builds and loads the %s plugin example", async (example) => {
   const runtime = createTestRuntime(
     { settingsDirectory },
     undefined,
-    exampleDaemonVersions[example] ?? resolveDaemonVersion(import.meta.url),
+    // OTTO(plugins): use the same Paseo SDK version as bootstrap, preserving simulated older hosts.
+    exampleDaemonVersions[example] ?? OTTO_PASEO_BASE_VERSION,
   );
   try {
     await runtime.startPlugin(example, path.join(examplesDirectory, example));

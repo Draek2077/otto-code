@@ -383,6 +383,9 @@ describe("ScheduleService", () => {
       now: () => now,
       runner,
     });
+    // OTTO(schedules): dispatch waits for recovery and startup.
+    await service.start();
+    onTestFinished(() => service.stop());
     const created = await service.create({
       prompt: "Run once",
       cadence: { type: "every", everyMs: 60000 },
@@ -475,6 +478,8 @@ describe("ScheduleService", () => {
       store,
       otto: hooks,
     });
+    await service.start();
+    onTestFinished(() => service.stop());
     const created = await service.create({
       prompt: "One effect",
       cadence: { type: "every", everyMs: 60000 },
@@ -520,7 +525,7 @@ describe("ScheduleService", () => {
       cadence: { type: "every", everyMs: 60000 },
       target: { type: "agent", agentId: "00000000-0000-4000-8000-000000000001" },
     });
-    const list = store.list.bind(store);
+    const list = store.listActive.bind(store);
     const retarget: Parameters<ScheduleStore["update"]>[1] = (row) => ({
       ...row,
       target: {
@@ -534,7 +539,7 @@ describe("ScheduleService", () => {
         update: { type: "data", json: "{}" },
       },
     });
-    vi.spyOn(store, "list").mockImplementationOnce(async () => {
+    vi.spyOn(store, "listActive").mockImplementationOnce(async () => {
       const snapshot = await list();
       await store.update(created.id, retarget);
       return snapshot;

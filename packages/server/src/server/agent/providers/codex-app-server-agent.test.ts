@@ -2724,13 +2724,14 @@ describe("Codex app-server provider", () => {
     }
   });
 
-  test("preapproves the paseo speak tool in voice mode without restricting the server", async () => {
+  test("preapproves the Otto speak tool in voice mode without restricting the server", async () => {
     const appServer = createFakeCodexAppServer();
     const session = await createProviderWithFakeAppServer(appServer).createSession(
       createConfig({
         modeId: "auto",
         mcpServers: {
-          paseo: {
+          otto: {
+            // OTTO(identity): preapproval applies to the internal server only.
             type: "http",
             url: "http://127.0.0.1:6767/_internal/mcp/agents?callerAgentId=agent-1",
           },
@@ -2744,14 +2745,14 @@ describe("Codex app-server provider", () => {
       const startConfig = (threadStart?.params as { config?: Record<string, unknown> } | undefined)
         ?.config;
       expect(startConfig).toEqual({
-        "mcp_servers.paseo": {
+        "mcp_servers.otto": {
           url: "http://127.0.0.1:6767/_internal/mcp/agents?callerAgentId=agent-1",
           tools: { speak: { approval_mode: "approve" } },
         },
       });
       expect(startConfig).not.toHaveProperty("mcp_servers");
-      expect(startConfig?.["mcp_servers.paseo"]).not.toHaveProperty("enabled_tools");
-      expect(startConfig?.["mcp_servers.paseo"]).not.toHaveProperty("default_tools_approval_mode");
+      expect(startConfig?.["mcp_servers.otto"]).not.toHaveProperty("enabled_tools");
+      expect(startConfig?.["mcp_servers.otto"]).not.toHaveProperty("default_tools_approval_mode");
       appServer.completeTurn();
       appServer.assertNoErrors();
     } finally {

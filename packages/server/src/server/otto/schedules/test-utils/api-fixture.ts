@@ -53,6 +53,7 @@ export async function scheduleApiFixture() {
     runner,
     now: () => new Date("2026-11-08T00:00:00Z"),
   });
+  await scheduler.start();
   const validate = vi.fn<ScheduleTargetActions["validate"]>(async () => {});
   const validateLegacyNative = vi.fn<ScheduleTargetActions["validateLegacyNative"]>(async () => {});
   const cancel = vi.fn<ScheduleTargetActions["cancel"]>(async () => {});
@@ -82,6 +83,7 @@ export async function scheduleApiFixture() {
     ...f,
     stores,
     registry,
+    manager,
     scheduler,
     runner,
     validate,

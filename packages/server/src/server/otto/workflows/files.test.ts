@@ -1,4 +1,5 @@
 import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
+import { realpathSync } from "node:fs";
 import {
   mkdir,
   readFile,
@@ -40,7 +41,9 @@ describe("Workflow file ownership", () => {
     vi.mocked(rename).mockReset();
     vi.mocked(platform).mockReset();
     if (
-      path.dirname(root) !== path.resolve(tmpdir()) ||
+      // createTempDir returns the native path, including the filesystem's casing on Windows.
+      path.dirname(root) !== realpathSync.native(tmpdir()) ||
+      realpathSync.native(root) !== root ||
       !path.basename(root).startsWith("otto-workflow-files-")
     )
       throw new Error("Refusing unrelated fixture cleanup");

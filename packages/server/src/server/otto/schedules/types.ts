@@ -48,6 +48,10 @@ export interface ScheduleUpsert {
   update: ScheduleUpdater;
 }
 export interface ScheduleStorePort {
+  /** The scheduler projects committed agent schedules into daemon background work. */
+  setHeartbeatListener?(
+    listener: (schedule: StoredSchedule, change: "write" | "delete") => void,
+  ): void;
   list(): Promise<StoredSchedule[]>;
   listActive?(): Promise<StoredSchedule[]>;
   get(id: string): Promise<StoredSchedule | null>;

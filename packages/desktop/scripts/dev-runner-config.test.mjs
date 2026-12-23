@@ -14,8 +14,14 @@ describe("desktop dev process ownership", () => {
     const devScript = readFileSync(new URL("./dev.sh", import.meta.url), "utf8");
 
     expect(paseoConfig.scripts.desktop.command).toContain("exec ./packages/desktop/scripts/dev.sh");
-    expect(devScript).toContain('npm --prefix "$DESKTOP_DIR" run build:main');
-    expect(devScript).toContain('exec node "$SCRIPT_DIR/dev-runner.mjs"');
+    // OTTO(dev-runtime): both builds must finish before the runner takes ownership.
+    const commands = devScript.split(/\r?\n/).map((line) => line.replace(/^npm --silent /, "npm "));
+    const runtime = commands.indexOf('npm --prefix "$ROOT_DIR" run build:dev-runtime');
+    const main = commands.indexOf('npm --prefix "$DESKTOP_DIR" run build:main');
+    const runner = commands.indexOf('exec node "$SCRIPT_DIR/dev-runner.mjs"');
+    expect(runtime).toBeGreaterThanOrEqual(0);
+    expect(main).toBeGreaterThan(runtime);
+    expect(runner).toBeGreaterThan(main);
   });
 
   test("keeps Electron in the runner process group", () => {

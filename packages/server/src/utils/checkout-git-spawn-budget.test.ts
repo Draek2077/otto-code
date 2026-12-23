@@ -1,3 +1,4 @@
+// OTTO(integration): exercise the Otto runtime against the current upstream contracts.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -853,7 +854,7 @@ describe("Checkout Git spawn budgets", () => {
     // Remove paseo/worktree.json from worktree 1 to exercise the legacy-worktree default-branch path
     // in getCheckoutIdentity and verify 0 `git remote` spawns.
     const legacyGitDir = git(worktreePaths[0]!, "rev-parse", "--absolute-git-dir").trim();
-    unlinkSync(join(legacyGitDir, "paseo", "worktree.json"));
+    unlinkSync(join(legacyGitDir, "otto", "worktree.json"));
 
     const service = new WorkspaceGitServiceImpl({
       paseoHome,
@@ -918,7 +919,7 @@ describe("Checkout Git spawn budgets", () => {
     }
     // Include one legacy worktree without paseo/worktree.json so reconciliation exercises refs lookup too.
     const legacyRecGitDir = git(worktreePaths[0]!, "rev-parse", "--absolute-git-dir").trim();
-    unlinkSync(join(legacyRecGitDir, "paseo", "worktree.json"));
+    unlinkSync(join(legacyRecGitDir, "otto", "worktree.json"));
 
     const service = new WorkspaceGitServiceImpl({
       paseoHome,

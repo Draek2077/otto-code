@@ -262,7 +262,7 @@ describe("Claude spawn override", () => {
       expect(launchArgs?.includes("--mcp-config")).toBe(false);
       expect(launchArgs?.includes("--await-initialize")).toBe(false);
       await vi.waitFor(() => {
-        expect(stdinText).toContain('"sdkMcpServers":["paseo"]');
+        expect(stdinText).toContain('"sdkMcpServers":["otto"]'); // OTTO(identity)
       });
       expect(stdinText).not.toContain('"mcpServers"');
     } finally {
@@ -389,11 +389,11 @@ describe("Claude spawn override", () => {
       expect(spawnCalls[0]?.args.includes("--mcp-config")).toBe(false);
       expect(spawnCalls[0]?.args.some((arg) => arg.includes("secret-token"))).toBe(false);
       expect(spawnCalls[0]?.initRequest?.mcpServers).toBeDefined();
-      // Second attempt: no --mcp-config, no --await-initialize, no external mcpServers, keeps sdkMcpServers: ["paseo"]
+      // Second attempt keeps the in-process Otto tools without the external MCP flags.
       expect(spawnCalls[1]?.args.includes("--mcp-config")).toBe(false);
       expect(spawnCalls[1]?.args.includes("--await-initialize")).toBe(false);
       expect(spawnCalls[1]?.initRequest?.mcpServers).toBeUndefined();
-      expect(spawnCalls[1]?.initRequest?.sdkMcpServers).toEqual(["paseo"]);
+      expect(spawnCalls[1]?.initRequest?.sdkMcpServers).toEqual(["otto"]);
       expect(events).toContainEqual({
         type: "timeline",
         provider: "claude",

@@ -5028,7 +5028,7 @@ test("createAgent passes native Paseo tools through launch context without inter
   });
 });
 
-test("createAgent and resumeAgent mint zero MCP tokens for native Paseo tools, custom paseo servers, and internal sessions", async () => {
+test("createAgent and resumeAgent mint zero MCP tokens for native tools, custom otto servers, and internal sessions", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
@@ -5150,19 +5150,19 @@ test("createAgent and resumeAgent mint zero MCP tokens for native Paseo tools, c
     expect(manager.getAgentMcpToken(regular.id)).toBeNull();
     expect(mcpTokenRegistry.issuedAgentIds).toEqual([]);
 
-    // User-configured mcpServers.paseo suppresses native Paseo tools and stays intact.
+    // OTTO(identity): a custom override under the reserved server name suppresses native tools.
     const customPaseoServer = { type: "http" as const, url: "http://127.0.0.1:9999/custom-paseo" };
     const withCustomPaseo = await manager.createAgent(
       {
         provider: "claude",
         cwd: workdir,
-        mcpServers: { paseo: customPaseoServer },
+        mcpServers: { otto: customPaseoServer },
       },
       undefined,
       { workspaceId: undefined },
     );
     expect(client.launchContexts[1]?.paseoTools).toBeUndefined();
-    expect(client.configs[1]?.mcpServers).toEqual({ paseo: customPaseoServer });
+    expect(client.configs[1]?.mcpServers).toEqual({ otto: customPaseoServer });
     expect(manager.getAgentMcpToken(withCustomPaseo.id)).toBeNull();
     expect(mcpTokenRegistry.issuedAgentIds).toEqual([]);
 
@@ -5635,7 +5635,7 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
     expect(nativeClient.launchContexts.at(-1)?.paseoTools).toBeUndefined();
     expect(catalogCalls).toEqual([]);
 
-    // Enabling voice mode on MCP provider injects loopback paseo MCP.
+    // Enabling voice mode on the MCP provider injects Otto's loopback server.
     voiceActiveAgents.add(claudeAgent.id);
     await manager.reloadAgentSession(
       claudeAgent.id,
@@ -5644,7 +5644,7 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
     );
     const voiceToken = manager.getAgentMcpToken(claudeAgent.id);
     expect(voiceToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(mcpClient.configs.at(-1)?.mcpServers?.paseo).toEqual({
+    expect(mcpClient.configs.at(-1)?.mcpServers?.otto).toEqual({
       type: "http",
       url: "http://127.0.0.1:6767/_internal/mcp/agents",
       headers: { Authorization: `Bearer ${voiceToken!}` },
@@ -5661,13 +5661,15 @@ test("voice-only delivery injects internal paseo MCP and native voiceOnly catalo
       {
         callerAgentId: opencodeAgent.id,
         paseoToolPolicy: { enabled: false },
+        callerCwd: workdir,
+        callerPurpose: "interactive",
         voiceOnly: true,
       },
     ]);
     expect(nativeClient.launchContexts.at(-1)?.paseoTools).toBe(speakCatalog);
-    expect(nativeClient.configs.at(-1)?.mcpServers?.paseo).toBeUndefined();
+    expect(nativeClient.configs.at(-1)?.mcpServers?.otto).toBeUndefined();
 
-    // Disabling voice mode removes paseo MCP again.
+    // Disabling voice mode removes Otto's loopback server again.
     voiceActiveAgents.delete(claudeAgent.id);
     await manager.reloadAgentSession(claudeAgent.id, { systemPrompt: "normal prompt" });
     expect(mcpClient.configs.at(-1)?.mcpServers).toBeUndefined();
@@ -19689,7 +19691,7 @@ describe("tool policy", () => {
         logger,
       });
       const toolPolicy = {
-        preapproved: [{ kind: "mcp" as const, server: "paseo", tool: "speak" }, bash],
+        preapproved: [{ kind: "mcp" as const, server: "otto", tool: "speak" }, bash],
         unmatched: "deny" as const,
       };
       try {

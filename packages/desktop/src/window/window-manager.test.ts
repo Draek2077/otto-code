@@ -1,3 +1,4 @@
+// OTTO(identity): exercise the registered Otto scheme and trusted renderer origin.
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -166,7 +167,7 @@ describe("window-manager", () => {
       editFlags: { canCut: false },
     } as never;
 
-    it("routes web, custom-scheme, and internal paseo:// links through onOpenLink in main window", () => {
+    it("routes web, custom-scheme, and internal otto:// links through onOpenLink in main window", () => {
       const opened: string[] = [];
       const onOpenLink = (url: string) => opened.push(url);
 
@@ -188,16 +189,16 @@ describe("window-manager", () => {
 
       const internalItems = buildStandardContextMenuItems(
         fakeContents,
-        { ...(baseParams as object), linkURL: "paseo://h/s1/agent/a1" } as never,
+        { ...(baseParams as object), linkURL: "otto://h/s1/agent/a1" } as never,
         { onOpenLink },
       );
-      expect(internalItems[0]?.label).toBe("Open Link in Paseo");
+      expect(internalItems[0]?.label).toBe("Open Link in Otto");
       (internalItems[0]?.click as (() => void) | undefined)?.();
 
       expect(opened).toEqual([
         "https://example.com/",
         "vscode://file/a.ts",
-        "paseo://h/s1/agent/a1",
+        "otto://h/s1/agent/a1",
       ]);
     });
 
@@ -208,7 +209,7 @@ describe("window-manager", () => {
         "javascript:alert(1)",
         "file:///etc/passwd",
         "ms-msdt:/id",
-        "paseo://pair#offer=abc",
+        "otto://pair#offer=abc",
       ]) {
         const items = buildStandardContextMenuItems(
           fakeContents,
@@ -227,7 +228,7 @@ describe("window-manager", () => {
 
       const webviewInternal = buildStandardContextMenuItems(
         fakeContents,
-        { ...(baseParams as object), linkURL: "paseo://h/s1/agent/a1" } as never,
+        { ...(baseParams as object), linkURL: "otto://h/s1/agent/a1" } as never,
         { onOpenLink, httpOnlyLinks: true },
       );
       expect(hasOpenLinkAction(webviewInternal)).toBe(false);

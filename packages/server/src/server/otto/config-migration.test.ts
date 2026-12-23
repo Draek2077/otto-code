@@ -205,7 +205,21 @@ describe("Otto 0.9 speech model selections", () => {
     };
     const home = homeWithConfig(original);
     const before = readFileSync(path.join(home, "config.json"));
-    expect(loadPersistedConfig(home)).toEqual(original);
+    const {
+      features,
+      providers: { openai },
+    } = original;
+    expect(loadPersistedConfig(home)).toEqual({
+      version: 1,
+      providers: { ottoSpeech: openai },
+      features: {
+        dictation: { stt: { ...features.dictation.stt, ...openai } },
+        voiceMode: {
+          stt: { ...features.voiceMode.stt, ...openai },
+          tts: { ...features.voiceMode.tts, ...openai },
+        },
+      },
+    });
     expect(readFileSync(path.join(home, "config.json"))).toEqual(before);
     expect(existsSync(path.join(home, OTTO_CONFIG_FILENAME))).toBe(false);
   });

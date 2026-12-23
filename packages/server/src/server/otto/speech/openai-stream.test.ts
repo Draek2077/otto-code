@@ -71,7 +71,9 @@ it("streams the first bytes before synthesis completes and sends selected voice/
     pino({ level: "silent" }),
   );
   try {
-    const audio = await provider.synthesizeSpeech("A short sentence.");
+    const audio = await provider.synthesizeSpeech("A short sentence.", {
+      signal: new AbortController().signal,
+    });
     const iterator = audio.stream[Symbol.asyncIterator]();
     expect(Buffer.from((await iterator.next()).value)).toEqual(Buffer.from([1, 2]));
     expect(requests).toEqual([

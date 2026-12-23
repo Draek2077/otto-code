@@ -251,7 +251,8 @@ describe("plugin panel SDK boundary", () => {
     expect(
       typeErrors(`
       import { type PluginClientContext, type PluginFilePanelProps, type PluginOpenScreenInput, type PluginScreenProps, type PluginWorkspacePanelProps, type PluginAgentPanelProps, type PluginTab, useTabState } from "@getpaseo/plugin/client";
-            function FilePanel({ params, revision, tab, file, openScreen }: PluginFilePanelProps) {
+      import { z } from "zod";
+      function FilePanel({ params, revision, tab, file, openScreen }: PluginFilePanelProps) {
         const [state, setState] = useTabState(tab, z.object({ view: z.enum(["preview", "source"]) }), { view: "preview" });
         setState({ view: "source" });
         tab.setTitle("Custom file title");
@@ -318,7 +319,8 @@ describe("plugin panel SDK boundary", () => {
         type PluginPanelTargetParams,
         type PluginWorkspacePanelProps,
       } from "@getpaseo/plugin/client";
-            const prSchema = z.object({ prNumber: z.number(), commentId: z.string().optional() });
+      import { z } from "zod";
+      const prSchema = z.object({ prNumber: z.number(), commentId: z.string().optional() });
       function ExternalPrPanel({ params, revision }: PluginWorkspacePanelProps<z.infer<typeof prSchema>>) {
         const pr: number = params.prNumber;
         const comment: string | undefined = params.commentId;
@@ -686,7 +688,8 @@ describe("plugin agent tools SDK boundary", () => {
   it("lets a session hook attach typed tools without exposing their transport", () => {
     expect(
       typeErrors(`
-            import {
+      import { z } from "zod";
+      import {
         defineAgentTool,
         type PluginServerContext,
         type PluginSessionOpenCapabilities,
@@ -955,7 +958,8 @@ describe("plugin subscription SDK boundary", () => {
       import type { PluginClientContext } from "@getpaseo/plugin/client";
       import { useRpc, useSubscription } from "@getpaseo/plugin/client";
       import type { PluginServerContext, PluginSubscriptionContext } from "@getpaseo/plugin/server";
-            const diffWatch = defineSubscription({
+      import { z } from "zod";
+      const diffWatch = defineSubscription({
         name: "diff.watch",
         input: z.object({ a: z.string(), b: z.string() }),
         event: z.object({ path: z.string(), status: z.enum(["added", "modified", "deleted"]) }),
@@ -1969,7 +1973,8 @@ describe("usage source SDK boundary", () => {
   it("accepts UsageSourceRegistration with and without optional locatorEnvKeys", () => {
     expect(
       typeErrors(`
-            import type { PluginServerContext } from "@getpaseo/plugin/server";
+      import { z } from "zod";
+      import type { PluginServerContext } from "@getpaseo/plugin/server";
       import type { UsageSourceRegistration } from "@getpaseo/plugin/server/usage";
 
       export default function contribute(server: PluginServerContext) {

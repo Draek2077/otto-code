@@ -78,11 +78,6 @@ function spawnExternalCli(
         stdout: stdout.trim().slice(0, 500),
         stderr: stderr.trim().slice(0, 500),
       });
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // Ignore kill failures if the process already exited.
-      }
       killTimer = setTimeout(() => {
         try {
           child.kill("SIGKILL");
@@ -91,6 +86,14 @@ function spawnExternalCli(
         }
       }, EXTERNAL_CLI_KILL_GRACE_MS);
       killTimer.unref?.();
+      try {
+        child.kill("SIGTERM");
+      } catch {
+        // Ignore kill failures if the process already exited.
+      }
+      // OTTO(dev-shutdown): inherited pipe handles must not keep the desktop alive on timeout.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       reject(new Error(`CLI command timed out after ${timeoutMs}ms: ${args.join(" ")}`));
     }, timeoutMs);
 

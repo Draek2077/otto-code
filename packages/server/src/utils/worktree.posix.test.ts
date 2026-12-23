@@ -1,3 +1,4 @@
+// OTTO(integration): exercise the Otto runtime against the current upstream contracts.
 // POSIX-only: git worktree and teardown shell fixtures
 /* eslint-disable max-nested-callbacks */
 import { validateWorktreePath } from "./worktree-path.js";
@@ -1820,16 +1821,16 @@ describe.skipIf(isPlatform("win32"))("worktree POSIX-only", () => {
       // worktree, so the copied marker must not prove ownership.
       const fakeDir = join(tempDir, "fake-worktree");
       const fakeAdmin = join(tempDir, "fake-admin");
-      mkdirSync(join(fakeAdmin, "paseo"), { recursive: true });
+      mkdirSync(join(fakeAdmin, "otto"), { recursive: true });
       mkdirSync(fakeDir, { recursive: true });
-      writeFileSync(join(fakeAdmin, "paseo", "worktree.json"), JSON.stringify(metadata));
+      writeFileSync(join(fakeAdmin, "otto", "worktree.json"), JSON.stringify(metadata));
       writeFileSync(join(fakeDir, ".git"), `gitdir: ${fakeAdmin}\n`);
 
       const ownership = await isPaseoOwnedWorktreeCwd(fakeDir, { paseoHome });
       expect(ownership.allowed).toBe(false);
       await expect(
         deletePaseoWorktree({ cwd: repoDir, worktreePath: fakeDir, paseoHome }),
-      ).rejects.toThrow("Refusing to delete non-Paseo worktree");
+      ).rejects.toThrow("Refusing to delete non-Otto worktree");
       expect(existsSync(fakeDir)).toBe(true);
     });
   });
@@ -2214,7 +2215,7 @@ describe.skipIf(isPlatform("win32"))("async worktree metadata", () => {
 
   it("rejects oversized metadata and named pipes without reading them whole", async () => {
     const root = mkdtempSync(join(tmpdir(), "worktree-metadata-admission-"));
-    mkdirSync(join(root, ".git", "paseo"), { recursive: true });
+    mkdirSync(join(root, ".git", "otto"), { recursive: true });
     try {
       const path = await getPaseoWorktreeMetadataPath(root);
       writeFileSync(path, JSON.stringify({ version: 1, baseRefName: "x".repeat(64 * 1024) }));

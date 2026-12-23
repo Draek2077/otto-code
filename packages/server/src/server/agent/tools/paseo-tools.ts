@@ -4165,7 +4165,9 @@ function createToolCatalog(
     {
       title: "List agent profiles",
       description:
-        "List active Team Profiles or the host roster. Filter by any role. Pass profileId with its provider/model to create_agent.",
+        "List active Team Profiles or the host roster. Filter by any role. Pass profileId with its provider/model to create_agent. " +
+        "To apply a profile manually, copy its `provider`, `model`, `modeId`, `thinkingOptionId`, `systemPrompt`, and `options` into create_agent. " +
+        "Combine provider/model and place the other fields under settings, mapping options to settings.features. Omit absent fields.",
       inputSchema: {
         roles: z.array(z.string()).optional(), // OTTO(agent-teams)
         cwd: z
@@ -4512,7 +4514,9 @@ function createToolCatalog(
         isPaseoToolEnabled(options.paseoToolPolicy, name),
       );
     registerWidgetsTools({ registerTool: registerOttoTool }); // OTTO(widgets): common provider tool catalog.
-    registerSuggestedTaskTools(registerOttoTool, agentManager, callerAgentId); // OTTO(suggested-tasks)
+    // OTTO(suggested-tasks): OpenCode requests the agent manifest before a session is bound.
+    if (scope === "agent")
+      registerSuggestedTaskTools(registerOttoTool, agentManager, callerAgentId);
     // OTTO(workflows): normal catalogs only; reserve first, recheck live authority on every invocation.
     if (toolsConfig.groups.schedules)
       registerScheduleTools(

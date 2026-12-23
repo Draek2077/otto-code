@@ -28,10 +28,6 @@ import {
 import { WATCHER_LIVENESS_CANARY_TIMEOUT_MS } from "./watcher-liveness-canary.js";
 import type { FileChange, FileObserver, SubscribeToFileChanges } from "./file-observer/index.js";
 
-function createLogger(): pino.Logger {
-  return pino({ level: "warn" });
-}
-
 function createFacts(cwd: string): CheckoutSnapshotFacts {
   return {
     isGit: true,
@@ -276,7 +272,16 @@ test("recursive observation updates tracked state and prunes ignored storms", as
     }
     throw new Error(`Unexpected Git command: ${args.join(" ")}`);
   });
-  const logger = createLogger();
+  // OTTO(test): capture actual Pino warnings, including child loggers, for readiness diagnostics.
+  const warnings: string[] = [];
+  const logger = pino(
+    { level: "warn" },
+    {
+      write(line) {
+        warnings.push(line);
+      },
+    },
+  );
   const service = new WorkspaceGitServiceImpl({
     logger,
     paseoHome: path.join(tempDir, "paseo-home"),
@@ -316,7 +321,7 @@ test("recursive observation updates tracked state and prunes ignored storms", as
             service: service.getMetrics(),
             watcherStartCount,
             events: deliveredEvents.slice(-20),
-            warnings: vi.mocked(logger.warn).mock.calls,
+            warnings: warnings.slice(-20),
           },
           (_key, value) =>
             value instanceof Error
@@ -1295,7 +1300,7 @@ test("a plain remote publishes no separate reference repository", async () => {
 });
 
 test("a remote on no forge publishes no web location", async () => {
-  const repo = createCheckoutWithOrigin("git@bitbucket.org:acme/repo.git");
+  const repo = createCheckoutWithOrigin("git@git.example.invalid:acme/repo.git");
 
   const { snapshot } = await snapshotOf(repo, { resolveSshHostname: async () => null });
 

@@ -22,7 +22,8 @@ describe("buildWaitResult", () => {
       expect.objectContaining({
         code: "AGENT_NOT_FOUND",
         message: "Agent not found: does-not-exist",
-        details: "Use `paseo ls` to list available agents",
+        // OTTO(identity)
+        details: "Use `otto ls` to list available agents",
       }),
     );
   });

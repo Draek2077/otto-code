@@ -217,22 +217,30 @@ function install(root, PATH = `${bin}${path.delimiter}${process.env.PATH}`) {
   });
 }
 
-test("a patch that changed since it was applied removes the package for a clean reinstall", () => {
+// OTTO(upgrade): a rejected patch must leave the previous patch and local files intact for review.
+test("a changed patch fails without removing the installed package or local changes", () => {
   const { root, packageDir } = createCheckout();
   try {
     writePatch(root, 1, 2);
     assert.equal(install(root).status, 0);
-    assert.equal(
-      readFileSync(path.join(packageDir, "index.js"), "utf8"),
-      "export const value = 2;\n",
-    );
+    const installed = path.join(packageDir, "index.js");
+    const local = path.join(packageDir, "local.js");
+    assert.equal(readFileSync(installed, "utf8"), "export const value = 2;\n");
+    writeFileSync(local, "export const local = true;\n");
 
     writePatch(root, 1, 3);
     const result = install(root);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /Run npm install again/);
-    assert.equal(existsSync(packageDir), false);
+    assert.ok(
+      result.stderr.includes(`could not apply the current patch to node_modules/${packageName}`),
+    );
+    assert.match(
+      result.stderr,
+      /Check the installed version and any local changes before reinstalling/,
+    );
+    assert.equal(readFileSync(installed, "utf8"), "export const value = 2;\n");
+    assert.equal(readFileSync(local, "utf8"), "export const local = true;\n");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -260,7 +268,11 @@ test("a missing patch-package fails the install and leaves the package in place"
     const result = install(root, root);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /failed to spawn/);
+    // OTTO(upgrade): on Windows the shell starts and reports the missing command itself.
+    assert.match(
+      result.stderr,
+      process.platform === "win32" ? /patch-package\.cmd/ : /failed to spawn/,
+    );
     assert.equal(existsSync(packageDir), true);
   } finally {
     rmSync(root, { recursive: true, force: true });

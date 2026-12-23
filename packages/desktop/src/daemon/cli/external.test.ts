@@ -74,12 +74,20 @@ describe("external CLI", () => {
         runExternalCliJsonCommand(["daemon", "stop", "--host", "127.0.0.1:6788", "--json"], {
           timeoutMs: 10000,
         }),
-      ).rejects.toThrow("shutdown request did not complete");
-      await vi.advanceTimersByTimeAsync(10000);
+      ).rejects.toThrow(
+        "CLI command timed out after 10000ms: daemon stop --host 127.0.0.1:6788 --json",
+      );
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(child.kill).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       await result;
       expect(child.kill).toHaveBeenCalledTimes(1);
+      expect(child.kill).toHaveBeenCalledWith("SIGTERM");
       expect(child.stdout.destroyed).toBe(true);
       expect(child.stderr.destroyed).toBe(true);
+      child.emit("close", 0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(child.kill).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
@@ -118,14 +126,11 @@ describe("external CLI", () => {
     vi.useFakeTimers();
     try {
       const kill = vi.fn();
-      const child = new EventEmitter() as EventEmitter & {
-        stdout: EventEmitter;
-        stderr: EventEmitter;
-        kill: typeof kill;
-      };
-      child.stdout = new EventEmitter();
-      child.stderr = new EventEmitter();
-      child.kill = kill;
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        kill,
+      });
       mocks.spawnProcess.mockReturnValueOnce(child);
 
       const pending = runExternalCliJsonCommand(["daemon", "status", "--json"]);

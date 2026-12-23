@@ -626,9 +626,11 @@ function warnInactiveSpeechKeys(
 
 export function loadPersistedConfig(paseoHome: string, logger?: LoggerLike): PersistedConfig {
   const log = getLogger(logger);
-  // OTTO(config-migration): keep an untouched copy of an earlier Otto home first.
-  ensureOttoHomeSnapshot(paseoHome);
   const configPath = getConfigPath(paseoHome);
+  // OTTO(config-migration): the backup is the first reader. Restore owner access
+  // before copying, and preserve the original bytes before initializing or migrating.
+  ensurePrivateFile(configPath);
+  ensureOttoHomeSnapshot(paseoHome);
 
   if (!existsSync(configPath)) {
     try {
@@ -645,7 +647,6 @@ export function loadPersistedConfig(paseoHome: string, logger?: LoggerLike): Per
 
   let raw: string;
   try {
-    ensurePrivateFile(configPath);
     raw = readFileSync(configPath, "utf-8");
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -667,8 +668,8 @@ export async function loadPersistedConfigAsync(
   const log = getLogger(logger);
   const configPath = getConfigPath(paseoHome);
   let raw: string;
-  ensureOttoHomeSnapshot(paseoHome); // OTTO(config-migration): preserve the original before splitting.
   await ensurePrivateFileAsync(configPath);
+  ensureOttoHomeSnapshot(paseoHome); // OTTO(config-migration): copy after owner access is restored.
   try {
     raw = await readFile(configPath, "utf-8");
   } catch (error) {

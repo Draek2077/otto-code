@@ -99,6 +99,10 @@ export class ScheduleRegistry implements ScheduleStorePort {
   private refreshedAt = -Infinity;
   private refreshing: Promise<void> | null = null;
   private publicationVersion = 0;
+  private heartbeatListener?: (schedule: StoredSchedule, change: "write" | "delete") => void;
+  setHeartbeatListener(listener: (schedule: StoredSchedule, change: "write" | "delete") => void) {
+    this.heartbeatListener = listener;
+  }
   private queues = new Map<string, Promise<unknown>>();
   constructor(readonly ports: ScheduleRegistryPorts) {}
   private async serial<T>(key: string, operation: () => Promise<T>): Promise<T> {
@@ -514,6 +518,15 @@ export class ScheduleRegistry implements ScheduleStorePort {
     this.index.set(schedule.id, [...rows, { origin, schedule, revision }]);
     if (previous?.revision !== revision) {
       this.publicationVersion++;
+      const oldTarget = previous?.schedule.target;
+      if (
+        previous &&
+        oldTarget?.type === "agent" &&
+        (schedule.target.type !== "agent" || oldTarget.agentId !== schedule.target.agentId)
+      ) {
+        this.heartbeatListener?.(previous.schedule, "delete");
+      }
+      this.heartbeatListener?.(schedule, "write");
       this.ports.changed?.(origin.scope);
     }
   }
@@ -691,12 +704,17 @@ export class ScheduleRegistry implements ScheduleStorePort {
       nameTargetIdentityKey(record.name, record.target) === identity
     );
   }
-  async delete(id: string, mutation?: ScheduleMutation): Promise<void> {
+  async delete(
+    id: string,
+    guard?: ScheduleMutation | ((schedule: StoredSchedule | null) => void),
+  ): Promise<void> {
     await this.serial(id, async () => {
+      const mutation = typeof guard === "function" ? undefined : guard;
       const found = await this.locate(id, mutation, true);
-      if (!found) return;
-      const current = await this.read(found.origin, id);
-      if (!current) return;
+      const current = found ? await this.read(found.origin, id) : null;
+      // Heartbeat Stop checks that the same active schedule still owns its token.
+      if (typeof guard === "function") guard(current?.schedule ?? null);
+      if (!found || !current) return;
       assertScheduleMutation(current.schedule, mutation);
       if (
         this.ports.executionHeld?.(id) ||
@@ -709,6 +727,7 @@ export class ScheduleRegistry implements ScheduleStorePort {
       await retireScheduleFile(this.file(found.origin, id), scheduleDigest(current.bytes));
       this.index.delete(id);
       this.publicationVersion++;
+      this.heartbeatListener?.(current.schedule, "delete");
       this.ports.changed?.(found.origin.scope);
     });
   }

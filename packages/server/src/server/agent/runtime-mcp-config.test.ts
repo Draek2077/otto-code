@@ -53,11 +53,11 @@ describe("withRuntimePaseoMcpServer", () => {
     expect(hasInternalPaseoMcpServer(result)).toBe(false);
   });
 
-  test("strips internal paseo MCP servers with or without query params and bearer headers", () => {
+  test("strips internal Otto MCP servers with or without query params and bearer headers", () => {
     const strippedNew = stripInternalPaseoMcpServer({
       ...BASE_CONFIG,
       mcpServers: {
-        paseo: {
+        otto: {
           type: "http",
           url: "http://127.0.0.1:6767/_internal/mcp/agents",
           headers: { Authorization: "Bearer secret-agent-token" },
@@ -75,7 +75,7 @@ describe("withRuntimePaseoMcpServer", () => {
     const strippedLegacy = stripInternalPaseoMcpServer({
       ...BASE_CONFIG,
       mcpServers: {
-        paseo: {
+        otto: {
           type: "http",
           url: "http://127.0.0.1:6767/mcp/agents?callerAgentId=agent-1",
           headers: { Authorization: "Bearer legacy-token" },

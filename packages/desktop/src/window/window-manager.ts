@@ -1,3 +1,4 @@
+import { OTTO_PRODUCT_NAME } from "@getpaseo/protocol/otto/identity"; // OTTO(identity)
 import {
   app,
   BrowserWindow,
@@ -328,7 +329,7 @@ export interface StandardContextMenuOptions {
 
 function getContextMenuOpenLinkLabel(kind: "web" | "external-protocol" | "internal"): string {
   if (kind === "internal") {
-    return "Open Link in Paseo";
+    return `Open Link in ${OTTO_PRODUCT_NAME}`;
   }
   if (kind === "external-protocol") {
     return "Open Link in External App";

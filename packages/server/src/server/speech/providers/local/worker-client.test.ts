@@ -401,7 +401,7 @@ describe("LocalSpeechWorkerClient", () => {
       const pending = client.synthesizeSpeech("hello");
       Object.defineProperty(process, "platform", { value: platform });
       workers[0].emit("close", null, "SIGKILL");
-      await expect(pending).rejects.toThrow("Check " + logs + " for Paseo Voice crash details.");
+      await expect(pending).rejects.toThrow("Check " + logs + " for Otto Voice crash details.");
     } finally {
       Object.defineProperty(process, "platform", { value: original });
       client.shutdown();

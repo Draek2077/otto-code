@@ -17,7 +17,7 @@ import { ScheduleNativeOwner } from "./native-owner.js";
 import { stampScheduleRun } from "./lifecycle.js";
 import { ScheduleError } from "./files.js";
 
-async function fixture() {
+async function fixture({ start = true } = {}) {
   const f = await workflowFixture();
   const logger = createTestLogger();
   const agentStorage = new AgentStorage(path.join(f.home, "agents"), logger);
@@ -104,6 +104,7 @@ async function fixture() {
       };
     },
   });
+  if (start) await scheduler.start();
   const create = async (
     target: ScheduleTarget = { type: "agent", agentId: agent.id },
     legacy = false,
@@ -476,7 +477,7 @@ test("an unconfirmed native attempt fences its Schedule across new run ids, edit
   }
 });
 test("restart pauses an old unaudited native attempt without inventing its historical target", async () => {
-  const f = await fixture();
+  const f = await fixture({ start: false });
   try {
     const schedule = await f.create(undefined, true);
     await writeFile(

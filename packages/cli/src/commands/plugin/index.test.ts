@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { OTTO_DAEMON_PID_FILENAME } from "@getpaseo/protocol/otto/identity"; // OTTO(identity)
 import { readPersistedConfig } from "@getpaseo/server/configuration";
 
 const daemonTarget = { kind: "endpoint" as const, host: "example.test:12345" };
@@ -482,7 +483,7 @@ describe("plugin require and unrequire commands", () => {
         }),
       );
       await writeFile(
-        path.join(home, "paseo.pid"),
+        path.join(home, OTTO_DAEMON_PID_FILENAME),
         JSON.stringify({
           pid: process.pid,
           startedAt: new Date().toISOString(),

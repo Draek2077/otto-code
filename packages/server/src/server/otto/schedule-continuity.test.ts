@@ -17,8 +17,9 @@ async function fixture() {
     cleanup: "manual",
   });
   roots.push(dir);
-  const store = new ScheduleStore(dir, pino({ level: "silent" }));
-  const schedule = await store.create({
+  const logger = pino({ level: "silent" });
+  const seed = new ScheduleStore(dir, logger);
+  const schedule = await seed.create({
     name: "existing Otto schedule",
     prompt: "Review",
     cadence: { type: "every", everyMs: 60000 },
@@ -33,7 +34,12 @@ async function fixture() {
     maxRuns: null,
     runs: [],
   });
-  return { store, schedule, file: path.join(dir, `${schedule.id}.json`) };
+  // An upgrade starts a fresh store, which snapshots the legacy files at first access.
+  return {
+    store: new ScheduleStore(dir, logger),
+    schedule,
+    file: path.join(dir, `${schedule.id}.json`),
+  };
 }
 it("preserves Otto schedule and run metadata on a supported schedule rewrite", async () => {
   const { store, schedule, file } = await fixture();
@@ -86,6 +92,7 @@ it.each([
     const raw = JSON.stringify({ ...schedule, target: { type: "new-agent", config } });
     await writeFile(file, raw);
     expect(await store.list()).toEqual([]);
+    expect(await store.listActive()).toEqual([]);
     await expect(store.get(schedule.id)).rejects.toThrow("awaiting restoration");
     expect(await readFile(file, "utf8")).toBe(raw);
   },
@@ -100,6 +107,28 @@ it("leaves dormant workflow schedules byte-identical", async () => {
   expect(await store.list()).toEqual([]);
   await expect(store.get(schedule.id)).rejects.toThrow("explicitly select its saved target");
   expect(await readFile(file, "utf8")).toBe(raw);
+});
+
+it("refuses to overwrite a dormant policy added after the schedule was cached", async () => {
+  const { store, schedule, file } = await fixture();
+  expect(await store.get(schedule.id)).toEqual(schedule);
+  const changed = JSON.parse(await readFile(file, "utf8"));
+  changed.target.config.networkAccess = false;
+  const raw = JSON.stringify(changed);
+  await writeFile(file, raw);
+  await expect(store.update(schedule.id, (row) => ({ ...row, name: "Renamed" }))).rejects.toThrow(
+    "networkAccess",
+  );
+  expect(await readFile(file, "utf8")).toBe(raw);
+});
+
+it("forgets a dormant schedule's recovery message after explicit deletion", async () => {
+  const { store, schedule, file } = await fixture();
+  await writeFile(file, JSON.stringify({ ...schedule, target: { type: "workflow" } }));
+  await expect(store.get(schedule.id)).rejects.toThrow("explicitly select its saved target");
+  await store.delete(schedule.id);
+  expect(await store.get(schedule.id)).toBeNull();
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it.each(["agentProfile", "personality"] as const)(

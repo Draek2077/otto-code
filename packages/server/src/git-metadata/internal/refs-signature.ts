@@ -111,14 +111,17 @@ async function walkLooseRefsDir(input: {
     return "unsignable";
   }
 
+  // OTTO(git-fetch): avoid hundreds of redundant stats before linked worktrees
+  // can join the same uncached for-each-ref. An active lock still takes precedence.
+  if (dirents.some((entry) => entry.name.endsWith(".lock"))) return "unsignable";
+  if (state.fileCount + dirents.length > MAX_LOOSE_REF_FILES) {
+    const files = dirents.filter((entry) => entry.isFile() || entry.isSymbolicLink());
+    if (state.fileCount + files.length > MAX_LOOSE_REF_FILES) return "too_many_loose_refs";
+  }
   state.entries.push(`${relPrefix}\0dir`);
   dirents.sort((a, b) => compareCodeUnits(a.name, b.name));
 
   for (const dirent of dirents) {
-    if (dirent.name.endsWith(".lock")) {
-      // Active ref update lock in progress; fail closed so half-written ref state is never cached.
-      return "unsignable";
-    }
     const fullPath = join(dirPath, dirent.name);
     const relPath = `${relPrefix}/${dirent.name}`;
 
