@@ -6,20 +6,22 @@ const STRESS_ROUNDS = 4;
 // React Native Web's document-level pointer listener can retain its last target.
 const MAX_TRANSIENT_DETACHED_PANES = 2;
 
+// OTTO(settings): rotate through device and host destinations as presented in Otto.
 const SETTINGS_DESTINATIONS = [
   "General",
   "Hosts",
   "Appearance",
   "Sidebar",
   "Chat & panes",
+  "Browser",
   "Shortcuts",
   "Notifications",
   "About",
   "Providers",
-  "Tools & prompts",
+  "Tools",
   "Projects",
   "Workspaces",
-  "Voice",
+  "Agents",
   "Usage",
   "Terminals",
   "Plugins",
@@ -54,57 +56,63 @@ async function rotateSettings(page) {
 
   for (const title of SETTINGS_DESTINATIONS) {
     await openSettingsDestination(page, title);
+    // OTTO(speech): the provider page lives under the host's Speech settings.
+    if (title === "Agents") {
+      await page.getByTestId("settings-feature-speech").getByRole("button").click();
+      await page.getByTestId("speech-provider-setup").getByRole("button").click();
+      await page.getByTestId("voice-settings").waitFor({ state: "visible" });
+    }
   }
 
   await page.locator('[data-testid="settings-back-to-workspace"]:visible').click();
   await page.waitForFunction(() => !location.pathname.startsWith("/settings"));
 }
 
-async function countDetachedSettingsPanes(session) {
-  const objectGroup = "settings-retention-check";
-  try {
-    const prototype = await session.send("Runtime.evaluate", {
-      expression: "HTMLDivElement.prototype",
-      objectGroup,
+// OTTO(settings): track each pane as it mounts without keeping it alive.
+// Enumerating every div on the Chromium heap can stall the renderer for minutes.
+async function trackSettingsPanes(page) {
+  return page.evaluateHandle((testId) => {
+    const selector = '[data-testid="' + testId + '"]';
+    const seen = new WeakSet();
+    const refs = [];
+    const remember = (node) => {
+      if (seen.has(node)) return;
+      seen.add(node);
+      refs.push(new WeakRef(node));
+    };
+    const visit = (root) => {
+      if (!(root instanceof Element)) return;
+      if (root.matches(selector)) remember(root);
+      root.querySelectorAll(selector).forEach(remember);
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach(visit);
+        if (record.type === "attributes" && record.target.matches(selector))
+          remember(record.target);
+      }
     });
-    const prototypeObjectId = prototype.result.objectId;
-    assert(prototypeObjectId, "CDP did not return HTMLDivElement.prototype");
-
-    const objects = await session.send("Runtime.queryObjects", {
-      prototypeObjectId,
-      objectGroup,
+    visit(document.documentElement);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["data-testid"],
     });
-    const objectsId = objects.objects.objectId;
-    assert(objectsId, "CDP did not return HTMLDivElement instances");
-
-    const count = await session.send("Runtime.callFunctionOn", {
-      objectId: objectsId,
-      functionDeclaration: `function () {
-        return Array.prototype.reduce.call(this, (total, node) => {
-          const isDetachedSettingsPane =
-            node instanceof HTMLDivElement &&
-            !node.isConnected &&
-            node.getAttribute("data-testid") === ${JSON.stringify(SETTINGS_PANE_TEST_ID)};
-          return total + (isDetachedSettingsPane ? 1 : 0);
-        }, 0);
-      }`,
-      returnByValue: true,
-    });
-    assert(
-      typeof count.result.value === "number",
-      "CDP did not return a detached Settings pane count",
-    );
-    return count.result.value;
-  } finally {
-    await session.send("Runtime.releaseObjectGroup", { objectGroup }).catch(() => undefined);
-  }
+    return {
+      stop: () => observer.disconnect(),
+      count: () => {
+        if (!refs.length) throw new Error("No Settings detail panes were observed");
+        return refs.filter((ref) => ref.deref()?.isConnected === false).length;
+      },
+    };
+  }, SETTINGS_PANE_TEST_ID);
 }
 
-async function collectDetachedSettingsPanes(session) {
+async function collectDetachedSettingsPanes(session, tracker) {
   let detachedPanes = Number.POSITIVE_INFINITY;
   for (let attempt = 0; attempt < GC_ATTEMPTS; attempt += 1) {
     await session.send("HeapProfiler.collectGarbage");
-    detachedPanes = await countDetachedSettingsPanes(session);
+    detachedPanes = await tracker.evaluate((panes) => panes.count());
     if (detachedPanes === 0) return 0;
   }
   return detachedPanes;
@@ -126,17 +134,24 @@ async function captureHeapSnapshot(session, outputPath) {
 
 export async function runSettingsMemoryRegression(page) {
   const session = await page.context().newCDPSession(page);
-  await session.send("HeapProfiler.enable");
-
-  await rotateSettings(page);
-  const detachedAfterWarmRound = await collectDetachedSettingsPanes(session);
-
-  for (let round = 0; round < STRESS_ROUNDS; round += 1) {
+  const tracker = await trackSettingsPanes(page);
+  let detachedAfterWarmRound;
+  let detachedAfterStress;
+  try {
+    await session.send("HeapProfiler.enable");
     await rotateSettings(page);
-  }
-  const detachedAfterStress = await collectDetachedSettingsPanes(session);
-  if (process.env.PASEO_DESKTOP_SETTINGS_HEAP_SNAPSHOT) {
-    await captureHeapSnapshot(session, process.env.PASEO_DESKTOP_SETTINGS_HEAP_SNAPSHOT);
+    detachedAfterWarmRound = await collectDetachedSettingsPanes(session, tracker);
+    for (let round = 0; round < STRESS_ROUNDS; round += 1) {
+      await rotateSettings(page);
+    }
+    detachedAfterStress = await collectDetachedSettingsPanes(session, tracker);
+    if (process.env.PASEO_DESKTOP_SETTINGS_HEAP_SNAPSHOT) {
+      await captureHeapSnapshot(session, process.env.PASEO_DESKTOP_SETTINGS_HEAP_SNAPSHOT);
+    }
+  } finally {
+    await tracker.evaluate((panes) => panes.stop());
+    await tracker.dispose();
+    await session.detach();
   }
 
   assert(

@@ -645,10 +645,11 @@ async function acceptNextDialog(inspect, label) {
 }
 
 async function openBrowserProfileSettings(page) {
+  // OTTO(browser): device browser profiles have a dedicated settings destination.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
     .locator('[data-testid="settings-sidebar"]:visible')
-    .getByRole("button", { name: "Chat & panes", exact: true })
+    .getByRole("button", { name: "Browser", exact: true })
     .click();
   await expect(page.getByTestId("settings-browser-profile-row-default")).toBeVisible();
 }

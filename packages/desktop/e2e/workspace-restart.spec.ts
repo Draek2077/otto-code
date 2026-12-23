@@ -9,7 +9,10 @@ import { seedWorkspace } from "../../app/e2e/support/helpers/seed-client";
 import { openAgentRoute, seedMockAgentWorkspace } from "../../app/e2e/support/helpers/mock-agent";
 import { scrollAgentChatToBottom } from "../../app/e2e/support/helpers/agent-bottom-anchor";
 import { getServerId } from "../../app/e2e/support/helpers/server-id";
-import { waitForWorkspaceTabsVisible } from "../../app/e2e/support/helpers/workspace-tabs";
+import {
+  waitForWorkspaceTabsVisible,
+  WORKSPACE_TAB_STRIP,
+} from "../../app/e2e/support/helpers/workspace-tabs";
 import {
   expectWorkspaceHeader,
   switchWorkspaceViaSidebar,
@@ -181,6 +184,15 @@ test("scrolled chat does not exclude the workspace titlebar from dragging", asyn
     await openAgentRoute(page, agent);
     const chat = page.getByTestId("agent-chat-scroll");
     await expect(chat).toBeVisible();
+
+    // OTTO(workspace-tabs): this geometry check needs a tab row above the chat.
+    // Use the real orientation control when a fresh profile starts with the rail.
+    const main = page.getByTestId("workspace-pane-main").filter({ visible: true }).first();
+    await expect(main.getByTestId(WORKSPACE_TAB_STRIP)).toBeVisible();
+    if (await main.getByTestId("workspace-tabs-rail").isVisible()) {
+      await main.getByTestId("workspace-tab-orientation-toggle").click();
+    }
+    await expect(main.getByTestId("workspace-tabs-row")).toBeVisible();
 
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });

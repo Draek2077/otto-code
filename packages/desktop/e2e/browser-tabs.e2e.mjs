@@ -15,6 +15,7 @@ import { experimental_createMCPClient } from "ai";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium } from "playwright";
 import { expect } from "@playwright/test";
+import { ottoBuiltinPlugins } from "../../server/src/server/otto/builtin-plugins.ts"; // OTTO(plugins)
 import { hideDeveloperToasts } from "../../app/e2e/support/developer-ui.mjs";
 import { startStaticWebServer } from "../../app/e2e/support/static-web-server.mjs";
 import { resolveDevElectronArgs } from "../scripts/dev-runner-args.mjs";
@@ -250,6 +251,27 @@ async function waitForDesktopStatus(page) {
   );
 }
 
+// OTTO(workspace-tabs): the Electron drag scenarios exercise horizontal tab
+// geometry. Set only this fresh test profile, including both local fixture hosts.
+async function prepareBrowserFixture(page, localServerId) {
+  await page.evaluate(
+    ({ serverId, builtins }) => {
+      const settings = JSON.parse(localStorage.getItem("@otto:app-settings") ?? "{}");
+      settings.defaultTabOrientation = "horizontal";
+      localStorage.setItem("@otto:app-settings", JSON.stringify(settings));
+      // Match the browser fixtures. The directory plugin still requires its
+      // own interactive consent, and a restart must reuse that decision.
+      const approved = Object.fromEntries(builtins.map((id) => [id, "approved"]));
+      localStorage.setItem(
+        "@otto:plugin-execution-approvals",
+        JSON.stringify({ [serverId]: approved, "plugin-links-remote": approved }),
+      );
+    },
+    { serverId: localServerId, builtins: ottoBuiltinPlugins },
+  );
+  await page.reload();
+}
+
 async function settleDesktopStartup(page, { approveSeededPlugin = false } = {}) {
   // The plugin-links regression adds a second host with the same workspace IDs.
   await expect(
@@ -440,6 +462,14 @@ function mcpPayload(result, command) {
 }
 
 async function callBrowserTool(client, name, args = {}) {
+  // OTTO(browser-host): these gestures and guest assertions require the real
+  // Electron window. An untargeted tab now belongs to the daemon.
+  if (name === "browser_new_tab" && !args.browserHostId) {
+    const desktops = await desktopBrowserHosts(client);
+    assert(desktops.length === 1, "Expected exactly one Electron browser host");
+    const [desktop] = desktops;
+    args = { ...args, browserHostId: desktop.browserHostId };
+  }
   return mcpPayload(await client.callTool({ name, args }), name);
 }
 
@@ -488,6 +518,15 @@ async function listBrowserHosts(client) {
   return reply.structuredContent.browserHosts;
 }
 
+// OTTO(browser-host): broker IDs are opaque and change across test runs.
+function isDaemonBrowser(host) {
+  return host.label.startsWith("Otto Host Browser · ");
+}
+
+async function desktopBrowserHosts(client) {
+  return (await listBrowserHosts(client)).filter((host) => !isDaemonBrowser(host));
+}
+
 async function expectBrowserHostNameInCommandCenter(page, name) {
   await page.getByTestId("sidebar-search").click();
   const search = page.getByTestId("command-center-input");
@@ -501,25 +540,33 @@ async function expectBrowserHostNameInCommandCenter(page, name) {
 
 async function verifyBrowserHostRouting({ page, client, targetUrl, workspaceKey }) {
   await openBrowserWorkspace(page, workspaceKey);
-  await expect.poll(async () => (await listBrowserHosts(client)).length).toBe(1);
-  const [firstHost] = await listBrowserHosts(client);
+  await expect.poll(async () => (await desktopBrowserHosts(client)).length).toBe(1);
+  const [firstHost] = await desktopBrowserHosts(client);
+  const daemonHost = (await listBrowserHosts(client)).find(isDaemonBrowser);
+  assert(daemonHost?.canOpenTabs, "Otto's host browser is missing");
   await expectBrowserHostNameInCommandCenter(page, firstHost.label);
   const secondWindow = await openSecondDesktopWindow(page);
 
   try {
     await openBrowserWorkspace(secondWindow, workspaceKey);
-    await expect.poll(async () => (await listBrowserHosts(client)).length).toBe(2);
-    const secondHost = (await listBrowserHosts(client)).find(
+    await expect.poll(async () => (await desktopBrowserHosts(client)).length).toBe(2);
+    const secondHost = (await desktopBrowserHosts(client)).find(
       (host) => host.browserHostId !== firstHost.browserHostId,
     );
     assert(secondHost?.label && secondHost.label !== firstHost.label, "Windows share a host label");
     await expectBrowserHostNameInCommandCenter(secondWindow, secondHost.label);
 
-    const ambiguous = await client.callTool({ name: "browser_new_tab", args: { url: targetUrl } });
-    expect(ambiguous.structuredContent).toMatchObject({
-      ok: false,
-      error: { code: "browser_host_ambiguous", browserHosts: [firstHost, secondHost] },
-    });
+    // OTTO(browser-host): even with two windows, a request without a target
+    // belongs to the daemon. Neither Electron window should receive its tab.
+    const hosted = mcpPayload(
+      await client.callTool({ name: "browser_new_tab", args: { url: targetUrl } }),
+      "browser_new_tab",
+    );
+    expect(hosted.browserHost).toEqual(daemonHost);
+    const tabId = `workspace-tab-browser_${hosted.browserId}`;
+    await expect(page.getByTestId(tabId)).toHaveCount(0);
+    await expect(secondWindow.getByTestId(tabId)).toHaveCount(0);
+    await callBrowserTool(client, "browser_close_tab", { browserId: hosted.browserId });
     expect((await callBrowserTool(client, "browser_list_tabs")).tabs).toEqual([]);
 
     const { browserId, browserHost } = await callBrowserTool(client, "browser_new_tab", {
@@ -539,7 +586,8 @@ async function verifyBrowserHostRouting({ page, client, targetUrl, workspaceKey 
     await secondWindow.close();
   }
 
-  await expect.poll(() => listBrowserHosts(client)).toEqual([firstHost]);
+  await expect.poll(() => desktopBrowserHosts(client)).toEqual([firstHost]);
+  expect(await listBrowserHosts(client)).toContainEqual(daemonHost);
 }
 
 async function waitForGuestSelector(client, browserId) {
@@ -1789,6 +1837,7 @@ async function main() {
             EXPO_UNSTABLE_HEADLESS: "1",
             EXPO_PORT: String(rendererPort),
             EXPO_DEV_URL: `http://localhost:${rendererPort}`,
+            PASEO_DISABLE_SINGLE_INSTANCE_LOCK: "1", // OTTO(test): isolated Electron fixture.
             PASEO_ELECTRON_REMOTE_DEBUGGING_PORT: String(cdpPort),
             PASEO_ELECTRON_USER_DATA_DIR: userData,
             PASEO_ELECTRON_FLAGS: `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${cdpPort}`,
@@ -1803,6 +1852,7 @@ async function main() {
       const opened = await waitForAppPage(browser, rendererPort);
       await hideDeveloperToasts(opened);
       const openedStatus = await waitForDesktopStatus(opened);
+      if (approveSeededPlugin) await prepareBrowserFixture(opened, openedStatus.serverId);
       await settleDesktopStartup(opened, { approveSeededPlugin });
       return { page: opened, status: openedStatus };
     }
@@ -2072,6 +2122,13 @@ async function main() {
   } catch (error) {
     console.error(`Browser desktop browser E2E failed. Artifacts: ${artifactDir}`);
     console.error(error);
+    // OTTO(test): retain the failing fixture window alongside the daemon logs.
+    const windows = browser?.contexts().flatMap((context) => context.pages()) ?? [];
+    await Promise.allSettled(
+      windows.map((window, index) =>
+        window.screenshot({ path: path.join(artifactDir, `failure-${index}.png`), timeout: 5000 }),
+      ),
+    );
     throw error;
   } finally {
     await client?.close().catch(() => undefined);

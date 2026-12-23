@@ -12,9 +12,8 @@ export async function runAppearanceFontSizeRegression(page) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
 
-  await page.getByLabel("Theme: System", { exact: true }).click();
-  // OTTO(themes): Obsidian replaces the retired Pure black theme.
-  await page.getByRole("menuitem", { name: "Obsidian", exact: true }).click();
+  // OTTO(themes): themes are now selected directly in the Appearance palette.
+  await page.getByRole("radio", { name: "Obsidian", exact: true }).click();
 
   const interfaceSizeInput = page.getByRole("textbox", { name: "Interface font size" });
   const contentSizeInput = page.getByRole("textbox", { name: "Content font size" });
@@ -49,5 +48,5 @@ export async function runAppearanceFontSizeRegression(page) {
     { timeout: SETTINGS_TIMEOUT_MS },
   );
 
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByTestId("settings-back-to-workspace").click();
 }

@@ -14,8 +14,6 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const APP_SCRIPT_URL = "otto://app/app.js";
@@ -108,7 +106,9 @@ async function runAppSchemeCodeCacheE2E() {
     throw new Error("Expected require('electron') to return the Electron binary path");
   }
 
-  const appSchemeSourcePath = fileURLToPath(new URL("../src/app-scheme.ts", import.meta.url));
+  // OTTO(identity): load the same handler as the packaged desktop. A standalone
+  // copy under the OS temp directory cannot resolve the shared protocol package.
+  const appSchemeModulePath = require.resolve("../dist/app-scheme.js");
   const root = mkdtempSync(path.join(tmpdir(), "paseo-app-scheme-e2e-"));
   const deadlineAt = Date.now() + SHARED_DEADLINE_MS;
   let activeLaunch = null;
@@ -129,19 +129,9 @@ async function runAppSchemeCodeCacheE2E() {
     const appDistDir = path.join(root, "app-dist");
     const userDataDir = path.join(root, "user-data");
     const jsCacheDir = path.join(userDataDir, "Code Cache", "js");
-    const appSchemeModulePath = path.join(root, "app-scheme.cjs");
     const mainEntryPath = path.join(root, "main.cjs");
     mkdirSync(appDistDir, { recursive: true });
     mkdirSync(userDataDir, { recursive: true });
-
-    const transpiled = ts.transpileModule(readFileSync(appSchemeSourcePath, "utf8"), {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-        esModuleInterop: true,
-      },
-    });
-    writeFileSync(appSchemeModulePath, transpiled.outputText, "utf8");
 
     writeFileSync(
       mainEntryPath,
@@ -295,6 +285,10 @@ app.whenReady().then(async () => {
           new Promise((resolve) => setTimeout(resolve, PIPE_DRAIN_AFTER_EXIT_MS)),
         ]);
         assert.equal(exitCode, 0, `${stepName} exited with ${exitCode} (${signal}): ${stderr}`);
+        assert.ok(
+          statSync(resultPath, { throwIfNoEntry: false })?.isFile(),
+          `${stepName} exited without writing its renderer result: ${stderr}`,
+        );
       } finally {
         clearTimeout(timer);
         await terminateAndReap(child, exitedPromise, closedPromise);

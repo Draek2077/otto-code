@@ -266,11 +266,11 @@ export async function runProfileJourney({
     await focus(untouched);
     await expect(picker()).toHaveAttribute("aria-label", "Browser profile: Work");
 
-    // Manage profiles in Settings > Chat & panes: edit Work, clear Customer, remove Customer.
+    // OTTO(browser): manage profiles on the device's Browser settings page.
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page
       .locator('[data-testid="settings-sidebar"]:visible')
-      .getByRole("button", { name: "Chat & panes", exact: true })
+      .getByRole("button", { name: "Browser", exact: true })
       .click();
     const defaultRow = page.getByTestId("settings-browser-profile-row-default");
     await expect(defaultRow).toBeVisible();
