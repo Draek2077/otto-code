@@ -1,4 +1,5 @@
 import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { Dimensions } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +95,8 @@ function renderComposer(options: {
     <Harness />
   );
 
-  return render(tree);
+  // OTTO(composer-size): the input reads its content font from app settings.
+  return render(<QueryClientProvider client={new QueryClient()}>{tree}</QueryClientProvider>);
 }
 
 describe("MessageInput Enter-to-send across compact and desktop/touch capabilities", () => {

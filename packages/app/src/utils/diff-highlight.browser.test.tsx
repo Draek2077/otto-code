@@ -1,5 +1,7 @@
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRegistriesRoot } from "@/core-actions/testing";
 import { UnistylesRuntime } from "react-native-unistyles";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToolCallDetailsContent } from "@/components/tool-call-details";
@@ -12,23 +14,33 @@ void testI18n;
 
 let root: Root;
 let host: HTMLDivElement;
+let queryClient: QueryClient;
 
 beforeEach(() => {
   vi.stubGlobal("React", React);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   host = document.createElement("div");
   document.body.appendChild(host);
-  root = createRoot(host);
+  // OTTO(diff): the presentation picker reads saved preferences and registers keyboard actions.
+  root = createRegistriesRoot(host);
+  queryClient = new QueryClient();
 });
 
 afterEach(() => {
   act(() => root.unmount());
+  queryClient.clear();
   host.remove();
   vi.unstubAllGlobals();
 });
 
 function renderEditDetail(detail: Extract<ToolCallDetail, { type: "edit" }>) {
-  act(() => root.render(<ToolCallDetailsContent detail={detail} />));
+  act(() =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ToolCallDetailsContent detail={detail} />
+      </QueryClientProvider>,
+    ),
+  );
 }
 
 function expectKeywordTokens(text: string, minCount: number, keywordColor: string) {
