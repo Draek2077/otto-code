@@ -147,6 +147,8 @@ for (const width of [1280, 390]) {
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
       await openProfilePicker(page, width < 720);
+      const currentProfile = page.getByTestId("current-chat-profile");
+      await expect(currentProfile).toHaveCount(0);
       await expect(profilePickerRow(page, profile.name)).toBeVisible();
       await expect(profilePickerRow(page, writer.name)).toHaveCount(0);
       await applyProfileFromPicker(page, profile.name);
@@ -183,7 +185,14 @@ for (const width of [1280, 390]) {
       await openProfilePicker(page, width < 720);
       await expect(profilePickerRow(page, second.name)).toBeVisible();
       await expect(profilePickerRow(page, profile.name)).toHaveCount(0);
-      await expect(page.getByText(/Aster/).filter({ visible: true }).first()).toBeVisible();
+      await expect(currentProfile).toBeInViewport();
+      await expect(currentProfile).toHaveText(`Current profile · ${profile.name}`);
+      const retained = (await client.fetchAgent({ agentId: workspace.agentId }))?.agent;
+      expect(retained).toMatchObject({ provider: profile.provider, model: profile.model });
+      expect(JSON.parse(retained?.labels["otto.profile"] ?? "null")).toMatchObject({
+        id: profile.id,
+        name: profile.name,
+      });
       if (width >= 720) await closeModelPicker(page);
       else {
         // Same provider/model, but an explicit bare-model pick releases the existing Profile.
@@ -200,6 +209,7 @@ for (const width of [1280, 390]) {
               ] ?? null,
           )
           .toBeNull();
+        await expect(currentProfile).toHaveCount(0);
       }
     } finally {
       await workspace.client.archiveAgent(workspace.agentId).catch(() => undefined);

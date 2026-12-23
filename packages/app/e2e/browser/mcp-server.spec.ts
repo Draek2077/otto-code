@@ -377,5 +377,8 @@ test.describe("MCP Server settings", () => {
     await expect(page.getByTestId("mcp-server-unavailable")).toHaveText(
       "Update this host to run the MCP Server.",
     );
+    // OTTO(settings): direct links explain why the control and sidebar entry are unavailable.
+    await expect(page.getByTestId("mcp-server-enabled")).toHaveCount(0);
+    await expect(sidebar.getByTestId("settings-host-section-mcp-server")).toHaveCount(0);
   });
 });

@@ -81,6 +81,25 @@ function SettingsTabs({ plugin, screenId }: { plugin: InstalledPlugin; screenId:
   );
 }
 
+// OTTO(plugin-activity): keep only the screen already opened on this installation.
+// A cached registration must never start a new settings screen while offline.
+function useOpenedScreen(
+  lifetime: InstalledPlugin["lifetime"] | undefined,
+  screen: InstalledPlugin["settingsScreens"][number] | undefined,
+  connected: boolean,
+) {
+  const [opened, setOpened] = useState<{
+    lifetime: InstalledPlugin["lifetime"];
+    screen: InstalledPlugin["settingsScreens"][number];
+  } | null>(null);
+  const same = opened !== null && opened.lifetime === lifetime && opened.screen === screen;
+  if (!same) {
+    if (connected && lifetime && screen) setOpened({ lifetime, screen });
+    else if (opened) setOpened(null);
+  }
+  return same;
+}
+
 function SettingsContent({
   standalone,
   serverId,
@@ -97,7 +116,10 @@ function SettingsContent({
   const compact = useIsCompactFormFactor();
   const hosts = useHosts();
   const [attempt, setAttempt] = useState(0);
-  const screen = plugin?.settingsScreens.find((item) => item.id === screenId);
+  const screen = supported
+    ? plugin?.settingsScreens.find((item) => item.id === screenId)
+    : undefined;
+  const opened = useOpenedScreen(plugin?.lifetime, screen, connected);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const renderError = useCallback(
     (error: string) => (
@@ -123,19 +145,18 @@ function SettingsContent({
     [compact, platform],
   );
   // COMPAT(pluginSettings): added in v0.8, remove after 2027-03-05.
-  // OTTO(plugin-activity): a cached registration cannot read a disconnected host's settings.
-  if (!connected)
-    return <Text style={styles.message}>{t("settings.plugins.screens.offline")}</Text>;
-  if (!plugin || !screen) {
-    if (!supported)
-      return <Text style={styles.message}>{t("settings.plugins.screens.update")}</Text>;
-    return <Text style={styles.message}>{t("settings.plugins.screens.unavailable")}</Text>;
-  }
+  const offline = connected ? null : (
+    <Text style={styles.message}>{t("settings.plugins.screens.offline")}</Text>
+  );
+  if (!connected && !opened) return offline;
   if (!supported) return <Text style={styles.message}>{t("settings.plugins.screens.update")}</Text>;
+  if (!plugin || !screen)
+    return <Text style={styles.message}>{t("settings.plugins.screens.unavailable")}</Text>;
   const Component = screen.Component;
   return (
     <PluginInstallationProvider plugin={plugin}>
-      <View>
+      {offline}
+      <View style={connected ? undefined : styles.disconnected}>
         {standalone ? null : <SettingsTabs plugin={plugin} screenId={screen.id} />}
         <SurfaceErrorBoundary
           installation={plugin}
@@ -143,7 +164,12 @@ function SettingsContent({
           resetKey={attempt}
           renderError={renderError}
         >
-          <Component theme={theme} layout={layout} host={host} active={retained && visible} />
+          <Component
+            theme={theme}
+            layout={layout}
+            host={host}
+            active={connected && retained && visible}
+          />
         </SurfaceErrorBoundary>
       </View>
     </PluginInstallationProvider>
@@ -158,6 +184,7 @@ export function PluginSettingsContent(identity: SettingsIdentity) {
   return <ThemedSettingsContent {...identity} uniProps={themeMapping} />;
 }
 const styles = StyleSheet.create((theme) => ({
+  disconnected: { display: "none" },
   message: { color: theme.colors.foregroundMuted },
   tabs: { flexGrow: 0, marginBottom: theme.spacing[4] },
 }));

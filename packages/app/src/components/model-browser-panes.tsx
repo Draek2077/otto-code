@@ -12,6 +12,11 @@ import {
 import { useTranslation } from "react-i18next";
 import { FlatList, ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import {
+  CurrentChatProfile,
+  currentChatProfile,
+  CURRENT_PROFILE_HEIGHT,
+} from "@/otto/agent-profiles/current-chat-profile"; // OTTO(agent-teams)
 import AlertTriangle from "lucide-react-native/icons/triangle-alert";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
@@ -148,6 +153,7 @@ export function DesktopModelPicker({
   );
   const layout = resolveModelPickerLayout(input);
   const height = useMemo(() => resolveModelPickerHeight(input), [input]);
+  const profileName = currentChatProfile(profiles);
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const keyboardHandlerRef = useRef<KeyboardHandler | null>(null);
   const keyboard = useMemo<SheetKeyboard>(
@@ -176,7 +182,8 @@ export function DesktopModelPicker({
       <KeyboardToggleClose actionId={toggleActionId} onClose={close} />
       <ModelPickerBody
         input={input}
-        pickerHeight={height}
+        profileName={profileName}
+        pickerHeight={profileName ? height - CURRENT_PROFILE_HEIGHT : height}
         serverId={serverId}
         keyboardHandlerRef={keyboardHandlerRef}
         {...actions}
@@ -188,12 +195,14 @@ export function DesktopModelPicker({
 /** Mounted only while the popover is open, so every open starts from the current selection. */
 function ModelPickerBody({
   input,
+  profileName,
   pickerHeight,
   serverId,
   keyboardHandlerRef,
   ...actions
 }: ModelPickerActions & {
   input: ModelPickerInput<AgentProfilePickerRow>;
+  profileName?: string;
   pickerHeight: number;
   serverId: string | null;
   keyboardHandlerRef: RefObject<KeyboardHandler | null>;
@@ -352,6 +361,7 @@ function ModelPickerBody({
   return (
     <View style={styles.root} testID="model-picker">
       <InlineHeaderView header={header} />
+      {profileName ? <CurrentChatProfile name={profileName} /> : null}
       {body}
     </View>
   );

@@ -7,6 +7,7 @@ import { IDLE_SPEECH_PLAYBACK } from "./playback";
 import Play from "lucide-react-native/icons/play";
 import Square from "lucide-react-native/icons/square";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { TOUCH_TARGET } from "@/components/ui/control-sizing";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { Theme } from "@/styles/theme";
 import { useSpeechPlayback } from "./playback-context";
@@ -122,18 +123,25 @@ export function SettledMessageSpeech({
   ) : null;
 }
 
-// The action overlays the bubble's lower-right corner; it adds no layout row.
-const bubblePlaybackStyles = StyleSheet.create((theme) => ({
-  slot: {
-    position: "absolute",
-    right: theme.spacing[1],
-    bottom: theme.spacing[1],
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.surface2,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    opacity: 0,
-  },
-  visible: { opacity: 1 },
-  dimmed: { opacity: 0.5 },
-}));
+// The compact toolbar target keeps its full touch size on both desktop and mobile.
+// Reserve its border and an inset on each side, even before hover or playback.
+export const bubblePlaybackStyles = StyleSheet.create((theme) => {
+  const inset = theme.spacing[1];
+  const border = theme.borderWidth[1];
+  const clearance = TOUCH_TARGET + 2 * (border + inset);
+  return {
+    clearance: { minHeight: clearance, paddingRight: clearance },
+    slot: {
+      position: "absolute",
+      right: inset,
+      bottom: inset,
+      borderRadius: theme.borderRadius.full,
+      backgroundColor: theme.colors.surface2,
+      borderWidth: border,
+      borderColor: theme.colors.border,
+      opacity: 0,
+    },
+    visible: { opacity: 1 },
+    dimmed: { opacity: 0.5 },
+  };
+});

@@ -1,3 +1,5 @@
+import mergeOptions from "merge-options";
+
 /**
  * AsyncStorage has no implementation under Node: its default export reaches for
  * the native module and every call rejects, so any test that touches a
@@ -43,3 +45,20 @@ const AsyncStorageStub = {
 };
 
 export default AsyncStorageStub;
+
+// OTTO(storage): the continuity adapter also imports AsyncStorage's bound-key API.
+export function useAsyncStorage(key: string) {
+  return {
+    getItem: () => AsyncStorageStub.getItem(key),
+    setItem: (value: string) => AsyncStorageStub.setItem(key, value),
+    removeItem: () => AsyncStorageStub.removeItem(key),
+    mergeItem: async (value: string) => {
+      const previous = entries.get(key);
+      const merge = mergeOptions.bind({ concatArrays: true, ignoreUndefined: true });
+      await AsyncStorageStub.setItem(
+        key,
+        previous ? JSON.stringify(merge(JSON.parse(previous), JSON.parse(value))) : value,
+      );
+    },
+  };
+}

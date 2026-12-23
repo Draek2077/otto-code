@@ -94,6 +94,14 @@ for (const compact of [false, true]) {
       await page.screenshot({ path: info.outputPath("parent-branch-picker.png") });
       await page.reload({ waitUntil: "commit" });
       await openChanges(page);
+      // OTTO(comparison-base): the checkout stores its parent, while a fresh
+      // document starts in All changes. Verify that diff before switching views.
+      await expect(mode).toContainText("All changes");
+      await expectFiles(panel, compact, ["child.txt"]);
+      expect(await readComparisonBase(repo.path, "child")).toBe("refs/heads/parent");
+      await mode.click();
+      await page.getByTestId("changes-diff-mode-committed").click();
+      await expect(mode).toContainText("Committed");
       await expect(picker).toContainText("vs parent");
       await expectFiles(panel, compact, ["child.txt"]);
       await picker.click();

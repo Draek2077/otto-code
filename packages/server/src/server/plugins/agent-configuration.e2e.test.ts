@@ -198,7 +198,14 @@ test("Claude sends the current plugin system prompt after refreshing a session",
     await startDaemon(address.port);
     await client!.patchDaemonConfig({ pluginsEnabled: true });
     expect((await client!.installDirectoryPlugin(directory)).status).toBe("running");
-    const agent = await client!.createAgent({ provider: "claude", cwd: directory, model });
+    const agent = await client!.createAgent({
+      provider: "claude",
+      cwd: directory,
+      model,
+      // OTTO(prompt-suggestions): keep the six prompt-assembly requests isolated
+      // from optional background predictions while exercising the real SDK.
+      providerOptions: { promptSuggestions: false },
+    });
 
     expect((await runTurn(agent.id, "First turn of the append test."))?.markers).toEqual([
       "PASEO-APPEND-ALPHA",

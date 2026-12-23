@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Dimensions, View } from "react-native";
 import { beforeEach, expect, it } from "vitest";
 import { cdp, page } from "vitest/browser";
-import { MobilePanelsProvider } from "@/mobile-panels/provider";
+import { SidebarPanelProviders } from "@/otto/visualizer/sidebar-test-providers"; // OTTO(visualizer): panel placement settings.
 import { ShellLayoutProvider } from "@/shell-layout/provider";
 import type { ShellIntent } from "@/shell-layout/types";
 import { ViewportProvider } from "@/shell-layout/viewport-provider";
@@ -70,9 +70,9 @@ it("sizes dock allocation synchronously on Frame 1 from ShellLayout without onLa
       root.render(
         <ViewportProvider>
           <ShellLayoutProvider intent={intent} reconcileOverlayStore={false}>
-            <MobilePanelsProvider>
+            <SidebarPanelProviders>
               <Workspace />
-            </MobilePanelsProvider>
+            </SidebarPanelProviders>
           </ShellLayoutProvider>
         </ViewportProvider>,
       );
@@ -111,14 +111,14 @@ it("eliminates #9465 narrow-then-wide jump when opening Explorer on an 800px por
           })}
           reconcileOverlayStore={false}
         >
-          <MobilePanelsProvider>
+          <SidebarPanelProviders>
             <View style={WORKSPACE_STYLE}>
               <View role="main" style={FILL} />
               <ExplorerFrame isWorkspaceActive persistenceKey="portrait-ws">
                 <View role="complementary" style={FILL} />
               </ExplorerFrame>
             </View>
-          </MobilePanelsProvider>
+          </SidebarPanelProviders>
         </ShellLayoutProvider>
       </ViewportProvider>
     );
@@ -163,14 +163,14 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
         })}
         reconcileOverlayStore={false}
       >
-        <MobilePanelsProvider>
+        <SidebarPanelProviders>
           <View style={WORKSPACE_STYLE}>
             <View role="main" style={FILL} />
             <ExplorerFrame isWorkspaceActive persistenceKey="srv:ws">
               <View role="complementary" style={FILL} />
             </ExplorerFrame>
           </View>
-        </MobilePanelsProvider>
+        </SidebarPanelProviders>
       </ShellLayoutProvider>
     );
   }

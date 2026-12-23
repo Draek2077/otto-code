@@ -8,6 +8,7 @@ import { i18n as testI18n } from "@/i18n/i18next";
 import type { DesktopHostBridge } from "@/desktop/host";
 import type { FindableGuest } from "./find-controller";
 import { useOttoBrowserActions } from "./actions.electron";
+import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
 
 void testI18n;
 const metrics = {
@@ -55,13 +56,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function mount(guest: Guest = document.createElement("div")) {
+  const scopes = createActionScopeStore();
+  const actions = createActionRegistry({ scopes });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() =>
     root!.render(
       <SafeAreaProvider initialMetrics={metrics}>
-        <Fixture guest={guest} />
+        <ActionRegistryProvider scopes={scopes} actions={actions}>
+          <Fixture guest={guest} />
+        </ActionRegistryProvider>
       </SafeAreaProvider>,
     ),
   );

@@ -193,7 +193,9 @@ export function mergeGitCeilingDirectories(
   baseOverlay: ProcessEnvRecord | undefined,
   ceilingDirectories: readonly string[],
 ): ProcessEnvRecord {
-  const existingRaw = baseOverlay?.GIT_CEILING_DIRECTORIES ?? process.env.GIT_CEILING_DIRECTORIES;
+  // OTTO(workspaces): Expo also typechecks this helper with a looser process.env declaration.
+  const existingRaw: string | undefined =
+    baseOverlay?.GIT_CEILING_DIRECTORIES ?? process.env.GIT_CEILING_DIRECTORIES;
   const existing = existingRaw
     ? existingRaw.split(delimiter).filter((entry) => entry.length > 0)
     : [];

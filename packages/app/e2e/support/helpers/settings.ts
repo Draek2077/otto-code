@@ -952,7 +952,8 @@ export async function changeSettingsTypography(page: Page): Promise<void> {
   await input.press("Enter");
   await expect(input).toHaveValue("18");
   await expect(input).toHaveCSS("font-size", "18px");
-  await expect(page.getByText("Code size", { exact: true })).toHaveCSS("font-size", "18px");
+  const codeSizeLabel = page.getByText("Code size", { exact: true });
+  await expect(codeSizeLabel).toHaveCSS("font-size", "18px");
   const navigation = page.getByRole("navigation", { name: "Settings" });
   await expect(navigation.getByText("Appearance", { exact: true })).toHaveCSS("font-size", "18px");
   await expect(navigation.getByText("Providers", { exact: true })).toHaveCSS("font-size", "18px");
@@ -983,6 +984,9 @@ export async function changeSettingsTypography(page: Page): Promise<void> {
     "font-size",
     "20px",
   );
+  // OTTO(appearance): changing code and content sizes must leave the interface typography intact.
+  await expect(codeSizeLabel).toHaveCSS("font-size", "18px");
+  await expect(preview.getByText("export", { exact: true }).first()).toHaveCSS("font-size", "16px");
 }
 
 export async function normalizeSettingsFontSizes(page: Page): Promise<void> {

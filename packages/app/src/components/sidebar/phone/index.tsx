@@ -37,7 +37,7 @@ const ThemedServer = withUnistyles(Server);
 const ThemedX = withUnistyles(X);
 
 /**
- * The phone sidebar's chrome around its list: what leads the list (the Paseo mark, the plugin
+ * The phone sidebar's chrome around its list: what leads the list (the Otto mark, the plugin
  * items, and an optional pointer close button), and the controls floating over the list's bottom
  * (Search, Settings, More, and New workspace). `children` renders the list with what leads it;
  * the list leaves room at its end for the controls. When `enabled` is false, the wrapper providers
@@ -94,11 +94,12 @@ export const PhoneSidebarChrome = memo(function PhoneSidebarChrome({
 
 /**
  * The top line's fixed frame: matches `FLOATING_CONTROL_SIZE` so the inline top-right capsule sits
- * flush in the line and stays vertically centred with the Paseo lockup.
+ * flush in the line and stays vertically centred with the Otto mark.
  */
 const TOP_LINE_HEIGHT = FLOATING_CONTROL_SIZE;
-// OTTO(identity): the square Otto mark needs no wordmark offset.
 const LOCKUP_HEIGHT = 22;
+// OTTO(identity): align the first circle's outer stroke with the sidebar's leading edge.
+const MARK_LEFT_INSET = ((114.72778 - 70 - 28 / 2) * LOCKUP_HEIGHT) / 512;
 
 function PhoneHostsButton({
   onAddHost,
@@ -138,7 +139,7 @@ function PhoneHostsButton({
 }
 
 /**
- * The top line (Paseo lockup on the 16pt left rail and the non-floating display/hosts capsule —
+ * The top line (Otto mark on the 16pt left rail and the non-floating display/hosts capsule —
  * plus pointer close button inside the capsule when `showCloseButton` is set — on the right rail),
  * then the Usage summary strip when enabled in the sidebar, then the Plugins group, then the rule
  * above the list. The first section bar follows the line as it follows a section.
@@ -220,6 +221,9 @@ const styles = StyleSheet.create((theme) => ({
     paddingRight: FLOATING_RAIL + rightInset,
   }),
   logoSlot: {
+    width: LOCKUP_HEIGHT,
+    height: LOCKUP_HEIGHT,
+    marginLeft: -MARK_LEFT_INSET,
     flexShrink: 1,
     minWidth: 0,
     overflow: "hidden",

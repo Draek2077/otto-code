@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n as testI18n } from "@/i18n/i18next";
 import type { PendingPermission } from "@/types/shared";
 import { QuestionFormCard } from "./question-form-card";
+import { CONTROL_FOCUS_RING_EXTENT } from "./ui/control-geometry"; // OTTO(focus): Otto draws focus inside the control.
 
 // Load translations so controls expose their real accessible names.
 void testI18n;
@@ -126,8 +127,11 @@ describe("QuestionFormCard other answers", () => {
     body.scrollTop = body.scrollHeight;
     const frame = input.parentElement!;
     const style = getComputedStyle(frame);
-    const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-    expect(ring).toBeGreaterThan(0);
+    const width = parseFloat(style.outlineWidth);
+    expect(width).toBeGreaterThan(0);
+    expect(style.outlineStyle).toBe("solid");
+    const ring = parseFloat(style.outlineOffset) + width;
+    expect(ring).toBe(CONTROL_FOCUS_RING_EXTENT);
 
     const field = frame.getBoundingClientRect();
     const viewport = body.getBoundingClientRect();

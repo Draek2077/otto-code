@@ -434,12 +434,18 @@ test("workspace tab drop stays above the interactive Visualizer", async ({ page 
         .locator("canvas")
         .first(),
     ).toBeVisible({ timeout: 30_000 });
-    const targetPane = page.getByTestId(/^workspace-pane-/).filter({ has: frame });
+    const panes = page.getByTestId(/^workspace-pane-/).filter({ visible: true });
+    const targetPane = panes.filter({ has: frame });
+    await expect(panes).toHaveCount(1);
+    await expect(targetPane.getByTestId("workspace-tabs-rail").filter({ has: tab })).toBeVisible();
     const source = await tab.boundingBox();
     const target = await frame.boundingBox();
     if (!source || !target) throw new Error("The tab and Visualizer must have visible bounds");
     const start = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
     const drop = { x: target.x + target.width - 24, y: target.y + target.height / 2 };
+    expect(
+      await frame.evaluate((node, { x, y }) => document.elementFromPoint(x, y) === node, drop),
+    ).toBe(true);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(start.x + 12, start.y, { steps: 3 });
@@ -449,18 +455,38 @@ test("workspace tab drop stays above the interactive Visualizer", async ({ page 
     const preview = page.getByTestId("split-drop-preview");
     await expect(preview).toBeVisible();
     await expect(preview).toHaveCSS("pointer-events", "none");
+    // The drag ghost sits over the shield. Its label and icon can be the hit,
+    // particularly when dragging from the middle of a vertical tab.
     expect(
       await shield.evaluate((layer, { x, y }) => {
-        const hit = document.elementFromPoint(x, y);
-        return hit === layer || hit?.parentElement === layer.parentElement;
+        const stack = document.elementsFromPoint(x, y);
+        const ghost = layer.parentElement?.querySelector(
+          '[data-testid="workspace-tab-drag-ghost"]',
+        );
+        return {
+          shieldCoversDrop: stack.includes(layer),
+          hitOnDragSurface: stack[0] === layer || ghost?.parentElement?.contains(stack[0]),
+        };
       }, drop),
-    ).toBe(true);
+    ).toEqual({ shieldCoversDrop: true, hitOnDragSurface: true });
     await page.mouse.up();
     await expect(shield).toHaveCount(0);
     await expect(preview).toHaveCount(0);
+    await expect(panes).toHaveCount(2);
     await expect(targetPane).toBeVisible();
     await expect(targetPane.getByTestId(`workspace-tab-agent_${agent.agentId}`)).toHaveCount(0);
     await expect(tab).toBeVisible();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const agentPane = panes.filter({ has: tab });
+    await expect
+      .poll(async () => {
+        const [left, right] = await Promise.all([
+          targetPane.boundingBox(),
+          agentPane.boundingBox(),
+        ]);
+        return left && right && right.x >= left.x + left.width;
+      })
+      .toBe(true);
   } finally {
     await page.close();
     await agent.cleanup();

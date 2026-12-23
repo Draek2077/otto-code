@@ -16,6 +16,7 @@ import { FloatingBar, FloatingBarRow, floatingBarClearance } from "@/components/
 import { FLOATING_CONTROL_SIZE, FLOATING_GAP } from "@/components/ui/floating-control";
 import { SearchField } from "@/components/ui/search-field";
 import { CoreRegistriesProvider } from "@/core-actions/testing";
+import { ToastProvider } from "@/contexts/toast-context"; // OTTO(chat-search): same message navigation as the wide dialog.
 import { defaultHostAppearance } from "@/hosts/appearance";
 import { i18n } from "@/i18n/i18next";
 import { keepArchiveHead } from "@/test/archive-head";
@@ -282,7 +283,9 @@ function FullscreenProviders({ children }: { children: React.ReactNode }) {
     <EnvironmentProviders>
       <KeyboardShiftProvider>
         <CoreRegistriesProvider>
-          <CommandCenterProvider>{children}</CommandCenterProvider>
+          <ToastProvider>
+            <CommandCenterProvider>{children}</CommandCenterProvider>
+          </ToastProvider>
         </CoreRegistriesProvider>
       </KeyboardShiftProvider>
     </EnvironmentProviders>

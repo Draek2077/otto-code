@@ -50,7 +50,7 @@ export function UsageDetailsButton({
           <Text style={styles.tooltipText}>{tooltip}</Text>
         </TooltipContent>
       </Tooltip>
-      {open ? children : null}
+      {open ? <UsageDetailsPopup>{children}</UsageDetailsPopup> : null}
     </DropdownMenu>
   );
 }
@@ -75,7 +75,7 @@ function UsageTabNavigation() {
   return null;
 }
 
-export function UsageDetailsPopup({ children }: { children: ReactNode }) {
+function UsageDetailsPopup({ children }: { children: ReactNode }) {
   return (
     <DropdownMenuContent
       side="top"

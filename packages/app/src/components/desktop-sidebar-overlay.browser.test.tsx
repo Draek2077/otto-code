@@ -6,7 +6,7 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area
 import { afterEach, expect, it, vi } from "vitest";
 import { resolveDesktopSidebarInsetTop } from "@/components/desktop-sidebar-layout";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
-import { MobilePanelsProvider } from "@/mobile-panels/provider";
+import { SidebarPanelProviders } from "@/otto/visualizer/sidebar-test-providers"; // OTTO(visualizer): panel placement settings.
 import { usePanelStore } from "@/stores/panel-store";
 import {
   WindowLayoutProvider,
@@ -49,24 +49,25 @@ function firstRowTop(): number {
 
 async function renderSidebar(overlay: boolean) {
   const closeGesture = Gesture.Pan();
+  const sidebar = (
+    <WindowLayoutSurface compact={false} style={fill}>
+      <SidebarPanelProviders>
+        <MobilePanelOverlay
+          panel="agent-list"
+          presentation={overlay ? "overlay" : "dock"}
+          dockVisible={!overlay}
+          closeGesture={closeGesture}
+        >
+          <SidebarFirstRow overlay={overlay} />
+        </MobilePanelOverlay>
+      </SidebarPanelProviders>
+    </WindowLayoutSurface>
+  );
   await act(async () => {
     root.render(
       <GestureHandlerRootView style={fill}>
         <SafeAreaInsetsContext.Provider value={statusBarInsets}>
-          <WindowLayoutProvider>
-            <WindowLayoutSurface compact={false} style={fill}>
-              <MobilePanelsProvider>
-                <MobilePanelOverlay
-                  panel="agent-list"
-                  presentation={overlay ? "overlay" : "dock"}
-                  dockVisible={!overlay}
-                  closeGesture={closeGesture}
-                >
-                  <SidebarFirstRow overlay={overlay} />
-                </MobilePanelOverlay>
-              </MobilePanelsProvider>
-            </WindowLayoutSurface>
-          </WindowLayoutProvider>
+          <WindowLayoutProvider>{sidebar}</WindowLayoutProvider>
         </SafeAreaInsetsContext.Provider>
       </GestureHandlerRootView>,
     );

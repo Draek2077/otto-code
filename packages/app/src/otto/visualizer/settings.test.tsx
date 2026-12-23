@@ -9,7 +9,10 @@ import { APP_SETTINGS_KEY, loadAppSettingsFromStorage } from "@/hooks/use-settin
 import { en } from "@/i18n/resources/en";
 import { useLaunchablePlugins } from "@/otto/ui/use-launchable-plugins";
 import { buildSettingsSectionRoute, isSettingsSectionSlug } from "@/utils/host-routes";
-import { VisualizerSettings } from "./bridge";
+import { VisualizerSettings as VisualizerSettingsBridge } from "./bridge";
+// Import the controls under test up front so a cold Vitest transform cannot consume
+// the DOM query timeout. Integration cases still render through the lazy bridge.
+import { VisualizerSettings } from "./settings";
 import { VisualizerSurface } from "./surface";
 import { VisualizerGuest } from "./guest";
 import { visualizerConfig } from "./config";
@@ -106,7 +109,7 @@ it("removes only Visualizer launch actions and restores the saved open placement
   await AsyncStorage.setItem(APP_SETTINGS_KEY, JSON.stringify({ visualizerPipOpen: true }));
   render(
     <QueryClientProvider client={queryClient}>
-      <VisualizerSettings />
+      <VisualizerSettingsBridge />
       <LaunchActions />
     </QueryClientProvider>,
   );
@@ -116,10 +119,21 @@ it("removes only Visualizer launch actions and restores the saved open placement
   await screen.findByText("other");
   expect(screen.queryByText("Close Visualizer")).toBeNull();
   expect(screen.queryByText("Open Visualizer")).toBeNull();
+  await expectPipStillSaved({ enabled: false });
   fireEvent.click(screen.getByRole("switch", { name: "Enable Visualizer", checked: false }));
   await screen.findByText("otto-visualizer,other");
   expect(screen.getAllByText("Close Visualizer")).toHaveLength(2);
+  await expectPipStillSaved({ enabled: true });
 });
+
+async function expectPipStillSaved({ enabled }: { enabled: boolean }) {
+  await waitFor(async () => {
+    expect(JSON.parse((await AsyncStorage.getItem(APP_SETTINGS_KEY))!)).toMatchObject({
+      visualizerPipOpen: true,
+      featureEnabled: { visualizer: enabled },
+    });
+  });
+}
 
 it("respects an existing off choice and suspends a retained tab without losing other preferences", async () => {
   const existing = {
@@ -132,7 +146,7 @@ it("respects an existing off choice and suspends a retained tab without losing o
   await AsyncStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(existing));
   render(
     <QueryClientProvider client={queryClient}>
-      <VisualizerSettings />
+      <VisualizerSettingsBridge />
       <VisualizerSurface serverId="host" workspaceId="fixture" placement="tab" active />
     </QueryClientProvider>,
   );

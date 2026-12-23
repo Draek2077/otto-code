@@ -24,6 +24,7 @@ import {
 import { i18n } from "@/i18n/i18next";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import { MobilePanelsProvider } from "@/mobile-panels/provider";
+import { SidebarPanelProviders } from "@/otto/visualizer/sidebar-test-providers"; // OTTO(visualizer): panel placement settings.
 import { renderThemedStackScreenLayout } from "@/navigation/themed-stack";
 import { ensurePanelsRegistered } from "@/panels/register-panels";
 import { AdaptiveWorkspaceChrome } from "@/screens/workspace/adaptive-workspace-chrome";
@@ -951,9 +952,9 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
           <SafeAreaInsetsContext.Provider value={ZERO_SAFE_AREA_INSETS}>
             <ViewportProvider>
               <ShellLayoutProvider intent={intent} reconcileOverlayStore={false}>
-                <MobilePanelsProvider>
+                <SidebarPanelProviders>
                   <CenterSlot>{deck}</CenterSlot>
-                </MobilePanelsProvider>
+                </SidebarPanelProviders>
               </ShellLayoutProvider>
             </ViewportProvider>
           </SafeAreaInsetsContext.Provider>

@@ -1,5 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { SidebarPanelProviders } from "@/otto/visualizer/sidebar-test-providers"; // OTTO(visualizer): panel placement settings.
 import { Dimensions, Platform, View } from "react-native";
 import {
   GestureDetector,
@@ -30,16 +31,12 @@ import {
   useOpenFileExplorerGesture,
 } from "./gestures";
 import { MobilePanelOverlay } from "./presentation";
-import {
-  MobilePanelsProvider,
-  useIsMobilePanelActive,
-  useMobilePanelsRuntime,
-  useSettledMobilePanel,
-} from "./provider";
+import { useIsMobilePanelActive, useMobilePanelsRuntime, useSettledMobilePanel } from "./provider";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as const;
+
 const SIDEBAR_CONTENT_STYLE = { flex: 1, backgroundColor: "#222" } as const;
 const COMPACT_INTENT: ShellIntent = {
   chromeEnabled: true,
@@ -164,10 +161,10 @@ it("renders a panel subscriber only when that panel settles or stops being settl
     await showPanel("agent-list");
     await act(async () => {
       root.render(
-        <MobilePanelsProvider>
+        <SidebarPanelProviders>
           <ExplorerSubscriber />
           <AgentSubscriber />
-        </MobilePanelsProvider>,
+        </SidebarPanelProviders>,
       );
     });
 
@@ -257,9 +254,9 @@ it("accepts an immediate second swipe in both directions before the first swipe 
           <PointerCapabilitiesProvider value={touchCapabilities}>
             <ViewportProvider>
               <ShellLayoutProvider intent={COMPACT_INTENT} reconcileOverlayStore={false}>
-                <MobilePanelsProvider>
+                <SidebarPanelProviders>
                   <SidebarSurface />
-                </MobilePanelsProvider>
+                </SidebarPanelProviders>
               </ShellLayoutProvider>
             </ViewportProvider>
           </PointerCapabilitiesProvider>
@@ -400,9 +397,9 @@ it("recovers when an active gesture finalizes without onEnd so subsequent swipes
           <PointerCapabilitiesProvider value={touchCapabilities}>
             <ViewportProvider>
               <ShellLayoutProvider intent={COMPACT_INTENT} reconcileOverlayStore={false}>
-                <MobilePanelsProvider>
+                <SidebarPanelProviders>
                   <SidebarSurface />
-                </MobilePanelsProvider>
+                </SidebarPanelProviders>
               </ShellLayoutProvider>
             </ViewportProvider>
           </PointerCapabilitiesProvider>
@@ -510,9 +507,9 @@ it("snaps an active mid-drag gesture back to its canonical anchor when AppState 
           <PointerCapabilitiesProvider value={touchCapabilities}>
             <ViewportProvider>
               <ShellLayoutProvider intent={COMPACT_INTENT} reconcileOverlayStore={false}>
-                <MobilePanelsProvider>
+                <SidebarPanelProviders>
                   <SidebarSurface />
-                </MobilePanelsProvider>
+                </SidebarPanelProviders>
               </ShellLayoutProvider>
             </ViewportProvider>
           </PointerCapabilitiesProvider>
@@ -587,9 +584,9 @@ it("fails open-gesture touch-downs inside the iOS bottom home-indicator safe are
         <PointerCapabilitiesProvider value={touchCapabilities}>
           <ViewportContext.Provider value={IOS_VIEWPORT}>
             <ShellLayoutProvider intent={COMPACT_INTENT} reconcileOverlayStore={false}>
-              <MobilePanelsProvider>
+              <SidebarPanelProviders>
                 <OpenGestureProbe />
-              </MobilePanelsProvider>
+              </SidebarPanelProviders>
             </ShellLayoutProvider>
           </ViewportContext.Provider>
         </PointerCapabilitiesProvider>,

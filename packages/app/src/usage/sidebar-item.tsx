@@ -417,9 +417,10 @@ export const UsageItemButton = memo(function UsageItemButton({
     (pressState: HoverablePressState) => [
       styles.trigger,
       lines === 2 && styles.triggerTwoLines,
+      entry && styles.triggerEntry,
       pressState.hovered && styles.triggerHovered,
     ],
-    [lines],
+    [entry, lines],
   );
   const renderEntry = useCallback(
     (pressState: HoverablePressState) => (
@@ -548,6 +549,11 @@ const styles = StyleSheet.create((theme) => ({
   // Two lines of values and the gap between them, inside the row's padding.
   triggerTwoLines: {
     minHeight: 2 * SUMMARY_LINE_HEIGHT + SUMMARY_ROW_GAP + 2 * theme.spacing[1],
+  },
+  // OTTO(usage): center the plain label within the reserved height. Padding around
+  // a 21px label otherwise pushes the workspaces below a 28px loading row down 1px.
+  triggerEntry: {
+    paddingVertical: 0,
   },
   triggerHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,

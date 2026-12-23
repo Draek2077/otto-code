@@ -130,8 +130,15 @@ test("keeps plugin workspace timestamps readable on state surfaces and honors ov
     await page.mouse.move(0, 0);
     await expect(selectedRow).toHaveCSS("background-color", "rgb(33, 58, 66)");
     await expectTimestampContrast(selectedRow);
+    // OTTO(sidebar): the saved palette can paint before the plugin navigation
+    // above the workspaces mounts and moves the row out from under the pointer.
+    await expect(page.getByTestId("sidebar-nav-scroll")).toBeVisible({ timeout: 30_000 });
+    await expect(hoveredRow).toHaveAttribute("aria-selected", "false");
     await hoveredRow.hover();
-    await expect(hoveredRow).toHaveCSS("background-color", "rgb(19, 50, 60)");
+    await expect(hoveredRow.and(page.locator(":hover"))).toHaveCSS(
+      "background-color",
+      "rgb(19, 50, 60)",
+    );
     await expectTimestampContrast(hoveredRow);
 
     await selectTheme(page, "Solarized Dark Custom");

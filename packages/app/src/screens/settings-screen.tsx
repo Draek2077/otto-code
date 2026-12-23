@@ -1925,8 +1925,11 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
         </SettingsCard>
       );
     }
+    // OTTO(settings): keep unsupported MCP hosts out of navigation. A direct link
+    // uses the MCP model's offline or upgrade message before it starts any MCP calls.
+    const mcpPage = hostView.section === "mcp-server" && !hostView.feature;
     if (
-      !search.availableSections.some((item) => item.id === hostView.section) ||
+      (!mcpPage && !search.availableSections.some((item) => item.id === hostView.section)) ||
       (hostView.feature && !form) ||
       (form && !search.screens.includes(form))
     ) {

@@ -11,12 +11,13 @@ import {
 import {
   AccessibilityInfo,
   findNodeHandle,
-  Text,
   type ScrollView,
+  type Text,
   type TextProps,
   type View,
 } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { AppearanceText } from "@/appearance/text";
 import { isWeb } from "@/constants/platform";
 import type { SettingResult } from "./search-catalog";
 
@@ -59,9 +60,9 @@ export function useRequestedSettingsGroup(label: string) {
 // Match the same localized title rendered by the canonical row, never a control value.
 export function SettingsLabel({ searchKey, style, ...props }: TextProps & { searchKey?: string }) {
   const target = useContext(SearchTarget);
-  // Keep the style explicit so Unistyles subscribes labels to live font changes.
+  // Settings stays mounted while editing fonts. Both label paths need the web typography subscription.
   if (!target || target.item.label !== props.children || target.item.searchKey !== searchKey)
-    return <Text {...props} style={style} />;
+    return <AppearanceText {...props} style={style} />;
   return <RequestedLabel key={target.item.id} {...props} style={style} target={target} />;
 }
 
@@ -109,7 +110,7 @@ function RequestedLabel({ target, style, ...props }: TextProps & { target: Targe
     return () => clearTimeout(timer);
   }, [highlight]);
   return (
-    <Text
+    <AppearanceText
       {...props}
       ref={ref}
       onLayout={handleLayout}

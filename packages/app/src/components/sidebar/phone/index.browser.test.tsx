@@ -618,9 +618,11 @@ describe("Phone sidebar top line", () => {
     expect(pointerHostsRect.right).toBeCloseTo(pointerCloseRect.left, 0.5);
     expect(pointerTitleRect.left).toBeCloseTo(16, 1);
 
-    // Optical left ink edge (minX 13.29 minus half-stroke 12.49/2, scaled to 22/144) lands on x=16pt.
-    const expectedInkLeftX = pointerLogoSlotRect.left + ((13.29 - 12.49 / 2) * 22) / 144;
-    expect(expectedInkLeftX).toBeCloseTo(16, 1);
+    // OTTO(identity): the 512-unit Otto mark's left circle starts at cx - radius - half stroke.
+    expect(pointerLogoSlotRect.width).toBe(22);
+    expect(pointerLogoSlotRect.height).toBe(22);
+    const inkLeft = pointerLogoSlotRect.left + (30.72778 * pointerLogoSlotRect.width) / 512;
+    expect(inkLeft).toBeCloseTo(pointerTitleRect.left, 1);
 
     // Lockup and inline capsule share the same horizontal midline with zero floating shadow.
     const pointerLogoMidY = pointerLogoSlotRect.top + pointerLogoSlotRect.height / 2;
@@ -1040,10 +1042,12 @@ describe("Phone sidebar usage strip", () => {
       '[data-testid="sidebar-workspaces-section-header-title"]',
     )!;
     const initialEntryTop = workspacesTitle.getBoundingClientRect().top;
+    const initialEntryHeight = usage.getBoundingClientRect().height;
     await expect.poll(() => usage.getAttribute("aria-busy")).toBe("false");
     const entryTop = workspacesTitle.getBoundingClientRect().top;
     const entryHeight = usage.getBoundingClientRect().height;
     expect(entryTop).toBeCloseTo(initialEntryTop, 0.5);
+    expect(entryHeight).toBeCloseTo(initialEntryHeight, 0.5);
     expect(usage.textContent).toContain("Usage");
     expect(entryHeight).toBeGreaterThanOrEqual(28);
 

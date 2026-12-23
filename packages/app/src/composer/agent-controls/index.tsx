@@ -1394,13 +1394,15 @@ export const AgentControls = memo(function AgentControls({
     ],
   );
 
+  const selectedProfileName = boundProfileName(agent);
   const handleSelectProviderAndModel = useCallback(
     (nextProvider: string, modelId: string) => {
       if (!agentProvider) return;
       if (nextProvider === agentProvider && !isStagedProviderSwitchInFlight(serverId, agentId)) {
         clearStagedProviderSwitch(serverId, agentId);
         const liveModelId = agent?.runtimeModelId ?? agent?.model ?? null;
-        if (modelId && modelId !== liveModelId) {
+        // OTTO(agent-teams): Explicitly choosing the bare model detaches a bound Profile even if the model stays the same.
+        if (modelId && (modelId !== liveModelId || selectedProfileName !== undefined)) {
           applyLiveModel(modelId);
         }
         return;
@@ -1424,6 +1426,7 @@ export const AgentControls = memo(function AgentControls({
       agentProvider,
       applyLiveModel,
       preferences.providerPreferences,
+      selectedProfileName,
       serverId,
       snapshotEntries,
       supportsProviderSwitching,
@@ -1501,7 +1504,7 @@ export const AgentControls = memo(function AgentControls({
   );
   const agentProfiles = useAgentProfilePicker({
     serverId,
-    selectedProfileName: boundProfileName(agent),
+    selectedProfileName,
     availableProviders: profileProviders,
     target: profileTarget,
   });

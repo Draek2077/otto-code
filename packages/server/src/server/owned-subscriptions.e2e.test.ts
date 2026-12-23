@@ -1118,26 +1118,50 @@ test("status-shaped operation replies use actual source request provenance", asy
 
 test("browser capability advertisement is passive and explicit hosts own command delivery", async () => {
   const daemon = await createTestPaseoDaemon({ mcpEnabled: false });
+  const broker = daemon.daemon.browserToolsBroker;
+  const admin = new DaemonClient({
+    url: `ws://127.0.0.1:${daemon.port}/ws`,
+    appVersion: "0.8.0",
+  });
   const peers: SubscriptionPeer[] = [];
   try {
+    // OTTO(browser-host): the native host is registered at startup. Listing its
+    // tabs requires a real workspace but never starts a browser.
+    const nativeHosts = broker.listBrowserHosts();
+    expect(nativeHosts).toMatchObject([
+      { label: expect.stringContaining("Otto Host Browser"), canOpenTabs: true },
+    ]);
+    await admin.connect();
+    const { workspace } = await admin.createWorkspace({
+      source: { kind: "directory", path: daemon.workDir },
+    });
+    if (!workspace) throw new Error("Workspace creation failed");
     const capability = { hostKind: "QA browser", supportedCommands: ["list_tabs"] };
     const idle = await SubscriptionPeer.connect(daemon.port, "browser-host-session", {
       browser_host: capability,
     });
     peers.push(idle);
-    expect(daemon.daemon.browserToolsBroker.getRegisteredClientCount()).toBe(0);
+    expect(broker.listBrowserHosts()).toEqual(nativeHosts);
     const host = await SubscriptionPeer.connect(daemon.port, "browser-host-session", {
       browser_host: capability,
     });
     peers.push(host);
+    expect(broker.listBrowserHosts()).toEqual(nativeHosts);
     await host.request({
       type: "browser.host.register.request",
       requestId: "host-register",
       hostKind: capability.hostKind,
       supportedCommands: ["list_tabs"],
     });
-    expect(daemon.daemon.browserToolsBroker.getRegisteredClientCount()).toBe(1);
-    const pending = daemon.daemon.browserToolsBroker.execute({
+    expect(broker.listBrowserHosts()).toEqual([
+      ...nativeHosts,
+      expect.objectContaining({
+        label: expect.stringContaining(capability.hostKind),
+        canOpenTabs: false,
+      }),
+    ]);
+    const pending = broker.execute({
+      workspaceId: workspace.id,
       command: { command: "list_tabs", args: {} },
     });
     await expect
@@ -1159,11 +1183,12 @@ test("browser capability advertisement is passive and explicit hosts own command
       requestId: "release-host",
       subscriptionId: registration.subscriptionId,
     });
-    expect(daemon.daemon.browserToolsBroker.getRegisteredClientCount()).toBe(0);
-    expect(daemon.daemon.browserToolsBroker.getPendingRequestCount()).toBe(0);
+    expect(broker.listBrowserHosts()).toEqual(nativeHosts);
     await expect(pending).resolves.toMatchObject({ ok: false, error: { code: "browser_no_host" } });
+    expect(broker.getPendingRequestCount()).toBe(0);
   } finally {
     for (const peer of peers) peer.close();
+    await admin.close();
     await daemon.close();
   }
 });

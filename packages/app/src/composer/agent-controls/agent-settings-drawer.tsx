@@ -4,6 +4,7 @@ import { Keyboard, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { AgentProfile, AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
+import { CurrentChatProfile, currentChatProfile } from "@/otto/agent-profiles/current-chat-profile"; // OTTO(agent-teams)
 import {
   AdaptiveModalSheet,
   type SheetHeader,
@@ -285,9 +286,11 @@ export function AgentSettingsDrawer({
     t,
   ]);
 
+  const profileName = currentChatProfile(profiles);
   const topCard = useMemo(
     () => (
       <View style={styles.topStack}>
+        {profileName ? <CurrentChatProfile name={profileName} /> : null}
         {profiles !== null ? (
           <CollapsibleProfilesCard
             profiles={profiles.rows}
@@ -313,6 +316,7 @@ export function AgentSettingsDrawer({
       handleEditProfiles,
       onEditProfiles,
       openModel,
+      profileName,
       profiles,
       profilesExpanded,
       selectedModelLabel,

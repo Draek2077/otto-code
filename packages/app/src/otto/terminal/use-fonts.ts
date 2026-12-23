@@ -1,7 +1,7 @@
 import { useFonts } from "expo-font";
-const sources = {
-  OttoNerdSymbols: require("../../../assets/fonts/SymbolsNerdFontMono-Regular.ttf"),
-};
+import OttoNerdSymbols from "../../../assets/fonts/SymbolsNerdFontMono-Regular.ttf";
+
+const sources = { OttoNerdSymbols };
 /** One shared Expo font registration; never queries or installs host fonts. */
 export function useTerminalFonts() {
   const [loaded, error] = useFonts(sources);

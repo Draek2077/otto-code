@@ -231,12 +231,22 @@ test("a mounted storage form waits for a connected, visible, active Settings sur
   fixture.connected = true;
   fixture.retained = false;
   view.rerender(route("schedules"));
-  await screen.findByText("Schedules storage");
+  const heading = await screen.findByText("Schedules storage");
   expect(fixture.invoke).not.toHaveBeenCalled();
 
+  // An already opened form stays mounted during a disconnect, but coming
+  // into view while offline cannot start a settings request.
   fixture.retained = true;
+  fixture.connected = false;
+  view.rerender(route("schedules"));
+  expect(screen.getByText("Connect to this host to open plugin settings.")).toBeTruthy();
+  expect(screen.getByText("Schedules storage")).toBe(heading);
+  expect(fixture.invoke).not.toHaveBeenCalled();
+
+  fixture.connected = true;
   fixture.visible = false;
   view.rerender(route("schedules"));
+  expect(screen.getByText("Schedules storage")).toBe(heading);
   expect(fixture.invoke).not.toHaveBeenCalled();
 
   fixture.visible = true;

@@ -22,6 +22,7 @@ vi.mock("expo-router", async (importActual) => {
 });
 import { showAllArchivedAgents } from "@/archived-agents";
 import { CoreRegistriesProvider } from "@/core-actions/testing";
+import { ToastProvider } from "@/contexts/toast-context"; // OTTO(chat-search): message navigation reports unavailable results.
 import { queryClient } from "@/data/query-client";
 import { defaultHostAppearance } from "@/hosts/appearance";
 import { i18n } from "@/i18n/i18next";
@@ -314,10 +315,12 @@ function mountCommandCenter(screen?: ReactNode, options: { compactBottomSheet?: 
       <I18nextProvider i18n={i18n}>
         <QueryClientProvider client={queryClient}>
           <CoreRegistriesProvider>
-            <CommandCenterProvider>
-              {screen}
-              {commandCenter}
-            </CommandCenterProvider>
+            <ToastProvider>
+              <CommandCenterProvider>
+                {screen}
+                {commandCenter}
+              </CommandCenterProvider>
+            </ToastProvider>
           </CoreRegistriesProvider>
         </QueryClientProvider>
       </I18nextProvider>

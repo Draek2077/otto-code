@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n as testI18n } from "@/i18n/i18next";
 import { ToolCallDetailsContent } from "@/components/tool-call-details";
+import { CoreRegistriesProvider } from "@/core-actions/testing"; // OTTO(diff): edit details include the diff mode picker.
 import { ExpandableBadge } from "@/components/message";
 import { page, userEvent } from "vitest/browser";
 import { PlanCard } from "@/components/plan-card";
@@ -271,7 +272,9 @@ describe("capped tool scrolling", () => {
       act(() =>
         root.render(
           <QueryClientProvider client={queryClient}>
-            <ToolCallDetailsContent detail={detail} maxHeight={200} />
+            <CoreRegistriesProvider>
+              <ToolCallDetailsContent detail={detail} maxHeight={200} />
+            </CoreRegistriesProvider>
           </QueryClientProvider>,
         ),
       );
