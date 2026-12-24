@@ -27,14 +27,17 @@ async function dragTabOverGuest(page, tab, guest, position) {
   await page.mouse.down();
   await page.mouse.move(start.x + 12, start.y, { steps: 3 });
   const shield = page.getByTestId("workspace-tab-drag-layer");
-  const preview = page.locator("#overlay-root").getByTestId("workspace-tab-drop-preview");
+  // SplitDropZone now paints the same overlay over browser and Visualizer panes.
+  const preview = page.locator("#overlay-root").getByTestId("split-drop-preview");
   await expect(shield).toBeVisible();
   await page.mouse.move(drop.x, drop.y, { steps: 10 });
   await expect(preview).toBeVisible();
   expect(
     await shield.evaluate((layer, { x, y }) => {
       const hit = document.elementFromPoint(x, y);
-      return hit === layer || hit?.parentElement === layer.parentElement;
+      // The shield and drag ghost share a portal. The label inside the ghost can
+      // receive the pointer, but neither underlying guest may take the gesture.
+      return layer.parentElement?.contains(hit) ?? false;
     }, drop),
   ).toBe(true);
   if (position === "cancel") await page.keyboard.press("Escape");
