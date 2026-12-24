@@ -25,7 +25,10 @@ import {
   WorkspaceGitServiceImpl,
   WORKSPACE_GIT_WATCHER_SUBSCRIBE_TIMEOUT_MS,
 } from "./workspace-git-service.js";
-import { WATCHER_LIVENESS_CANARY_TIMEOUT_MS } from "./watcher-liveness-canary.js";
+import {
+  createWatcherLivenessCanary,
+  WATCHER_LIVENESS_CANARY_TIMEOUT_MS,
+} from "./watcher-liveness-canary.js";
 import type { FileChange, FileObserver, SubscribeToFileChanges } from "./file-observer/index.js";
 
 function createFacts(cwd: string): CheckoutSnapshotFacts {
@@ -1840,6 +1843,42 @@ describe("working-tree observation with thousands of ignored directories and wid
   }, 30_000);
 });
 
+// OTTO(test): a native observer is counted before it has delivered its first event.
+// Allow the service one recovery after its initial 30-second backoff. Polling alone
+// cannot pass these tests: require a real metadata callback before measuring Git work.
+const metadataStartupTimeout =
+  2 * (WORKSPACE_GIT_WATCHER_SUBSCRIBE_TIMEOUT_MS + WATCHER_LIVENESS_CANARY_TIMEOUT_MS) + 30_000;
+
+function trackMetadataReadiness() {
+  let verified = false;
+  return {
+    createCanary(root: string) {
+      verified = false;
+      const canary = createWatcherLivenessCanary(root);
+      return {
+        ...canary,
+        async verify(signal?: AbortSignal) {
+          await canary.verify(signal);
+          verified = true;
+        },
+      };
+    },
+    async waitForReady(service: WorkspaceGitServiceImpl, worktrees: number) {
+      await expect
+        .poll(() => ({ ...service.getMetrics(), verified }), { timeout: metadataStartupTimeout })
+        .toMatchObject({
+          verified: true,
+          repositoryTargetCount: 1,
+          repositoryWorkspaceLinkCount: worktrees,
+          workspaceObservationSetupInFlightCount: 0,
+          workspaceRefreshInFlightCount: 0,
+          fetchInFlightCount: 0,
+          fileObserver: expect.objectContaining({ activeObservationCount: worktrees + 1 }),
+        });
+    },
+  };
+}
+
 test("real git packed-refs rewrites scope refreshes to affected worktrees only", async () => {
   const root = createTempDirSync("paseo-packed-refs-real-");
   const origin = path.join(root, "origin.git");
@@ -1872,9 +1911,11 @@ test("real git packed-refs rewrites scope refreshes to affected worktrees only",
   const nextSha = runGit(repo, "rev-parse", "HEAD");
   runGit(repo, "pack-refs", "--all");
 
+  const metadata = trackMetadataReadiness();
   const service = new WorkspaceGitServiceImpl({
     logger: pino({ enabled: false }),
     paseoHome: path.join(root, "home"),
+    deps: { createWatcherLivenessCanary: metadata.createCanary },
   });
   const wtSnapshots = { a: [] as string[], b: [] as string[] };
   const subA = service.registerWorkspace({ cwd: wtA }, (snapshot) => {
@@ -1895,16 +1936,7 @@ test("real git packed-refs rewrites scope refreshes to affected worktrees only",
       service.getSnapshot(wtA, { includeForge: false }),
       service.getSnapshot(wtB, { includeForge: false }),
     ]);
-    await expect
-      .poll(() => service.getMetrics(), { timeout: 10_000 })
-      .toMatchObject({
-        repositoryTargetCount: 1,
-        repositoryWorkspaceLinkCount: 2,
-        workspaceObservationSetupInFlightCount: 0,
-        workspaceRefreshInFlightCount: 0,
-        fetchInFlightCount: 0,
-        fileObserver: expect.objectContaining({ activeObservationCount: 3 }),
-      });
+    await metadata.waitForReady(service, 2);
     await waitForGitCommandMetricsIdle({ quietMs: 1_500, timeoutMs: 10_000 });
     stopGitCommandMetrics();
 
@@ -1947,7 +1979,7 @@ test("real git packed-refs rewrites scope refreshes to affected worktrees only",
       // Metrics may already be stopped.
     }
   }
-}, 30_000);
+}, 100_000);
 
 test("git push -u and repeat git push refresh only the pushed worktree even before initial fetch or after pack-refs", async () => {
   const root = createTempDirSync("paseo-push-fanout-");
@@ -1978,6 +2010,7 @@ test("git push -u and repeat git push refresh only the pushed worktree even befo
   const realWorktrees = worktrees.map((wt) => realpathSync(wt));
   const [wt0, ...unrelatedWorktrees] = realWorktrees;
   const unrelatedSet = new Set(unrelatedWorktrees);
+  const metadata = trackMetadataReadiness();
 
   // Simulate cold start where background fetch has not populated knownRemoteRefs yet
   // (e.g. offline/auth failure or before first fetch returns remoteRefs).
@@ -1985,6 +2018,7 @@ test("git push -u and repeat git push refresh only the pushed worktree even befo
     logger: pino({ enabled: false }),
     paseoHome: path.join(root, "home"),
     deps: {
+      createWatcherLivenessCanary: metadata.createCanary,
       runGitFetch: async () => ({
         changes: null,
         error: new Error("authentication failed"),
@@ -2002,17 +2036,7 @@ test("git push -u and repeat git push refresh only the pushed worktree even befo
     await Promise.all(
       realWorktrees.map((cwd) => service.getSnapshot(cwd, { includeForge: false })),
     );
-    await expect
-      .poll(() => service.getMetrics(), { timeout: 10_000 })
-      .toMatchObject({
-        repositoryTargetCount: 1,
-        repositoryWorkspaceLinkCount: realWorktrees.length,
-        workspaceObservationSetupInFlightCount: 0,
-        workspaceRefreshInFlightCount: 0,
-        fileObserver: expect.objectContaining({
-          activeObservationCount: realWorktrees.length + 1,
-        }),
-      });
+    await metadata.waitForReady(service, realWorktrees.length);
     await waitForGitCommandMetricsIdle({ quietMs: 1_500, timeoutMs: 10_000 });
     stopGitCommandMetrics();
 
@@ -2159,7 +2183,7 @@ test("git push -u and repeat git push refresh only the pushed worktree even befo
       // Metrics may already be stopped.
     }
   }
-}, 60_000);
+}, 130_000);
 
 test("onWorkspaceStateMayHaveChanged refreshes watched shared refs while watcher events are held", async () => {
   const root = createTempDirSync("paseo-watched-state-change-");

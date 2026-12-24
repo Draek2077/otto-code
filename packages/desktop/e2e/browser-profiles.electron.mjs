@@ -76,7 +76,7 @@ export async function runProfileJourney({
   openWorkspace,
   artifactDir,
   url,
-  workspaceIds,
+  workspaceId,
   serverId,
   tool,
   restart,
@@ -188,10 +188,10 @@ export async function runProfileJourney({
     save();
   }
 
-  const workspace = (i) => openWorkspace(page, `${serverId}:${workspaceIds[i]}`);
+  const openProfileWorkspace = () => openWorkspace(page, `${serverId}:${workspaceId}`);
 
   try {
-    await workspace(0);
+    await openProfileWorkspace();
     const alice = await blank();
     await expect(picker()).toHaveAttribute("aria-label", "Browser profile: Default");
     await picker().click();
@@ -260,7 +260,7 @@ export async function runProfileJourney({
     expect(secondPid).not.toBe(firstPid);
     evidence.processes = [firstPid, secondPid];
 
-    await workspace(0);
+    await openProfileWorkspace();
     await verify(alice, "Work", "Alice", "after");
     await verify(bob, "Customer", "Bob", "after");
     await focus(untouched);
@@ -340,7 +340,7 @@ export async function runProfileJourney({
     if (process.platform === "win32") {
       page = await restart();
       await expect.poll(customerDirExists, { timeout: 15_000 }).toBe(false);
-      await workspace(0);
+      await openProfileWorkspace();
       await focus(alice);
       await waitForAccount(alice, "Alice");
       await expect(tab(bob)).toHaveCount(0);

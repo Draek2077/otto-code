@@ -1887,7 +1887,10 @@ async function main() {
     }
     const { page, status } = await launchDesktop({ approveSeededPlugin: true });
     async function checkProfiles() {
-      const caller = await createCallerAgent(daemonPort, paseoHome);
+      // OTTO(browser): leave the Visualizer split intact. Keep profile actions and
+      // their automation client together in the single-pane sibling workspace.
+      const workspaceId = workspaceIds[1];
+      const caller = await createCallerAgent(daemonPort, paseoHome, workspaceId);
       const profileClient = await connectBrowserToolClient(daemonPort, paseoHome, caller);
       const inspect = (expression) => evaluateDesktopWindow(inspectorPort, expression);
       try {
@@ -1896,7 +1899,7 @@ async function main() {
           inspect,
           artifactDir,
           url: target.url + "profile-account",
-          workspaceIds,
+          workspaceId,
           serverId: status.serverId,
           tool: (name, args) => callBrowserTool(profileClient, name, args),
           openWorkspace: openBrowserWorkspace,
