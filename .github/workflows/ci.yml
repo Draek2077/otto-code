@@ -482,9 +482,8 @@ jobs:
     name: server-tests (macos-15, file observation)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.full != 'false' || needs.changes.outputs.server != 'false') }}
-    # OTTO(test-allocation): run the Darwin watcher contract on the Intel macOS
-    # image so it can check the filesystem independently of the Apple Silicon queue.
-    runs-on: macos-15-intel
+    # OTTO(test-allocation): use the same macOS pool as the desktop Nix build.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

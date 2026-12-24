@@ -577,16 +577,35 @@ async function verifyBrowserHostRouting({ page, client, targetUrl, workspaceKey 
     assert(secondHost?.label && secondHost.label !== firstHost.label, "Windows share a host label");
     await expectBrowserHostNameInCommandCenter(secondWindow, secondHost.label);
 
-    // OTTO(browser-host): even with two windows, a request without a target
-    // belongs to the daemon. Neither Electron window should receive its tab.
+    // OTTO(browser-host): the daemon owns untargeted tabs. Visible workspaces
+    // discover them in the background without mounting a native Electron guest.
     const hosted = mcpPayload(
       await client.callTool({ name: "browser_new_tab", args: { url: targetUrl } }),
       "browser_new_tab",
     );
     expect(hosted.browserHost).toEqual(daemonHost);
     const tabId = `workspace-tab-browser_${hosted.browserId}`;
-    await expect(page.getByTestId(tabId)).toHaveCount(0);
-    await expect(secondWindow.getByTestId(tabId)).toHaveCount(0);
+    const windows = [page, secondWindow];
+    // A hidden window pauses metadata polling. Wait for a visible window to
+    // discover the tab before checking both windows for ownership or focus leaks.
+    const background = (win) => win.getByTestId(tabId).and(win.locator('[aria-selected="false"]'));
+    await expect
+      .poll(
+        async () => (await background(page).count()) + (await background(secondWindow).count()),
+        {
+          timeout: timeoutMs,
+        },
+      )
+      .toBeGreaterThan(0);
+    for (const win of windows) {
+      await expect(win.getByTestId(tabId).and(win.locator('[aria-selected="true"]'))).toHaveCount(
+        0,
+      );
+      await expect(win.locator(`[data-paseo-browser-id="${hosted.browserId}"]`)).toHaveCount(0);
+    }
+    expect((await callBrowserTool(client, "browser_list_tabs")).tabs).toMatchObject([
+      { browserId: hosted.browserId, browserHost: daemonHost },
+    ]);
     await callBrowserTool(client, "browser_close_tab", { browserId: hosted.browserId });
     expect((await callBrowserTool(client, "browser_list_tabs")).tabs).toEqual([]);
 
