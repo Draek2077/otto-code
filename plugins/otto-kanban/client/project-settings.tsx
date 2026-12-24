@@ -42,7 +42,7 @@ export function KanbanProjectSettings({
     key: JSON.stringify([props.host.id, projectId, attempt]),
     enabled: valid,
     load,
-    errorMessage: "Project board settings could not be loaded.",
+    errorMessage: "Project Kanban settings could not be loaded.",
   });
   if (!valid) return <SettingsRow label="Open Kanban from this project's Project Settings." />;
   if (state.status === "ready" && state.value.ok)

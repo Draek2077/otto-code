@@ -50,6 +50,7 @@ import {
   type UsageSidebarItemState,
 } from "./pinned";
 import { useUsageSummaryLines, type UsageSummaryLines } from "./summary-lines";
+import type { UsageTone } from "./types";
 import { UsageModal } from "./usage-modal";
 
 const ThemedTriangleAlert = withUnistyles(TriangleAlert);
@@ -501,7 +502,11 @@ const PinnedUsageLine = memo(function PinnedUsageLine({
                 <Fragment key={value.key}>
                   {meter ? (
                     <View style={[styles.meterSlot, leadStyle]}>
-                      <UsageMeter percent={meter.percent} tone={meter.tone} quiet />
+                      <UsageMeter
+                        percent={meter.percent}
+                        tone={meter.tone}
+                        style={styles.meterTrack(meter.tone)}
+                      />
                     </View>
                   ) : null}
                   <Text
@@ -663,6 +668,15 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: MIN_METER_WIDTH,
     marginRight: METER_GAP,
   },
+  // OTTO(usage): tint the track so zero still has a color without inventing any fill.
+  meterTrack: (tone: UsageTone) => ({
+    backgroundColor: {
+      default: theme.colors.statusSuccessTint,
+      ok: theme.colors.statusSuccessTint,
+      warning: theme.colors.statusWarningTint,
+      danger: theme.colors.statusDangerTint,
+    }[tone],
+  }),
   value: {
     flexShrink: 0,
     color: theme.colors.foreground,

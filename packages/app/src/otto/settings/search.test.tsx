@@ -169,6 +169,7 @@ vi.mock("@/components/settings/headings/settings-info-tip", () => ({
   SettingsInfoTip: () => null,
 }));
 vi.mock("@/screens/settings/host-page", () => ({
+  HostAgentsPage: () => <SettingsRow label="Agent instructions" />,
   HostWorkspacesPage: () => <SettingsRow label="Automatic Git fetch" />,
 }));
 vi.mock("@/otto/agent-profiles/teams-section", () => ({
@@ -423,6 +424,21 @@ it("routes a desktop category and a row through the real section page, scrolls, 
   }
 });
 
+it("shows Speech controls directly alongside Agent settings only on a supported host", () => {
+  f.params = { serverId: "test", hostSection: "agents" };
+  f.plugins = [plugin("otto-speech", "speech", "Speech")];
+  f.features = new Set(["pluginSettings", "ottoSpeech"]);
+  const view = render(<SettingsHostRoute />);
+  expect(screen.getByText("Agent instructions")).toBeTruthy();
+  expect(screen.getByTestId("advanced-toggle")).toBeTruthy();
+  expect(screen.queryByTestId("settings-feature-speech")).toBeNull();
+  expect(screen.queryByTestId("settings-feature-title")).toBeNull();
+  f.features = new Set(["pluginSettings"]);
+  view.rerender(<SettingsHostRoute />);
+  expect(screen.getByText("Agent instructions")).toBeTruthy();
+  expect(screen.queryByTestId("advanced-toggle")).toBeNull();
+});
+
 it("scopes a compact plugin hit to the selected host and reveals its collapsed target without invoking a setting", () => {
   f.compact = true;
   f.plugins = [
@@ -447,6 +463,8 @@ it("scopes a compact plugin hit to the selected host and reveals its collapsed t
   expect(f.replace).not.toHaveBeenCalled();
   f.params = route.params;
   view.rerender(<SettingsHostRoute />);
+  expect(screen.getByText("Agent instructions")).toBeTruthy();
+  expect(screen.queryByTestId("settings-feature-title")).toBeNull();
   expect(
     within(screen.getByTestId("advanced-toggle")).getByRole("button").getAttribute("aria-expanded"),
   ).toBe("true");

@@ -22,6 +22,8 @@ export interface WorkspaceTabLayoutMetrics {
 export interface WorkspaceTabLayoutInput {
   viewportWidth: number;
   tabLabelWidths: number[];
+  /** OTTO(tabs): some tabs, including Files and Changes, close only through their menu. */
+  tabCloseButtons?: readonly boolean[];
   metrics: WorkspaceTabLayoutMetrics;
   /**
    * Compact layouts are touch-first. Tabs keep their natural width and the row scrolls as soon as
@@ -85,11 +87,18 @@ export function computeWorkspaceTabLayout(
   const tabChromeWidth =
     input.metrics.tabIconWidth +
     input.metrics.tabContentGap +
-    input.metrics.tabHorizontalPadding * 2 +
-    input.metrics.closeButtonWidth;
-  const naturalWidths = input.tabLabelWidths.map((labelWidth) =>
-    clamp(tabChromeWidth + labelWidth, input.metrics.minTabWidth, input.metrics.maxTabWidth),
-  );
+    input.metrics.tabHorizontalPadding * 2;
+  const naturalWidths = input.tabLabelWidths.map((labelWidth, index) => {
+    const closeWidth =
+      closeButtonPolicy === "all" && input.tabCloseButtons?.[index] !== false
+        ? input.metrics.closeButtonWidth
+        : 0;
+    return clamp(
+      tabChromeWidth + labelWidth + closeWidth,
+      input.metrics.minTabWidth,
+      input.metrics.maxTabWidth,
+    );
+  });
   const naturalTotalWidth = naturalWidths.reduce((total, width) => total + width, 0);
   const minimumTotalWidth = input.metrics.minTabWidth * tabCount;
   // A row that scrolls has no reason to truncate: the tabs keep their natural widths and the

@@ -1345,8 +1345,13 @@ function useTabTrack(
     });
   }, [tabLabels, tabs, trackSnapshot, vertical]);
 
+  const tabCloseButtons = useMemo(
+    () => displayedTabs.map((item) => item.presentation.showCloseButton),
+    [displayedTabs],
+  );
   const { layout } = useWorkspaceTabLayout({
     tabLabelWidths: trackSnapshot?.labelWidths ?? [],
+    tabCloseButtons,
     viewportWidthOverride: tabsContainerWidth > 0 ? tabsContainerWidth : null,
     metrics: layoutMetrics,
     compact: isCompact,
@@ -1894,6 +1899,8 @@ const styles = StyleSheet.create((theme) => ({
     borderRightColor: theme.colors.border,
   },
   inlineAddButton: {
+    // OTTO(workspace-tabs): the track aligns its children to the pane edge.
+    height: TAB_RAIL_ITEM_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: theme.spacing[1],

@@ -52,6 +52,7 @@ export interface SearchFieldProps {
   variant?: "default" | "card" | "floating";
   /** Escape empties the field. Off where Escape already closes the surface around it. */
   clearOnEscape?: boolean;
+  onKeyPress?: TextInputProps["onKeyPress"]; // OTTO(settings-search): let the owning surface handle Escape.
   autoFocus?: boolean;
   focusOnClear?: boolean; // OTTO(settings-search): preserve keyboard input after clearing.
   onSubmitEditing?: () => void;
@@ -81,6 +82,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
       size = "md",
       variant = "default",
       clearOnEscape = false,
+      onKeyPress,
       autoFocus,
       focusOnClear,
       onSubmitEditing,
@@ -179,7 +181,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
         autoFocus={autoFocus}
         onSubmitEditing={onSubmitEditing}
         trailing={trailingContent}
-        onKeyPress={clearOnEscape ? handleKeyPress : undefined}
+        onKeyPress={clearOnEscape ? handleKeyPress : onKeyPress}
         role={role}
         aria-activedescendant={ariaActiveDescendant}
         aria-controls={ariaControls}

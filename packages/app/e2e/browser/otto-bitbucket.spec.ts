@@ -1,6 +1,8 @@
 import { test, expect } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { getServerId } from "../support/helpers/server-id";
+import { seedWorkspace } from "../support/helpers/seed-client";
+import { openProjects, openProjectSettings } from "../support/helpers/project-settings";
 import {
   readAtlassianAccount,
   saveAtlassianAccount,
@@ -9,6 +11,33 @@ import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { readBitbucketConnections } from "@getpaseo/plugin/otto/bitbucket-connections";
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
+test("Bitbucket projects link to host setup without embedding its forms", async ({
+  page,
+  e2eWorker,
+}, testInfo) => {
+  void e2eWorker;
+  const project = await seedWorkspace({
+    repoPrefix: "bitbucket-settings-",
+    repo: { originUrl: "https://bitbucket.org/otto-fixture/sample.git" },
+  });
+  try {
+    await openProjects(page);
+    await openProjectSettings(page, project.projectDisplayName);
+    const section = page.getByTestId("bitbucket-project-settings");
+    const manage = section.getByRole("button", { name: "Manage connections", exact: true });
+    await expect(manage).toBeVisible();
+    await expect(page.getByLabel("API token", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Load workspaces", { exact: true })).toHaveCount(0);
+    await manage.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("bitbucket-project.png") });
+    await manage.click();
+    await expect(page.getByRole("textbox", { name: "Connection name", exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(manage).toBeVisible();
+  } finally {
+    await project.cleanup();
+  }
+});
 for (const compact of [false, true]) {
   test(`Bitbucket settings expose coherent setup and retain stale drafts (${compact ? "compact" : "wide"})`, async ({
     page,

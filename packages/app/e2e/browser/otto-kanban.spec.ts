@@ -24,7 +24,9 @@ for (const compact of [false, true]) {
     await page.getByRole("button", { name: "Project Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/hosts\/[^/]+\/projects\//);
     const form = page.getByTestId("kanban-project-settings");
-    await expect(form).toBeVisible();
+    await expect(form.getByText("Project Kanban", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("bitbucket-project-settings")).toHaveCount(0);
+    await expect(page.getByText("Bitbucket connections", { exact: true })).toHaveCount(0);
     await form
       .getByRole("switch", { name: "Configure a board for this project", exact: true })
       .click();

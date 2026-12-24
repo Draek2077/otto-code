@@ -112,6 +112,12 @@ test("vertical rails remember their width and each pane keeps its own tab orient
     const rowBox = (await row.boundingBox())!;
     const toggleBox = (await toggle.boundingBox())!;
     const firstTab = (await selected.boundingBox())!;
+    const add = row.getByTestId("workspace-new-tab-button");
+    await add.hover();
+    const addBox = (await add.boundingBox())!;
+    const middle = (box: typeof firstTab) => box.y + box.height / 2;
+    expect(Math.abs(middle(addBox) - middle(firstTab))).toBeLessThan(1);
+    expect(addBox.y + addBox.height).toBeLessThan(rowBox.y + rowBox.height);
     expect(toggleBox.x - rowBox.x).toBe(4);
     expect(firstTab.x - (toggleBox.x + toggleBox.width)).toBe(4);
     await expect(otherRail).toBeVisible();

@@ -125,6 +125,16 @@ test("Escape on desktop Settings closes it and leaves the agent running", async 
     await focusComposer(page, "main");
     await openSettings(page);
 
+    // OTTO(settings-search): Escape belongs to the focused search before the workspace.
+    const search = page.getByTestId("settings-search-input");
+    await expect(search).toBeFocused();
+    await search.fill("theme");
+    await expect(page.getByTestId("settings-search-results")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await expect(page).toHaveURL(/\/settings/);
+
     await page.keyboard.press("Escape");
 
     await expect(page).toHaveURL(new RegExp(`/workspace/${workspace.workspaceId}`));

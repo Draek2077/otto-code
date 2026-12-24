@@ -121,8 +121,11 @@ export function openSpeechForm(initial: SpeechSnapshot, port: SpeechFormPort) {
   function admitted(kind: Operation) {
     return !closed && active && !state.busy && (!state.blocked || kind === "reload");
   }
-  async function confirmReload(kind: Operation) {
-    return kind !== "reload" || !dirty() || (await port.confirmReload());
+  function blocksEditing(kind: Operation) {
+    return kind === "reload" || kind === "retry";
+  }
+  async function confirmReload() {
+    return !dirty() || (await port.confirmReload());
   }
   async function perform(kind: Operation) {
     if (!admitted(kind)) return;
@@ -137,9 +140,11 @@ export function openSpeechForm(initial: SpeechSnapshot, port: SpeechFormPort) {
     const ticket = authority;
     const submittedVersion = version;
     const submittedCredentials = state.credentials;
-    publish({ busy: true, reading: !saving, error: "", notice: "" });
+    // A readiness refresh can follow an autosave while a picker is open. It never replaces
+    // the draft, so keep accepting edits and let finish() schedule the next write.
+    publish({ busy: true, reading: blocksEditing(kind), error: "", notice: "" });
     try {
-      if (kind === "reload" && !(await confirmReload(kind))) return;
+      if (kind === "reload" && !(await confirmReload())) return;
       if (!isLive(ticket)) return;
       writing = saving || kind === "retry";
       let result: SpeechSnapshot;

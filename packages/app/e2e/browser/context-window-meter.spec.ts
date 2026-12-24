@@ -767,6 +767,9 @@ test("usage arriving after the card opens never moves its bottom edge", async ({
   const recording = await recordContextWindowFrames(page);
   const card = await pressContextWindowMeter(page);
   await expect(card.getByText("Loading usage...", { exact: true })).toBeVisible();
+  // OTTO(usage-popup): a visible label can precede the recorder's first paint.
+  // Keep the response gated until the loading position has actually been sampled.
+  await recording.waitForLoadingFrame();
   arrival.open();
   await expect(usageCard(card, "claude:work")).toBeVisible();
   await page.waitForTimeout(300);

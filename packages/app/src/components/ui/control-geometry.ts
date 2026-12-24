@@ -101,6 +101,8 @@ export const ICON_BUTTON_SIZES = {
  * its controls are disc-sized and centre in it.
  */
 export const TOOLBAR_CONTROL_SIZES = { touch: TOUCH_TARGET, pointer: 28 } satisfies SizingValue;
+// OTTO(sidebar-footer): match the desktop Brain slot and keep touch overflow at its usual threshold.
+export const FOOTER_CONTROL_SIZES = { ...TOOLBAR_CONTROL_SIZES, pointer: 32 };
 export const TOOLBAR_CONTROL_HEIGHT = bySizing(TOOLBAR_CONTROL_SIZES);
 
 /**

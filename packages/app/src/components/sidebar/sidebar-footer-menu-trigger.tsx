@@ -16,13 +16,11 @@ export function SidebarFooterMenuTrigger({
   icon,
   label,
   menuOpen,
-  iconSize = "md", // OTTO(sidebar-footer)
   testID,
 }: {
   icon: LucideIcon;
   label: string;
   menuOpen: boolean;
-  iconSize?: "md" | "xl";
   testID: string;
 }): ReactElement {
   return (
@@ -40,7 +38,8 @@ export function SidebarFooterMenuTrigger({
                 <SidebarFooterIconHighlight visible={pressed || open} />
                 <DensityIcon
                   icon={icon}
-                  size={iconSize}
+                  size="xl"
+                  sizeAdjustment={-2} // OTTO(sidebar-footer): match the other outline glyphs.
                   color={hovered ? "foreground" : "foregroundMuted"}
                 />
               </>
@@ -57,12 +56,10 @@ export function SidebarFooterMenuTrigger({
 
 const styles = StyleSheet.create((theme) => ({
   trigger: {
-    width: density.iconButton,
+    width: density.footerControl,
     height: density.iconButton,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: theme.spacing[1],
-    paddingHorizontal: theme.spacing[1],
   },
   tooltipText: {
     fontSize: theme.fontSize.base,

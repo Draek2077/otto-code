@@ -21,7 +21,7 @@ const WIDTH_244 = { width: 244 };
 const WIDTH_90 = { width: 90 };
 const NOOP = () => {};
 
-function makeSource(percent: string): PinnedUsageSource {
+function makeSource(percent: number): PinnedUsageSource {
   return {
     key: "claude:acct",
     icon: null,
@@ -29,24 +29,29 @@ function makeSource(percent: string): PinnedUsageSource {
     values: [
       {
         key: "claude:acct/5h",
-        label: `Claude 5h ${percent}`,
-        valueText: percent,
+        label: `Claude 5h ${percent}%`,
+        valueText: `${percent}%`,
         shortLabel: "5h",
         compactLabel: "5h",
-        meter: { percent: 31, tone: "default" },
+        meter: { percent, tone: "default" },
       },
     ],
   };
 }
 
+const ZERO_STATE: UsageSidebarItemState = {
+  kind: "summary",
+  sources: [makeSource(0)],
+  complete: true,
+};
 const STATE_1: UsageSidebarItemState = {
   kind: "summary",
-  sources: [makeSource("31%")],
+  sources: [makeSource(31)],
   complete: true,
 };
 const STATE_2: UsageSidebarItemState = {
   kind: "summary",
-  sources: [makeSource("88%")],
+  sources: [makeSource(88)],
   complete: true,
 };
 const LOADING_STATE: UsageSidebarItemState = { kind: "loading" };
@@ -80,6 +85,27 @@ afterEach(() => {
     act(() => entry.root.unmount());
     entry.container.remove();
   }
+});
+
+// OTTO(usage): an empty quota track still communicates its status.
+it("tints a zero-use meter green without drawing a positive fill", async () => {
+  const container = mount(
+    <UsageItemButton
+      label="Usage"
+      state={ZERO_STATE}
+      errorLabel="Error"
+      onPress={NOOP}
+      typographyKey="14:system"
+    />,
+  );
+  const value = () => container.querySelector('[data-testid="sidebar-usage-pinned-value"]');
+  await expect.poll(() => value()?.textContent).toBe("0% 5h");
+  const track = value()!.previousElementSibling!.firstElementChild!;
+  const fill = track.firstElementChild!;
+  expect(track.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(getComputedStyle(track).backgroundColor).toContain("rgba(21, 128, 61, 0.");
+  expect(getComputedStyle(fill).backgroundColor).toBe("rgb(21, 128, 61)");
+  expect(fill.getBoundingClientRect().width).toBe(0);
 });
 
 describe("UsageItemButton measurement and hover stability", () => {

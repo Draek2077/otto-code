@@ -95,6 +95,7 @@ function removeOwnedFixture(root: string): void {
   fs.rmSync(root, { recursive: true, force: true });
 }
 interface BrainOwnerFixture {
+  endpoint: string;
   modelId: string;
   modelName: string;
   profileContext(): Promise<number>;
@@ -182,6 +183,7 @@ export const test = base.extend<{ brainOwner: BrainOwnerFixture }>({
         credential: { action: "keep" },
       });
       await provide({
+        endpoint: `http://127.0.0.1:${service.port}`,
         modelId: model.id,
         modelName: model.displayName,
         engineDiagnostics: () => ({

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
 import { useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
   readBitbucketConnections,
@@ -8,6 +10,7 @@ import {
 } from "@getpaseo/plugin/otto/bitbucket-connections";
 import {
   SettingsCard,
+  SettingsDetailRow,
   SettingsRow,
   SettingsSection,
   SettingsInput,
@@ -19,6 +22,7 @@ import { Alert } from "@/components/ui/alert";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { openBitbucketConnectionForm, type BitbucketConnectionForm } from "./connection-form";
 import { BitbucketRepositories } from "./repositories";
+import { BitbucketActions } from "./actions";
 
 function AccountRow({
   account,
@@ -32,12 +36,14 @@ function AccountRow({
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   return (
     <SettingsRow label={account.label} hint={account.email ?? account.account}>
-      <Button variant="outline" size="sm" disabled={state.busy || state.blocked} onPress={edit}>
-        Edit
-      </Button>
-      <Button variant="outline" size="sm" disabled={state.busy || state.blocked} onPress={remove}>
-        Remove
-      </Button>
+      <BitbucketActions>
+        <Button variant="outline" size="sm" disabled={state.busy || state.blocked} onPress={edit}>
+          Edit
+        </Button>
+        <Button variant="outline" size="sm" disabled={state.busy || state.blocked} onPress={remove}>
+          Remove
+        </Button>
+      </BitbucketActions>
     </SettingsRow>
   );
 }
@@ -80,19 +86,19 @@ function Editor({ model }: { model: BitbucketConnectionForm }) {
         />
       ) : null}
       <SettingsSwitch
-        label={state.origin.projectId ? "Use for this project" : "Use as host default"}
+        label="Use as host default"
         value={state.draft.select}
         onValueChange={select}
         disabled={state.busy}
       />
-      <SettingsRow label="Connection">
-        <Button variant="outline" onPress={model.cancel} disabled={state.busy}>
+      <BitbucketActions row>
+        <Button size="sm" variant="outline" onPress={model.cancel} disabled={state.busy}>
           Cancel
         </Button>
-        <Button onPress={model.save} disabled={state.busy || state.blocked}>
+        <Button size="sm" onPress={model.save} disabled={state.busy || state.blocked}>
           {state.busy ? "Saving…" : "Save connection"}
         </Button>
-      </SettingsRow>
+      </BitbucketActions>
     </SettingsCard>
   );
 }
@@ -123,6 +129,11 @@ function ConnectionForm({
   }, [model, active]);
   useEffect(() => () => model.close(), [model]);
   const add = useCallback(() => model.begin(), [model]);
+  const router = useRouter();
+  const manage = useCallback(() => {
+    router.push(buildPluginSettingsRoute(hostId, "otto-integrations", "bitbucket"));
+  }, [hostId, router]);
+  const refreshProject = useCallback(() => model.reload(async () => true), [model]);
   const choose = useCallback(
     (value: string) => {
       model.choose(value);
@@ -153,17 +164,68 @@ function ConnectionForm({
       values.push({ value: state.selection, label: "Unavailable saved connection" });
     return values;
   }, [initial.projectId, state.origin.connections, state.selection]);
+  const accountActions = useMemo(
+    () => (
+      <BitbucketActions>
+        <Button size="sm" variant="outline" onPress={reload} disabled={state.busy}>
+          Reload
+        </Button>
+        {!state.editing ? (
+          <Button size="sm" variant="outline" onPress={add} disabled={state.busy || state.blocked}>
+            Add connection
+          </Button>
+        ) : null}
+      </BitbucketActions>
+    ),
+    [reload, add, state.busy, state.blocked, state.editing],
+  );
+  if (initial.projectId) {
+    const canChoose = options.length > 1;
+    return (
+      <SettingsSection title="Bitbucket" testID="bitbucket-project-settings">
+        <SettingsCard>
+          {canChoose ? (
+            <SettingsSelect
+              label="Project connection"
+              value={state.selection}
+              options={options}
+              onValueChange={choose}
+              disabled={state.busy || state.blocked}
+            />
+          ) : null}
+          {state.error ? (
+            <SettingsRow label="Connection" error={state.error}>
+              <Button variant="outline" size="sm" onPress={refreshProject} disabled={state.busy}>
+                Reload
+              </Button>
+            </SettingsRow>
+          ) : null}
+          <SettingsDetailRow
+            label="Manage connections"
+            hint={
+              canChoose
+                ? undefined
+                : "This project uses the host default. Add a connection in Workspaces to choose a different account."
+            }
+            onPress={manage}
+            disabled={state.busy}
+          />
+        </SettingsCard>
+      </SettingsSection>
+    );
+  }
   return (
     <>
       <SettingsSection
-        title="Bitbucket connections"
+        title="Accounts"
         info="API accounts stay on this host. Git continues to use its own SSH keys and credential helper."
+        trailing={accountActions}
       >
         {state.error ? <Alert variant="error" description={state.error} /> : null}
         {state.message ? <Alert variant="info" description={state.message} /> : null}
         <SettingsCard>
           <SettingsSelect
-            label={initial.projectId ? "Project connection" : "Default connection"}
+            label="Default connection"
             value={state.selection}
             options={options}
             onValueChange={choose}
@@ -172,42 +234,36 @@ function ConnectionForm({
           {state.origin.connections.map((account) => (
             <AccountRow key={account.id} account={account} model={model} />
           ))}
-          <SettingsRow label="Accounts">
-            <Button variant="outline" onPress={add} disabled={state.busy || state.blocked}>
-              Add connection
-            </Button>
-            <Button variant="outline" onPress={reload} disabled={state.busy}>
-              Reload
-            </Button>
-          </SettingsRow>
         </SettingsCard>
-        {state.editing ? <Editor key={state.generation} model={model} /> : null}
         {state.removeId ? (
           <SettingsCard>
             <SettingsRow
-              label="Remove this connection?"
+              label={`Remove ${state.origin.connections.find((account) => account.id === state.removeId)?.label ?? "this connection"}?`}
               hint="Projects using it remain disconnected until you explicitly choose an account."
             >
-              <Button variant="outline" onPress={model.cancel} disabled={state.busy}>
-                Keep connection
-              </Button>
-              <Button
-                variant="destructive"
-                onPress={model.remove}
-                disabled={state.busy || state.blocked}
-              >
-                Remove connection
-              </Button>
+              <BitbucketActions>
+                <Button size="sm" variant="outline" onPress={model.cancel} disabled={state.busy}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onPress={model.remove}
+                  disabled={state.busy || state.blocked}
+                >
+                  Remove
+                </Button>
+              </BitbucketActions>
             </SettingsRow>
           </SettingsCard>
         ) : null}
       </SettingsSection>
-      <BitbucketRepositories
-        hostId={hostId}
-        projectId={initial.projectId ?? undefined}
-        revision={state.origin.revision}
-        active={active}
-      />
+      {state.editing ? (
+        <SettingsSection title={state.draft.id ? "Edit connection" : "Add connection"}>
+          <Editor key={state.generation} model={model} />
+        </SettingsSection>
+      ) : null}
+      <BitbucketRepositories hostId={hostId} revision={state.origin.revision} active={active} />
     </>
   );
 }
@@ -245,14 +301,17 @@ export function BitbucketConnectionSettings({
   }, [hostId, projectId, read, loaded, active, attempt]);
   if (loaded) return <ConnectionForm hostId={hostId} initial={loaded} active={active} />;
   return (
-    <SettingsCard>
-      <SettingsRow label={error || "Loading Bitbucket connections…"} error={error || null} />
-      {error ? (
-        <Button variant="outline" onPress={retry}>
-          Retry
-        </Button>
-      ) : null}
-    </SettingsCard>
+    <SettingsSection title="Bitbucket">
+      <SettingsCard>
+        <SettingsRow label={error ? "Connections" : "Loading connections…"} error={error || null}>
+          {error ? (
+            <Button size="sm" variant="outline" onPress={retry}>
+              Retry
+            </Button>
+          ) : null}
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 export function BitbucketHostSettings(props: PluginSurfaceProps) {

@@ -39,7 +39,7 @@ export function TargetForm({
     await model.reload(read);
   }, [model, read]);
   return (
-    <SettingsSection title="Project board settings" testID="kanban-project-settings">
+    <SettingsSection title="Project Kanban" testID="kanban-project-settings">
       <SettingsCard>
         <SettingsSwitch
           label="Configure a board for this project"

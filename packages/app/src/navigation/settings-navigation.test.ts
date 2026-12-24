@@ -97,6 +97,16 @@ describe("settings navigation sidebar handoff", () => {
     expect(pushed).toEqual(["/settings"]);
   });
 
+  // OTTO(speech): the old deep link now opens inline in Agents.
+  it("returns from an inline Speech link to Settings without reopening Agents", () => {
+    const dismissedTo: unknown[] = [];
+    returnFromSettings(
+      { kind: "host", serverId: "host-a", section: "agents", feature: "speech" },
+      { dismissTo: (route) => dismissedTo.push(route) },
+    );
+    expect(dismissedTo).toEqual(["/settings"]);
+  });
+
   it("opens the sidebar over Settings root on compact without leaving /settings", () => {
     usePanelStore.getState().showMobileAgent();
     let fallbackCalls = 0;

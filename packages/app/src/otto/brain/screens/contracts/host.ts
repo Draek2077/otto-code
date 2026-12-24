@@ -56,10 +56,8 @@ export interface BrainHostStatus extends BrainStateInput {
   pid: number | null;
   version: string | null;
   runtime: string | null;
-  host: string | null;
-  displayHost: string | null;
-  port: number | null;
-  secure: boolean;
+  /** Complete connection URL from the daemon, independent of the owner's saved listener. */
+  endpoint: string | null;
   model: string | null;
   modelId: string | null;
   vramBytes: number | null;

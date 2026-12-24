@@ -8,8 +8,9 @@ Bitbucket Data Center has a different API and is not registered as Cloud.
 
 ## Account ownership
 
-Host Settings > Workspaces > Bitbucket connections opens named connections. Project
-Settings selects a project override; an unset override inherits the host default.
+Host Settings > Workspaces > Bitbucket connections manages accounts, the host
+default and repository discovery and creation. Project Settings shows a connection
+override only for Bitbucket Cloud projects. An unset override inherits the host default.
 Without a named selection, the host's shared Atlassian account supplies the API
 identity. An unavailable or removed selected connection refuses access instead
 of switching accounts. Git continues to own SSH keys and credential helpers.

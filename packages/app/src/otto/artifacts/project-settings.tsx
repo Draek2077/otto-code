@@ -5,7 +5,7 @@ import { useHostFeature } from "@/runtime/host-features";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import type { ArtifactScope } from "@getpaseo/plugin/otto/artifacts";
-import { ProjectStorageSettings } from "./screen";
+import { ArtifactProjectStorage } from "./settings";
 /** The canonical project settings page owns placement; the feature owns its controls and RPC. */
 export function OttoArtifactProjectSettings({
   serverId,
@@ -25,7 +25,7 @@ export function OttoArtifactProjectSettings({
   if (!available || !plugin) return null;
   return (
     <PluginInstallationProvider plugin={plugin}>
-      <ProjectStorageSettings scope={scope} active={visible && retained} />
+      <ArtifactProjectStorage scope={scope} active={visible && retained} />
     </PluginInstallationProvider>
   );
 }

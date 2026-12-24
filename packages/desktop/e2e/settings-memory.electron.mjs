@@ -56,9 +56,8 @@ async function rotateSettings(page) {
 
   for (const title of SETTINGS_DESTINATIONS) {
     await openSettingsDestination(page, title);
-    // OTTO(speech): the provider page lives under the host's Speech settings.
+    // OTTO(speech): Agents includes the provider setup entry directly.
     if (title === "Agents") {
-      await page.getByTestId("settings-feature-speech").getByRole("button").click();
       await page.getByTestId("speech-provider-setup").getByRole("button").click();
       await page.getByTestId("voice-settings").waitFor({ state: "visible" });
     }

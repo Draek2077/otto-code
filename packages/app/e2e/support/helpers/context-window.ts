@@ -49,18 +49,21 @@ export interface ContextWindowFrame {
   usageCards: number;
 }
 
+interface ContextWindowRecorder {
+  __contextWindowFrames: ContextWindowFrame[];
+  __contextWindowRecording: boolean;
+}
+
 /**
  * Reads the hover card as it was painted, every frame, until stopped, so a state that lasted one
  * frame is seen. Stop it only after everything has settled.
  */
-export async function recordContextWindowFrames(
-  page: Page,
-): Promise<{ stop: () => Promise<ContextWindowFrame[]> }> {
+export async function recordContextWindowFrames(page: Page): Promise<{
+  waitForLoadingFrame: () => Promise<void>;
+  stop: () => Promise<ContextWindowFrame[]>;
+}> {
   await page.evaluate(() => {
-    const recorder = window as unknown as {
-      __contextWindowFrames: ContextWindowFrame[];
-      __contextWindowRecording: boolean;
-    };
+    const recorder = window as unknown as ContextWindowRecorder;
     recorder.__contextWindowFrames = [];
     recorder.__contextWindowRecording = true;
     // The outer popup owns the anchored edge. The inner padding and border
@@ -110,12 +113,17 @@ export async function recordContextWindowFrames(
     requestAnimationFrame(sample);
   });
   return {
+    waitForLoadingFrame: async () => {
+      const hasSample = () =>
+        page.evaluate(() => {
+          const recorder = window as unknown as ContextWindowRecorder;
+          return recorder.__contextWindowFrames.some((frame) => frame.mounted && frame.loading);
+        });
+      await expect.poll(hasSample).toBe(true);
+    },
     stop: () =>
       page.evaluate(() => {
-        const recorder = window as unknown as {
-          __contextWindowFrames: ContextWindowFrame[];
-          __contextWindowRecording: boolean;
-        };
+        const recorder = window as unknown as ContextWindowRecorder;
         recorder.__contextWindowRecording = false;
         return recorder.__contextWindowFrames;
       }),

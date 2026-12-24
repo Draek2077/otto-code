@@ -107,6 +107,17 @@ function fixture(): BrainConnectionStateSnapshot {
     error: null,
   };
 }
+test.each([
+  "https://owner.example.test:1234",
+  "http://127.0.0.1:4567",
+  "https://[2001:db8::1]:8443",
+  null,
+])("Overview preserves the daemon endpoint %s even without owner settings", (endpoint) => {
+  const state = fixture();
+  state.endpoint = endpoint;
+  expect(statusToView(state, null).endpoint).toBe(endpoint);
+});
+
 test("dual brains retain resident-qualified slot identity and distinct actual proxy stages", () => {
   const status = statusToView(fixture(), null);
   expect(status.slots?.threads).toMatchObject([

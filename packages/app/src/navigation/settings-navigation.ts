@@ -113,7 +113,7 @@ function resolveSettingsParentRoute(view: Exclude<SettingsView, { kind: "root" }
     case "host": {
       const screen = screenForSection(view.section, view.feature);
       if (screen?.providerId) return buildProviderSettingsRoute(view.serverId, screen.providerId);
-      return view.feature
+      return view.feature && !screen?.inline
         ? buildSettingsHostSectionRoute(view.serverId, view.section)
         : buildSettingsRoute();
     }

@@ -10,8 +10,11 @@ import { OttoCodeSettings } from "@/otto/editor/settings/page"; // OTTO(editor)
 import { OpenSourceMentions } from "@/otto/settings/open-source-mentions"; // OTTO(settings)
 import { VisualizerSettings } from "@/otto/visualizer/bridge";
 import { ZoomRecorderSettings } from "@/otto/zoom-recorder/settings"; // OTTO(zoom-recorder)
-import { HostSettingsForm, HostSettingsLinks } from "@/otto/settings/host-settings"; // OTTO(settings)
-import { buildPluginSettingsRoute } from "@/plugins/settings/routes";
+import {
+  HostSettingsForm,
+  HostSettingsLinks,
+  InlineHostSettings,
+} from "@/otto/settings/host-settings"; // OTTO(settings)
 import { hasSpeechSettings, screenForSection } from "@/otto/settings/host-screens";
 import { TeamsPage } from "@/otto/agent-profiles/teams-section";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
@@ -321,9 +324,7 @@ function renderHostSettingsContent(
   view: Extract<SettingsView, { kind: "host" }>,
   search: SettingsSearchState,
 ): ReactNode {
-  const links = (
-    <HostSettingsLinks serverId={view.serverId} section={view.section} screens={search.screens} />
-  );
+  const contributions = { serverId: view.serverId, section: view.section, screens: search.screens };
   switch (view.section) {
     case "teams":
     case "brain":
@@ -334,7 +335,7 @@ function renderHostSettingsContent(
       return (
         <>
           <HostAgentsPage serverId={view.serverId} />
-          {links}
+          <InlineHostSettings {...contributions} />
         </>
       );
     case "metadata":
@@ -354,7 +355,7 @@ function renderHostSettingsContent(
       return (
         <>
           <HostWorkspacesPage serverId={view.serverId} />
-          {links}
+          <HostSettingsLinks {...contributions} />
         </>
       );
     case "voice":
@@ -1414,6 +1415,7 @@ function SettingsSidebar({
     <SettingsSearchMenu
       search={search}
       guardNavigation={guardNavigation}
+      onBackToWorkspace={onBackToWorkspace}
       wide={isDesktop}
       sidebarScroll={sidebarScroll}
       hostName={hosts.find((host) => host.serverId === activeHostServerId)?.label}
@@ -1562,7 +1564,10 @@ function SettingsDetailPane({
       (view.kind === "host" &&
         search.screens.some(
           (screen) =>
-            !screen.root && screen.section === view.section && screen.screenId === view.feature,
+            !screen.root &&
+            !screen.inline &&
+            screen.section === view.section &&
+            screen.screenId === view.feature,
         )))
       ? undefined
       : detailTitle;
@@ -1865,10 +1870,10 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
     view.kind === "host" && view.section === "voice" && hasSpeechSettings(search.screens);
   const backFromProviders = useCallback(() => {
     if (view.kind === "host")
-      router.replace(buildPluginSettingsRoute(view.serverId, "otto-speech", "speech"));
+      router.replace(buildSettingsHostSectionRoute(view.serverId, "agents"));
   }, [router, view]);
   const detailTitle = ((): string | undefined => {
-    if (providerSetup) return isCompactLayout ? "Speech" : undefined;
+    if (providerSetup) return isCompactLayout ? t("settings.hostSections.agents") : undefined;
     // The plugin page heads itself with the plugin's name and icon.
     if (pluginPage) return undefined;
     if (view.kind === "host") {
@@ -1941,7 +1946,8 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
         </SettingsCard>
       );
     }
-    if (form) {
+    // OTTO(speech): existing feature links and search targets open the same Agents pane.
+    if (form && !form.inline) {
       const parent = HOST_SECTION_ITEMS.find((item) => item.id === hostView.section);
       return (
         <HostSettingsForm

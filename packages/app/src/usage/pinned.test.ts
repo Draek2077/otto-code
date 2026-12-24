@@ -330,6 +330,38 @@ describe("resolvePinnedUsage", () => {
     ]);
   });
 
+  // OTTO(usage): the sidebar uses fixed consumption thresholds across providers.
+  it.each([
+    [0, "default"],
+    [59.99, "default"],
+    [60, "warning"],
+    [80, "warning"],
+    [80.01, "danger"],
+    [100, "danger"],
+  ] as const)("colors a pinned window at %s%% used as %s", (usedPct, tone) => {
+    const entry = report({
+      sourceId: "claude",
+      sourceLabel: "Claude",
+      windows: [{ id: "weekly", label: "Weekly", usedPct, tone: "ok" }],
+    });
+    const pins = [{ sourceId: "claude", windowId: "weekly" }];
+    expect(windows([entry], preferences(pins))[0].meter).toEqual({ percent: usedPct, tone });
+    expect(windows([entry], preferences(pins, "remaining"))[0].meter).toEqual({
+      percent: 100 - usedPct,
+      tone,
+    });
+  });
+
+  it("derives the sidebar color from consumption when only remaining quota is reported", () => {
+    const entry = report({
+      sourceId: "codex",
+      sourceLabel: "Codex",
+      windows: [{ id: "weekly", label: "Weekly", remainingPct: 10 }],
+    });
+    const prefs = preferences([{ sourceId: "codex", windowId: "weekly" }], "remaining");
+    expect(windows([entry], prefs)[0].meter).toEqual({ percent: 10, tone: "danger" });
+  });
+
   it("formats the share left when the user reads usage as remaining", () => {
     const items = windows(
       [claude, codex],

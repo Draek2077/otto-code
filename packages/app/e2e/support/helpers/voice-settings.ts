@@ -14,9 +14,8 @@ export async function openVoiceSettings(page: Page): Promise<void> {
   await gotoAppShell(page);
   await openSettings(page);
   await openSettingsHost(page, serverId);
-  // OTTO(speech): the host's provider sheets are a detail of Speech.
+  // OTTO(speech): the host's provider sheets open from the inline controls in Agents.
   await page.getByTestId("settings-host-section-agents").click();
-  await page.getByTestId("settings-feature-speech").getByRole("button").click();
   await page.getByTestId("speech-provider-setup").getByRole("button").click();
   await expect(page.getByTestId("voice-settings")).toBeVisible();
   await expect(page.getByTestId("voice-settings").getByRole("switch")).toHaveCount(0);

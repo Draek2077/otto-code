@@ -51,19 +51,31 @@ async function expectExternalPage(
   actionTestID: string,
   expectedUrl: RegExp,
 ): Promise<void> {
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByTestId(actionTestID).click();
-  const popup = await popupPromise;
-  expect(popup.url()).toMatch(expectedUrl);
-  await popup.close();
+  // Verify the destination requested by Otto independently of redirects, sign-in or network access.
+  const context = page.context();
+  const serveDestination = (route: import("@playwright/test").Route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Support</title>" });
+  await context.route(expectedUrl, serveDestination);
+  try {
+    const popupPromise = page.waitForEvent("popup");
+    await page.getByTestId(actionTestID).click();
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(expectedUrl);
+    await popup.close();
+  } finally {
+    await context.unroute(expectedUrl, serveDestination);
+  }
 }
 
 test("opens troubleshooting and support destinations", async ({ page }) => {
   await gotoAppShell(page);
   await expect(page.getByTestId("sidebar-help")).toBeVisible();
-  // OTTO(sidebar-footer): primary navigation keeps its established desktop glyph size.
-  await expect(page.getByTestId("sidebar-settings").locator("svg")).toHaveAttribute("width", "24");
-  await expect(page.getByTestId("sidebar-help").locator("svg")).toHaveAttribute("width", "24");
+  // OTTO(sidebar-footer): outline icons use a smaller canvas than the inset Brain artwork.
+  for (const id of ["add-project", "hosts-trigger", "schedules", "archived", "help", "settings"]) {
+    const button = page.getByTestId("sidebar-" + id);
+    await expect(button.locator("svg")).toHaveAttribute("width", "22");
+    await expect(button).toHaveCSS("width", "32px");
+  }
 
   await test.step("opens diagnostics and keyboard shortcuts", async () => {
     await openHelpMenu(page);

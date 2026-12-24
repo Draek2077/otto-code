@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { useAddProjectFlowStore } from "@/stores/add-project-flow-store";
 import { openBitbucketRepositoryForm, type BitbucketRepositoryForm } from "./repository-form";
+import { BitbucketActions } from "./actions";
 
 const protocols = [
   { value: "ssh", label: "SSH" },
@@ -42,12 +43,10 @@ function RepositoryRow({
 }
 export function BitbucketRepositories({
   hostId,
-  projectId,
   revision,
   active,
 }: {
   hostId: string;
-  projectId?: string;
   revision: string;
   active: boolean;
 }) {
@@ -56,9 +55,9 @@ export function BitbucketRepositories({
     workspaces = useRpc(readBitbucketWorkspaces);
   const [model] = useState(() =>
     openBitbucketRepositoryForm(revision, {
-      workspaces: () => workspaces({ hostId, ...(projectId ? { projectId } : {}) }),
-      list: (input) => list({ hostId, ...(projectId ? { projectId } : {}), ...input }),
-      create: (input) => create({ hostId, ...(projectId ? { projectId } : {}), ...input }),
+      workspaces: () => workspaces({ hostId }),
+      list: (input) => list({ hostId, ...input }),
+      create: (input) => create({ hostId, ...input }),
       clone: (repository, protocol) =>
         useAddProjectFlowStore.getState().openRepository(hostId, {
           id: repository.fullName,
@@ -110,114 +109,123 @@ export function BitbucketRepositories({
     [model, revision],
   );
   return (
-    <SettingsSection title="Bitbucket repositories">
-      {state.error ? <Alert variant="error" description={state.error} /> : null}
-      {state.message ? <Alert variant="info" description={state.message} /> : null}
-      {state.revision !== revision || state.blocked ? (
+    <>
+      <SettingsSection title="Repositories">
+        {state.error ? <Alert variant="error" description={state.error} /> : null}
+        {state.message ? <Alert variant="info" description={state.message} /> : null}
+        {state.revision !== revision || state.blocked ? (
+          <SettingsCard>
+            <SettingsRow label="Review account and remote state before another create">
+              <Button variant="outline" onPress={acknowledge} disabled={state.busy}>
+                Review and continue
+              </Button>
+            </SettingsRow>
+          </SettingsCard>
+        ) : null}
         <SettingsCard>
-          <SettingsRow label="Review account and remote state before another create">
-            <Button variant="outline" onPress={acknowledge} disabled={state.busy}>
-              Review and continue
-            </Button>
-          </SettingsRow>
-        </SettingsCard>
-      ) : null}
-      <SettingsCard>
-        <SettingsRow label="Accessible workspaces">
-          <Button
-            variant="outline"
-            onPress={model.discover}
-            disabled={state.busy || state.revision !== revision}
-          >
-            Load workspaces
-          </Button>
-        </SettingsRow>
-        {state.workspaces.length ? (
-          <SettingsSelect
-            label="Workspace"
-            value={state.workspace}
-            options={state.workspaces.map((entry) => ({ value: entry.id, label: entry.label }))}
-            onValueChange={workspace}
-            disabled={state.busy}
-          />
-        ) : null}
-        {state.workspacesTruncated ? (
-          <SettingsRow label="More workspaces are available. Enter another workspace ID directly." />
-        ) : null}
-        <SettingsInput
-          label="Workspace ID"
-          initialValue={state.workspace}
-          onChangeText={workspace}
-          disabled={state.busy}
-        />
-        <SettingsInput
-          label="Search repositories"
-          initialValue={state.query}
-          onChangeText={query}
-          disabled={state.busy}
-        />
-        <SettingsSelect
-          label="Clone protocol"
-          value={state.protocol}
-          options={protocols}
-          onValueChange={protocol}
-          disabled={state.busy}
-        />
-        <SettingsRow label="Repository actions">
-          <Button variant="outline" onPress={model.search} disabled={state.busy}>
-            {state.busy ? "Working…" : "Search"}
-          </Button>
-          <Button
-            variant="outline"
-            onPress={begin}
-            disabled={state.busy || state.blocked || state.revision !== revision}
-          >
-            New repository
-          </Button>
-        </SettingsRow>
-        {state.repositories.map((repository) => (
-          <RepositoryRow key={repository.fullName} repository={repository} model={model} />
-        ))}
-        {state.searched && state.repositories.length === 0 ? (
-          <SettingsRow label="No repositories found" />
-        ) : null}
-        {state.truncated ? (
-          <SettingsRow label="More repositories match. Narrow the search to see another result." />
-        ) : null}
-      </SettingsCard>
-      {state.creating ? (
-        <SettingsCard>
-          <SettingsInput
-            label="Repository name"
-            initialValue={state.name}
-            onChangeText={name}
-            disabled={state.busy}
-          />
-          <SettingsInput
-            label="Description"
-            initialValue={state.description}
-            onChangeText={description}
-            disabled={state.busy}
-          />
-          <SettingsSwitch
-            label="Private repository"
-            value={state.private}
-            onValueChange={privacy}
-            disabled={state.busy}
-          />
-          <SettingsRow label="Create repository">
-            <Button variant="outline" onPress={cancel} disabled={state.busy}>
-              Cancel
-            </Button>
+          <SettingsRow label="Bitbucket workspaces">
             <Button
-              onPress={submit}
-              disabled={state.busy || state.blocked || state.revision !== revision}
+              size="sm"
+              variant="outline"
+              onPress={model.discover}
+              disabled={state.busy || state.revision !== revision}
             >
-              Create repository
+              Load workspaces
             </Button>
           </SettingsRow>
+          {state.workspaces.length ? (
+            <SettingsSelect
+              label="Workspace"
+              value={state.workspace}
+              options={state.workspaces.map((entry) => ({ value: entry.id, label: entry.label }))}
+              onValueChange={workspace}
+              disabled={state.busy}
+            />
+          ) : null}
+          {state.workspacesTruncated ? (
+            <SettingsRow label="More workspaces are available. Enter another workspace ID directly." />
+          ) : null}
+          <SettingsInput
+            label="Workspace ID"
+            initialValue={state.workspace}
+            onChangeText={workspace}
+            disabled={state.busy}
+          />
+          <SettingsInput
+            label="Search repositories"
+            initialValue={state.query}
+            onChangeText={query}
+            disabled={state.busy}
+          />
+          <SettingsSelect
+            label="Clone protocol"
+            value={state.protocol}
+            options={protocols}
+            onValueChange={protocol}
+            disabled={state.busy}
+          />
+          <BitbucketActions row>
+            {!state.creating ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={begin}
+                disabled={state.busy || state.blocked || state.revision !== revision}
+              >
+                New repository
+              </Button>
+            ) : null}
+            <Button size="sm" onPress={model.search} disabled={state.busy}>
+              {state.busy ? "Working…" : "Search"}
+            </Button>
+          </BitbucketActions>
+          {state.repositories.map((repository) => (
+            <RepositoryRow key={repository.fullName} repository={repository} model={model} />
+          ))}
+          {state.searched && state.repositories.length === 0 ? (
+            <SettingsRow label="No repositories found" />
+          ) : null}
+          {state.truncated ? (
+            <SettingsRow label="More repositories match. Narrow the search to see another result." />
+          ) : null}
         </SettingsCard>
+      </SettingsSection>
+      {state.creating ? (
+        <SettingsSection title="New repository">
+          <SettingsCard>
+            <SettingsInput
+              label="Repository name"
+              initialValue={state.name}
+              onChangeText={name}
+              disabled={state.busy}
+            />
+            <SettingsInput
+              label="Description"
+              initialValue={state.description}
+              onChangeText={description}
+              disabled={state.busy}
+            />
+            <SettingsSwitch
+              label="Private repository"
+              value={state.private}
+              onValueChange={privacy}
+              disabled={state.busy}
+            />
+            <BitbucketActions row>
+              <Button size="sm" variant="outline" onPress={cancel} disabled={state.busy}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onPress={submit}
+                disabled={state.busy || state.blocked || state.revision !== revision}
+              >
+                Create repository
+              </Button>
+            </BitbucketActions>
+          </SettingsCard>
+        </SettingsSection>
       ) : null}
-    </SettingsSection>
+    </>
   );
 }

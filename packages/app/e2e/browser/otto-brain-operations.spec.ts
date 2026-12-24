@@ -12,6 +12,7 @@ for (const compact of [false, true]) {
     await openBrainSettings(page, compact);
     await expect(page.getByRole("switch", { name: "Enable Brain", exact: true })).toBeChecked();
     await page.getByRole("button", { name: "Open Brain", exact: true }).click();
+    await expect(page.getByTestId("brain-overview-endpoint")).toHaveText(brainOwner.endpoint);
     await page.getByRole("button", { name: "Benchmark", exact: true }).click();
     await page.getByTestId("brain-bench-run").click();
     await expect(

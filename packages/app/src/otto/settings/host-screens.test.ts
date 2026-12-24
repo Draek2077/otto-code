@@ -38,7 +38,9 @@ describe("bundled Settings destinations", () => {
       });
       const entry = screenForSection(section, feature);
       expect(entry).toMatchObject({ pluginId, screenId });
-      expect([entry?.group, entry?.providerId, entry?.root].filter(Boolean)).toHaveLength(1);
+      expect(
+        [entry?.group, entry?.providerId, entry?.root, entry?.inline].filter(Boolean),
+      ).toHaveLength(1);
     },
   );
 

@@ -23,6 +23,19 @@ const metrics = {
 };
 
 describe("computeWorkspaceTabLayout", () => {
+  it("reserves close space only on tabs with an inline close button", () => {
+    const input = {
+      viewportWidth: 400,
+      tabLabelWidths: [35, 35],
+      tabCloseButtons: [false, true],
+      metrics: { ...metrics, closeButtonWidth: 22 },
+    };
+    const widths = (compact: boolean) =>
+      computeWorkspaceTabLayout({ ...input, compact }).items.map((item) => item.width);
+    expect(widths(false)).toEqual([69, 91]);
+    expect(widths(true)).toEqual([69, 69]);
+  });
+
   it("keeps each tab at its natural content width when space is available", () => {
     const result = computeWorkspaceTabLayout({
       viewportWidth: 1200,

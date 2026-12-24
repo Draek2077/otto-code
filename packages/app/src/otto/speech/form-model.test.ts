@@ -5,8 +5,7 @@ import { speechPreviewState } from "./preview-state";
 import { speechDeferred, speechSnapshot } from "../../../test-speech";
 afterEach(() => vi.useRealTimers());
 
-function fixture() {
-  const initial = speechSnapshot();
+function fixture(initial = speechSnapshot()) {
   const pending = speechDeferred<SpeechSnapshot>();
   const port = {
     read: vi.fn(async () => initial),
@@ -71,6 +70,51 @@ describe("speech settings form", () => {
       origin: { revision: "revision-3" },
       credentials: { tts: { kind: "replace", value: "pending-key" } },
     });
+    form.close();
+  });
+  it("saves a voice picked during the readiness refresh after a speed change", async () => {
+    vi.useFakeTimers();
+    const initial = speechSnapshot();
+    initial.settings.voice.tts = {
+      provider: "openai",
+      model: "FixtureModel",
+      voice: "FixtureVoice",
+      speed: 1,
+    };
+    const { form, pending, port, edit } = fixture(initial);
+    const refresh = speechDeferred<SpeechSnapshot>();
+    port.read.mockReturnValueOnce(refresh.promise);
+    edit();
+    await vi.advanceTimersByTimeAsync(300);
+    await form.refresh();
+    const saved = {
+      ...initial,
+      revision: "revision-2",
+      settings: port.save.mock.calls[0]![0].settings,
+    };
+    pending.resolve(saved);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.read).toHaveBeenCalledTimes(1);
+    form.edit((draft) => {
+      draft.voice.tts.voice = "alloy";
+      return draft;
+    });
+    expect(form.getSnapshot().draft.voice.tts.voice).toBe("alloy");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(port.save).toHaveBeenCalledTimes(1);
+    port.save.mockImplementation(async (input) => ({
+      ...initial,
+      revision: "revision-3",
+      settings: input.settings,
+    }));
+    refresh.resolve(saved);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(port.save).toHaveBeenCalledTimes(2);
+    expect(port.save.mock.calls[1]![0]).toMatchObject({
+      expectedRevision: "revision-2",
+      settings: { voice: { tts: { voice: "alloy", speed: 0.75 } } },
+    });
+    expect(form.dirty()).toBe(false);
     form.close();
   });
   it("stops autosave after an uncertain write even when the user edits again", async () => {

@@ -43,10 +43,7 @@ function hostIdentity(state: BrainConnectionStateSnapshot) {
     pid: null,
     version: state.feed?.status?.version ?? null,
     runtime: state.owner?.resolved.runtimeLabel ?? null,
-    host: state.endpoint,
-    displayHost: state.endpoint,
-    port: state.owner?.config.listen.port ?? null,
-    secure: state.endpoint?.startsWith("https:") ?? false,
+    endpoint: state.endpoint,
   };
 }
 function residentActivity(residents: BrainStatus["residents"]) {

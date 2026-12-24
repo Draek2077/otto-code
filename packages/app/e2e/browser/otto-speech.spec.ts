@@ -135,7 +135,8 @@ for (const compact of [false, true]) {
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
       await page.getByTestId("settings-host-section-agents").click();
-      await page.getByTestId("settings-feature-speech").getByRole("button").click();
+      // OTTO(speech): Agents owns these controls on both wide and compact layouts.
+      await expect(page.getByTestId("settings-feature-speech")).toHaveCount(0);
       await expect(
         page.getByRole("switch", { name: "Enable Hey Otto", exact: true }),
       ).toBeDisabled();
@@ -268,7 +269,6 @@ for (const compact of [false, true]) {
         await page.locator('[data-testid="sidebar-settings"]:visible').first().click();
       } else await openSettings(page);
       await page.getByTestId("settings-host-section-agents").click();
-      await page.getByTestId("settings-feature-speech").getByRole("button").click();
       await page.getByRole("button", { name: "Agent voice cues", exact: true }).click();
       await page.getByRole("switch", { name: "Spoken activity cues", exact: true }).click();
       await expect(

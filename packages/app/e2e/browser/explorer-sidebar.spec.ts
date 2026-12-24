@@ -117,7 +117,8 @@ async function closeExplorerFilesFromContextMenu(
   await files.hover();
   await expect(explorer.getByTestId("workspace-files-close")).toHaveCount(0);
   await explorer.getByTestId("workspace-tab-changes_tree").hover();
-  await expect(explorer.getByTestId("workspace-working-diff-close-changes_tree")).toHaveCount(0);
+  // The Changes close control uses an encoded tab ID, and this pane has only Files and Changes.
+  await expect(explorer.getByTestId(/^workspace-working-diff-close-/)).toHaveCount(0);
   await files.click({ button: "right", position: { x: 12, y: 13 } });
   await page.getByRole("menuitem", { name: "Close", exact: true }).click();
   await expect(files).toHaveCount(0);
@@ -159,18 +160,22 @@ test("Explorer keeps Files and Changes close actions in the context menu", async
     const explorer = await ensureExplorerSidebar(page);
     await expectTabTitleFits(page, "Files", { min: 64, max: 90 });
 
-    await test.step("Explorer's + menu excludes Agent and terminal profiles", async () => {
+    await test.step("Explorer's + menu offers shared launchers and omits open singleton tabs", async () => {
       await explorer.getByRole("button", { name: "New tab", exact: true }).click();
       const menu = page.getByTestId("workspace-new-tab-menu").filter({ visible: true });
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: /^Agent/ })).toHaveCount(1);
+      await expect(menu.getByRole("menuitem", { name: /^Terminal/ })).toBeVisible();
+      // OTTO(workspace-tabs): Diff appears once Git checkout detection has settled.
+      await expect(menu.getByTestId("workspace-new-tab-menu-diff")).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: /^Files/ })).toHaveCount(0);
       await expect(menu.getByRole("menuitem", { name: /^Changes/ })).toHaveCount(0);
-      await expect(menu.getByRole("menuitem", { name: /^Terminal/ })).toBeVisible();
-      const entries = await menu.getByRole("menuitem").allTextContents();
-      expect(entries.findIndex((entry) => entry.startsWith("Terminal"))).toBeLessThan(
-        entries.findIndex((entry) => entry.startsWith("Diff")),
-      );
+      await expect(menu.getByTestId(/^workspace-new-tab-menu-(terminal|diff|agent)$/)).toHaveText([
+        /Terminal/,
+        /Diff/,
+        /Agent/,
+      ]);
+      await expect(menu.getByText("Terminal profiles", { exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await main.getByTestId("workspace-new-tab-button").click();
       await expect(menu).toBeVisible();

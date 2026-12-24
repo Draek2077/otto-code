@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsRow } from "@/components/settings";
 import { useAppVisible } from "@/hooks/use-app-visible";
@@ -25,15 +25,13 @@ export function ScheduleProjectSettings({
   if (!available) return null;
   return (
     <ScheduleActivity.Provider value={visible && retained}>
-      <View style={styles.settings}>
-        <ScheduleStorage
-          key={`${serverId}/${projectId}`}
-          api={api}
-          hostId={serverId}
-          projectId={projectId}
-          showDefault={false}
-        />
-      </View>
+      <ScheduleStorage
+        key={`${serverId}/${projectId}`}
+        api={api}
+        hostId={serverId}
+        projectId={projectId}
+        showDefault={false}
+      />
     </ScheduleActivity.Provider>
   );
 }

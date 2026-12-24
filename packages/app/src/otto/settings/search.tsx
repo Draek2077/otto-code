@@ -11,7 +11,8 @@ import type { AppSettings } from "@/hooks/use-settings";
 import type { SettingsView } from "@/navigation/settings-navigation";
 import { useSidebarArrangement, useSidebarLayout, sidebarPlaces } from "@/sidebar-nav";
 import { buildShortcutSections } from "@/core-actions";
-import { getDisplayPlatform, useKeybindings } from "@/keyboard";
+import { getDisplayPlatform, hasActiveOverlay, useKeybindings } from "@/keyboard";
+import { isImeComposingKeyboardEvent } from "@/utils/keyboard-ime";
 import { useInstalledPlugins } from "@/plugins/registry";
 import { usePluginShortcutSections } from "@/plugins/shortcuts";
 import type { useSettingsSidebarScroll } from "@/navigation/settings-presentation";
@@ -179,6 +180,7 @@ function Result({
 export function SettingsSearchMenu({
   search,
   guardNavigation,
+  onBackToWorkspace,
   sidebarScroll,
   wide,
   hostName,
@@ -187,6 +189,7 @@ export function SettingsSearchMenu({
 }: {
   search: SettingsSearchState;
   guardNavigation: (navigate: () => void) => void;
+  onBackToWorkspace: () => void;
   sidebarScroll: ReturnType<typeof useSettingsSidebarScroll>;
   wide: boolean;
   hostName?: string;
@@ -228,6 +231,32 @@ export function SettingsSearchMenu({
       scroll.current?.scrollTo({ y: 0, animated: false });
     },
     [scroll],
+  );
+  // The global Escape binding skips editable fields. While search owns focus, clear it
+  // first, then take the same guarded path back to the workspace as the sidebar button.
+  const onSearchKeyPress = useCallback<
+    NonNullable<ComponentProps<typeof SearchField>["onKeyPress"]>
+  >(
+    (event) => {
+      const key = event.nativeEvent as Partial<KeyboardEvent>;
+      if (
+        key.key !== "Escape" ||
+        key.repeat ||
+        key.altKey ||
+        key.ctrlKey ||
+        key.metaKey ||
+        key.shiftKey ||
+        event.defaultPrevented ||
+        isImeComposingKeyboardEvent(key) ||
+        hasActiveOverlay()
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (query) change("");
+      else onBackToWorkspace();
+    },
+    [change, onBackToWorkspace, query],
   );
   const select = useCallback(
     (item: SettingResult) => {
@@ -277,6 +306,7 @@ export function SettingsSearchMenu({
         <SearchField
           value={query}
           onChangeText={change}
+          onKeyPress={wide ? onSearchKeyPress : undefined}
           testID="settings-search-input"
           clearTestID="settings-search-clear"
           fullWidth

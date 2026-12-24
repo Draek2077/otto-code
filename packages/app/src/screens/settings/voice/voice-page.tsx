@@ -49,14 +49,15 @@ export function SpeechProviderDetail({
   serverId: string;
   onBack: () => void;
 }) {
+  const { t } = useTranslation();
   const parent = useMemo(
     () => ({
-      label: "Speech",
-      accessibilityLabel: "Back to Speech",
+      label: t("settings.hostSections.agents"),
+      accessibilityLabel: t("settings.hostSections.agents"),
       onPress: onBack,
       testID: "speech-providers-back",
     }),
-    [onBack],
+    [onBack, t],
   );
   return (
     <>

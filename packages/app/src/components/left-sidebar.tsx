@@ -709,17 +709,12 @@ function FooterIconButton({
   testID,
   label,
   icon,
-  iconSize = "md", // OTTO(sidebar-footer)
-  iconSizeAdjustment = 0,
   shortcutKeys,
 }: {
   onPress: () => void;
   testID: string;
   label: string;
   icon: LucideIcon;
-  /** Only for a glyph that reads larger than the others at the same size. */
-  iconSizeAdjustment?: number;
-  iconSize?: "md" | "xl"; // OTTO(sidebar-footer)
   shortcutKeys?: ReturnType<typeof useShortcutKeys>;
   buttonRef?: RefObject<View | null>;
 }) {
@@ -742,8 +737,8 @@ function FooterIconButton({
               <SidebarFooterIconHighlight visible={pressed} />
               <DensityIcon
                 icon={icon}
-                size={iconSize}
-                sizeAdjustment={iconSizeAdjustment}
+                size="xl"
+                sizeAdjustment={-2} // OTTO(sidebar-footer): outline glyphs fill more of the box than Brain.
                 color={hovered ? "foreground" : "foregroundMuted"}
               />
             </>
@@ -788,8 +783,6 @@ function SidebarFooterHostPicker({
         testID="sidebar-hosts-trigger"
         label={label}
         icon={Server}
-        // Server's two boxes fill more of the square than the other glyphs.
-        iconSizeAdjustment={-1}
       />
     </SidebarHostPicker>
   );
@@ -906,7 +899,6 @@ export function SidebarFooter({
             <FooterIconButton
               onPress={handleSettings}
               testID="sidebar-settings"
-              iconSize="xl"
               label={labels.settings}
               icon={Settings}
               shortcutKeys={settingsKeys}
@@ -1108,12 +1100,10 @@ const styles = StyleSheet.create((theme) => ({
     height: theme.borderWidth[1],
   },
   footerIconButton: {
-    width: density.iconButton,
+    width: density.footerControl,
     height: density.iconButton,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: theme.spacing[1],
-    paddingHorizontal: theme.spacing[1],
   },
   tooltipRow: {
     flexDirection: "row",

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ViewFrameProps, ViewFrameMessage } from "./frame-types";
@@ -40,7 +40,7 @@ const call = vi.fn(() => {
   throw new Error("Unexpected host request");
 });
 const commands = vi.fn<(message: ViewFrameMessage) => void>();
-let frame: ViewFrameProps;
+let frame: Pick<ViewFrameProps, "channel" | "onMessage"> | null = null;
 vi.mock("./data", () => ({
   useViewClient: () => ({ call }),
   useViewLibrary: () => readLibrary(),
@@ -53,8 +53,17 @@ vi.mock("./data", () => ({
   useViewContent: () => ({ data: "<html><head></head><body></body></html>" }),
 }));
 vi.mock("./frame", () => ({
-  ViewFrame: (props: ViewFrameProps) => {
-    frame = props;
+  ViewFrame: ({ channel, onMessage, onTransport }: ViewFrameProps) => {
+    // Like the real frame, expose only the committed transport. The lazy
+    // reader can render a frame before React has subscribed to its controller.
+    React.useEffect(() => {
+      frame = { channel, onMessage };
+      onTransport(commands);
+      return () => {
+        frame = null;
+        onTransport(null);
+      };
+    }, [channel, onMessage, onTransport]);
     return <div data-testid="fixture-frame" />;
   },
 }));
@@ -163,7 +172,10 @@ test.each(["published", "draft"] as const)(
       </QueryClientProvider>,
     );
     const guest = await screen.findByTestId("fixture-frame");
-    const channel = frame.channel;
+    const { channel, onMessage } = await waitFor(() => {
+      if (!frame) throw new Error("View frame transport has not connected");
+      return frame;
+    });
     const tools = screen.getByTestId("architectural-view-toolbar");
     expect(tools.style.flexWrap).toBe("wrap");
     expect(tools.style.minHeight).toBe("36px");
@@ -195,8 +207,7 @@ test.each(["published", "draft"] as const)(
       expect(style.paddingRight).toBe("16px");
     }
     act(() => {
-      frame.onTransport(commands);
-      frame.onMessage(
+      onMessage(
         INTERACTIVE_VIEW_MESSAGE_PREFIX +
           JSON.stringify({
             channel,
@@ -216,7 +227,7 @@ test.each(["published", "draft"] as const)(
       );
     });
     expect(
-      screen.getByText(
+      await screen.findByText(
         kind === "draft"
           ? "100% · 1 component · 0 relationships"
           : "100% · 2 components · 1 relationship",
@@ -244,7 +255,7 @@ test.each(["published", "draft"] as const)(
       expect(search.value).toBe(selectedTitle);
       expect(!!screen.queryByRole("button", { name: "Views" })).toBe(width < 600);
       expect(screen.getByTestId("fixture-frame")).toBe(guest);
-      expect(frame.channel).toBe(channel);
+      expect(frame?.channel).toBe(channel);
     }
     fireEvent.click(zoom.getByRole("button", { name: "Fit view" }));
     expect(commands).toHaveBeenLastCalledWith(

@@ -12,6 +12,7 @@ import {
   resolveBalance,
   resolveBalanceAmount,
   resolveUsageSnapshot,
+  usedPercent,
 } from "./model";
 import {
   effectiveUsagePins,
@@ -20,7 +21,6 @@ import {
   type UsagePin,
   type UsagePreferences,
 } from "./preferences";
-import { windowTone } from "./tone";
 import type { UsageBalance, UsageReportEntry, UsageTone, UsageWindow } from "./types";
 
 /** One pinned window or balance of one account, as the sidebar Usage item shows it. */
@@ -164,7 +164,12 @@ function pinnedWindow(
   t: TFunction,
 ): PinnedUsageValue | null {
   const percent = displayPercent(window, preferences.displayAs);
-  if (percent === null) return null;
+  // OTTO(usage): sidebar color always reflects consumption, even when showing quota left.
+  const used = usedPercent(window);
+  if (percent === null || used === null) return null;
+  let tone: UsageTone = "default";
+  if (used > 80) tone = "danger";
+  else if (used >= 60) tone = "warning";
   const name = formatProviderUsageLabel(window.id, window.label, t);
   const shortLabel = window.shortLabel ?? name;
   return {
@@ -173,7 +178,7 @@ function pinnedWindow(
     valueText: formatPct(percent),
     shortLabel,
     compactLabel: compactShortLabel(shortLabel),
-    meter: { percent, tone: windowTone(window) },
+    meter: { percent, tone },
   };
 }
 

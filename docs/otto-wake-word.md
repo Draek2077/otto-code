@@ -1,6 +1,6 @@
 # Wake-word listening
 
-**Settings > Host > Agents > Speech → Hey Otto** is an opt-in, device-local keyword detector that hands one utterance
+**Settings > Host > Agents > Hey Otto** is an opt-in, device-local keyword detector that hands one utterance
 to the existing dictation pipeline. It is not a daemon capability and it does
 not add a second browser or desktop audio stack.
 

@@ -30,15 +30,31 @@ function FeatureRow({ serverId, screen }: { serverId: string; screen: HostScreen
   );
 }
 
-export function HostSettingsLinks({
-  serverId,
-  section,
-  screens,
-}: {
+function RegisteredForm({ serverId, screen }: { serverId: string; screen: HostScreen }) {
+  return (
+    <PluginSettingsContent
+      key={JSON.stringify([serverId, screen.pluginId, screen.screenId])}
+      serverId={serverId}
+      pluginId={screen.pluginId}
+      screenId={screen.screenId}
+      standalone
+    />
+  );
+}
+
+interface HostSectionProps {
   serverId: string;
   section: HostSectionSlug;
   screens: readonly HostScreen[];
-}) {
+}
+
+export function InlineHostSettings({ serverId, section, screens }: HostSectionProps) {
+  return screens
+    .filter((screen) => screen.section === section && screen.inline)
+    .map((screen) => <RegisteredForm key={screen.screenId} serverId={serverId} screen={screen} />);
+}
+
+export function HostSettingsLinks({ serverId, section, screens }: HostSectionProps) {
   const groups = new Map<string, HostScreen[]>();
   for (const screen of screens) {
     if (screen.section !== section || !screen.group) continue;
@@ -86,13 +102,7 @@ export function HostSettingsForm({
           titleTestID="settings-feature-title"
         />
       ) : null}
-      <PluginSettingsContent
-        key={JSON.stringify([serverId, screen.pluginId, screen.screenId])}
-        serverId={serverId}
-        pluginId={screen.pluginId}
-        screenId={screen.screenId}
-        standalone
-      />
+      <RegisteredForm serverId={serverId} screen={screen} />
     </>
   );
 }

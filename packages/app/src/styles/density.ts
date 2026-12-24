@@ -1,5 +1,6 @@
 import {
   bySizing,
+  FOOTER_CONTROL_SIZES,
   iconSizeFor,
   TOOLBAR_CONTROL_HEIGHT,
   TOUCH_TARGET,
@@ -47,6 +48,7 @@ export const density = {
   tightRowHeight: bySizing(TIGHT_ROW_HEIGHTS),
   /** A square icon-only button that sits in a row or toolbar. */
   iconButton: TOOLBAR_CONTROL_HEIGHT,
+  footerControl: bySizing(FOOTER_CONTROL_SIZES), // OTTO(sidebar-footer)
   footerIconButton: bySizing({ touch: 48, pointer: 32 }), // OTTO(sidebar-footer)
 };
 

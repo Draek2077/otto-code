@@ -85,7 +85,6 @@ export function SidebarHelpMenu() {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <SidebarFooterMenuTrigger
         icon={CircleHelp}
-        iconSize="xl" // OTTO(sidebar-footer)
         label={t("sidebar.help.trigger")}
         menuOpen={open}
         testID="sidebar-help"

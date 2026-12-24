@@ -8,11 +8,13 @@ export interface HostScreen {
   section: HostSectionSlug;
   title: string;
   hint: string;
-  group?: "Project storage" | "Git providers" | "Voice and dictation";
+  group?: "Project storage" | "Git providers";
   providerId?: string;
   feature?: HostFeatureName;
   /** The registered form is the entire section, with no intermediate list. */
   root?: boolean;
+  /** The registered form appears alongside the section's built-in settings. */
+  inline?: boolean;
 }
 
 // Only explicit built-ins can supply a first-party Settings destination. An
@@ -47,7 +49,7 @@ export const hostScreens: readonly HostScreen[] = [
     pluginId: "otto-speech",
     screenId: "speech",
     section: "agents",
-    group: "Voice and dictation",
+    inline: true,
     title: "Speech",
     hint: "Recognition, spoken replies, voices and playback.",
     feature: "ottoSpeech",

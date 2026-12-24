@@ -390,10 +390,6 @@ function StatusHero({
 }) {
   const styles = useStyles();
   const presentation = PHASE_PRESENTATION[phase];
-  const endpoint =
-    status?.host && status.port
-      ? `${status.secure ? "https" : "http"}://${status.displayHost ?? status.host}:${status.port}`
-      : null;
 
   return (
     <View style={[styles.hero, fillHeight && styles.fillHeight]}>
@@ -404,9 +400,9 @@ function StatusHero({
           </Text>
           <StatusBadge label={presentation.label} variant={presentation.variant} />
         </View>
-        {endpoint ? (
-          <Text style={styles.heroSubtitle} numberOfLines={1}>
-            {endpoint}
+        {status?.endpoint ? (
+          <Text style={styles.heroSubtitle} numberOfLines={1} testID="brain-overview-endpoint">
+            {status.endpoint}
           </Text>
         ) : null}
       </View>
