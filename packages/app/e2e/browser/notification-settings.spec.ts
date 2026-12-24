@@ -139,7 +139,7 @@ test.describe("Settings → Notifications and OS notification filtering", () => 
       await test.step("toggling Enable notifications off disables sub-controls, persists across reload, and suppresses all notifications", async () => {
         await setNotificationSwitch(page, "Enable notifications", false);
         await expect(
-          page.getByText("All notifications, including plugins, are paused on this device", {
+          page.getByText("All notifications, including extensions, are paused on this device", {
             exact: true,
           }),
         ).toBeVisible();
