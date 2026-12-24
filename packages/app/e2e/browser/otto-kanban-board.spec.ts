@@ -23,6 +23,16 @@ for (const compact of [false, true]) {
       .click();
     await openKanban(page, compact);
     await expect(page.getByText("Otto fixture board", { exact: true })).toBeVisible();
+    const toolbar = page.getByTestId("kanban-toolbar");
+    await expect(
+      toolbar.getByRole("button", {
+        name: `Project (${kanban.project.projectDisplayName})`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      toolbar.getByRole("button", { name: "Project Settings", exact: true }),
+    ).toBeVisible();
     const issue = page.getByTestId("kanban-card-issue-1");
     await expect(issue.getByText("Coordinate the release", { exact: true })).toBeVisible();
     await expect(issue.getByText("Assigned to fixture-user", { exact: true })).toBeVisible();
@@ -41,8 +51,8 @@ for (const compact of [false, true]) {
     await expect(external).toHaveURL(issueUrl);
     await external.close();
     if (compact) {
-      await page.getByRole("button", { name: "Column: Todo", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+      await page.getByRole("button", { name: "Column (Todo)", exact: true }).click();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
     }
     await expect(
       page
@@ -83,7 +93,7 @@ for (const compact of [false, true]) {
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(page.getByText("Otto fixture board", { exact: true })).toBeVisible();
     if (compact) {
-      await expect(page.getByRole("button", { name: "Column: Done", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Column (Done)", exact: true })).toBeVisible();
       await expect(page.getByTestId("kanban-card-draft-2")).toBeVisible();
     } else await expect(page.getByTestId("kanban-card-issue-1")).toBeVisible();
   });

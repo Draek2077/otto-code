@@ -2,6 +2,7 @@ import * as openai from "@getpaseo/plugin/otto/openai-settings";
 import * as speech from "@getpaseo/plugin/otto/speech"; // OTTO(speech)
 import * as speechUi from "./speech/bridge"; // OTTO(speech)
 import * as kanban from "@getpaseo/plugin/otto/kanban";
+import * as kanbanUi from "./kanban/bridge";
 import * as atlassian from "@getpaseo/plugin/otto/atlassian-settings";
 import * as bitbucket from "@getpaseo/plugin/otto/bitbucket-connections";
 import * as bitbucketUi from "./bitbucket/bridge";
@@ -60,6 +61,7 @@ const builtinUi = new Map<string, ReadonlyMap<string, unknown>>([
   ["otto-schedules", new Map([["@getpaseo/plugin/client/otto-schedules", scheduleUi]])],
   ["otto-workflows", new Map([["@getpaseo/plugin/client/otto-workflows", workflowUi]])],
   ["otto-speech", new Map([["@getpaseo/plugin/client/otto-speech", speechUi]])],
+  ["otto-kanban", new Map([["@getpaseo/plugin/client/otto-kanban", kanbanUi]])],
   [
     "otto-integrations",
     new Map<string, unknown>([

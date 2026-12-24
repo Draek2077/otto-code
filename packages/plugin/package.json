@@ -154,6 +154,11 @@
       "source": "./src/client/otto-brain.ts",
       "default": "./dist/client/otto-brain.js"
     },
+    "./client/otto-kanban": {
+      "types": "./dist/client/otto-kanban.d.ts",
+      "source": "./src/client/otto-kanban.ts",
+      "default": "./dist/client/otto-kanban.js"
+    },
     "./client/otto-knowledge": {
       "types": "./dist/client/otto-knowledge.d.ts",
       "source": "./src/client/otto-knowledge.ts",

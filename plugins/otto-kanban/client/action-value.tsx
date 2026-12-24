@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useRef } from "react";
+import { View } from "react-native";
 import {
   SettingsButton,
   SettingsInput,
-  SettingsRow,
   SettingsSelect,
   SettingsSwitch,
   type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
 import type { EditableBoard } from "../shared/model.js";
 import type { ActionState, BoardActionModel } from "./action-form.js";
+
+const clearStyle = { alignItems: "flex-end", paddingHorizontal: 16, paddingBottom: 12 } as const;
 
 function Choice({
   id,
@@ -92,16 +94,23 @@ export function ActionValue({
       <SettingsInput
         ref={textInput}
         label={field.name}
+        hint={state.value.kind === "clear" ? "This field will be cleared." : undefined}
         initialValue={field.kind === "number" ? state.numberText : value}
         onChangeText={changeText}
         disabled={state.busy || state.blocked}
         placeholder={field.kind === "date" ? "YYYY-MM-DD" : undefined}
       />
-      {state.value.kind === "clear" ? <SettingsRow label="This field will be cleared." /> : null}
       {!field.required ? (
-        <SettingsButton variant="outline" onPress={clear} disabled={state.busy || state.blocked}>
-          Clear field
-        </SettingsButton>
+        <View style={clearStyle}>
+          <SettingsButton
+            size="sm"
+            variant="outline"
+            onPress={clear}
+            disabled={state.busy || state.blocked}
+          >
+            Clear field
+          </SettingsButton>
+        </View>
       ) : null}
     </>
   );

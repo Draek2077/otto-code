@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { usePaseo, type PluginScreenProps } from "@getpaseo/plugin/client";
-import {
-  SettingsButton,
-  SettingsCard,
-  SettingsRow,
-  SettingsSelect,
-} from "@getpaseo/plugin/client/ui";
+import { KanbanPage, KanbanStatus, type KanbanScope } from "@getpaseo/plugin/client/otto-kanban";
 import { BoardPanel } from "./board-panel.js";
 import {
   projectHint,
@@ -25,7 +20,6 @@ export interface KanbanScreenProps extends PluginScreenProps {
 interface ProjectDirectory {
   projects: ProjectChoice[];
 }
-const panelStyle = { flex: 1, gap: 12 } as const;
 
 function knownProjects(state: ReadState<ProjectDirectory>): ProjectChoice[] {
   return state.status === "ready" ? state.value.projects : (state.previous?.projects ?? []);
@@ -68,64 +62,6 @@ function useWorkspaceHint(props: KanbanScreenProps) {
   };
 }
 
-function ProjectDirectoryBoundary({
-  state,
-  retry,
-  children,
-}: {
-  state: ReadState<ProjectDirectory>;
-  retry(): void;
-  children: ReactNode;
-}) {
-  if (knownProjects(state).length) return children;
-  if (state.status === "loading") return <SettingsRow label="Loading projects..." />;
-  if (state.status === "error")
-    return (
-      <SettingsCard>
-        <SettingsRow label="Projects unavailable" error={state.message} />
-        <SettingsButton onPress={retry}>Retry</SettingsButton>
-      </SettingsCard>
-    );
-  return (
-    <SettingsCard>
-      <SettingsRow label="This host has no available projects. Add a project to get started." />
-    </SettingsCard>
-  );
-}
-
-function ProjectPicker({
-  projects,
-  selectedId,
-  locked,
-  select,
-}: {
-  projects: ProjectChoice[];
-  selectedId: string | null;
-  locked: boolean;
-  select(projectId: string): void;
-}) {
-  const options = useMemo(
-    () => [
-      { label: "Choose a project", value: "" },
-      ...projects.map((project) => ({
-        label: project.projectDisplayName,
-        value: project.projectId,
-      })),
-    ],
-    [projects],
-  );
-  return (
-    <SettingsSelect
-      label="Project"
-      value={selectedId ?? ""}
-      options={options}
-      onValueChange={select}
-      disabled={locked}
-      hint={locked ? "Save or cancel Project Settings to choose another project." : undefined}
-    />
-  );
-}
-
 export function ProjectScreen(props: KanbanScreenProps) {
   const { host, onProjectSelection } = props;
   const directory = useProjectDirectory(props.host.id);
@@ -147,32 +83,30 @@ export function ProjectScreen(props: KanbanScreenProps) {
     },
     [host.id, onProjectSelection],
   );
+  const scope = useMemo<KanbanScope>(
+    () => ({
+      projects,
+      projectId: selectedId,
+      onSelectProject: select,
+      error: directory.state.status === "error" ? directory.state.message : workspace.error,
+      retry: directory.state.status === "error" ? directory.retry : undefined,
+    }),
+    [projects, selectedId, select, directory.state, directory.retry, workspace.error],
+  );
+  if (!projects.length && directory.state.status === "loading") return <KanbanStatus />;
+  if (!projects.length && scope.error)
+    return <KanbanStatus error={scope.error} retry={scope.retry} />;
+  if (!selected) return <KanbanPage compact={props.layout.compact} scope={scope} />;
   return (
-    <ProjectDirectoryBoundary state={directory.state} retry={directory.retry}>
-      <View style={panelStyle}>
-        <ProjectPicker projects={projects} selectedId={selectedId} locked={false} select={select} />
-        {directory.state.status === "error" ? (
-          <SettingsCard>
-            <SettingsRow label="Project refresh failed" error={directory.state.message} />
-            <SettingsButton onPress={directory.retry}>Retry</SettingsButton>
-          </SettingsCard>
-        ) : null}
-        {workspace.error ? <SettingsRow label={workspace.error} /> : null}
-        {selected ? (
-          <BoardPanel
-            key={`${props.host.id}/${selected.projectId}`}
-            project={selected}
-            host={props.host}
-            layout={props.layout}
-            theme={props.theme}
-            navigation={props.navigation}
-            actionDrafts={props.actionDrafts}
-            active={props.active === true}
-          />
-        ) : (
-          <SettingsRow label="Choose a project to view its board." />
-        )}
-      </View>
-    </ProjectDirectoryBoundary>
+    <BoardPanel
+      key={JSON.stringify([props.host.id, selected.projectId])}
+      scope={scope}
+      project={selected}
+      host={props.host}
+      layout={props.layout}
+      navigation={props.navigation}
+      actionDrafts={props.actionDrafts}
+      active={props.active === true}
+    />
   );
 }

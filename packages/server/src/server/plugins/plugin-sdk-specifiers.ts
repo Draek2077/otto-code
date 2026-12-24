@@ -7,6 +7,7 @@ export const PLUGIN_CLIENT_ONLY_SDK_SPECIFIERS = [
   // OTTO(brain-ui): renderer injection, kept out of the general plugin graphics API.
   "@getpaseo/plugin/client/otto-brain",
   "@getpaseo/plugin/client/otto-knowledge", // OTTO(knowledge): app-owned Markdown/editor only.
+  "@getpaseo/plugin/client/otto-kanban", // OTTO(kanban): app-owned project picker and board.
   "@getpaseo/plugin/client/otto-preview", // OTTO(preview): trusted app-owned workspace controls.
   "@getpaseo/plugin/client/otto-artifacts", // OTTO(artifacts): app-owned isolated preview.
   "@getpaseo/plugin/client/otto-architectural-views", // OTTO(architectural-views): trusted isolated viewer and ordinary chat composition.

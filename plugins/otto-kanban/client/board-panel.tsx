@@ -1,20 +1,17 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+
 import { useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
-import { SettingsButton, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
+import { KanbanPage, type KanbanScope } from "@getpaseo/plugin/client/otto-kanban";
 import { getEditableBoard, mutateBoard, getJiraCreateOptions } from "../shared/rpc.js";
 import type { ReadJiraCreation } from "./jira-creation-draft.js";
 import type { ActionMode, BoardActionModel } from "./action-form.js";
 import { newBoardOperationId } from "./action-form.js";
 import type { BoardActionDrafts } from "./action-drafts.js";
 import { ActionEditor, OpenCardEditor } from "./action-editor.js";
-import { BoardView } from "./board-view.js";
 import type { ProjectChoice } from "./project-selection.js";
 import { useRead, type ReadState } from "./use-read.js";
 import { useBoardObservation } from "./use-board-observation.js";
 
-const actionsStyle = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
-const panelStyle = { flex: 1, gap: 12 } as const;
 function shouldPoll(active: boolean, state: ReadState<{ status: string }>) {
   const value = state.status === "ready" ? state.value : state.previous;
   return active && value !== undefined && value.status !== "unconfigured";
@@ -24,40 +21,11 @@ function displayedValue<T>(state: ReadState<T>): T | null {
   if (state.status === "loading") return state.previous ?? null;
   return null;
 }
-function ReadBoundary({
-  loading,
-  error,
-  unconfigured,
-  projectName,
-  children,
-}: {
-  loading: boolean;
-  error: string;
-  unconfigured: boolean;
-  projectName: string;
-  children: ReactNode;
-}) {
-  if (loading) return <SettingsRow label="Loading board..." />;
-  if (error)
-    return (
-      <SettingsCard>
-        <SettingsRow label="Board unavailable" error={error} />
-      </SettingsCard>
-    );
-  if (unconfigured)
-    return (
-      <SettingsCard>
-        <SettingsRow label={`No board is configured for ${projectName}.`} />
-      </SettingsCard>
-    );
-  return children;
-}
-
 export function BoardPanel({
   project,
   host,
   layout,
-  theme,
+  scope,
   navigation,
   actionDrafts,
   active,
@@ -65,7 +33,7 @@ export function BoardPanel({
   project: ProjectChoice;
   host: PluginScreenProps["host"];
   layout: PluginScreenProps["layout"];
-  theme: PluginScreenProps["theme"];
+  scope: KanbanScope;
   navigation: PluginScreenProps["navigation"];
   actionDrafts: BoardActionDrafts;
   active: boolean;
@@ -183,75 +151,46 @@ export function BoardPanel({
         : null,
     [board, cardId],
   );
+  const selection = useMemo(
+    () => ({ columnId, onColumnChange: setColumnId, onSelectCard: setCardId }),
+    [columnId],
+  );
   let error = "";
   if (state.status === "error") error = state.message;
   else if (board?.status === "error") error = board.error.message;
-  if (editor) return <ActionEditor model={editor} onClose={closeEditor} onApplied={applied} />;
-  if (cardOrigin)
+  if (editor || cardOrigin) {
     return (
-      <OpenCardEditor
-        origin={cardOrigin}
-        drafts={actionDrafts}
-        submit={mutate}
-        onClose={back}
-        onApplied={cardApplied}
-      />
+      <KanbanPage scope={scope} compact={layout.compact}>
+        {editor ? <ActionEditor model={editor} onClose={closeEditor} onApplied={applied} /> : null}
+        {!editor && cardOrigin ? (
+          <OpenCardEditor
+            origin={cardOrigin}
+            drafts={actionDrafts}
+            submit={mutate}
+            onClose={back}
+            onApplied={cardApplied}
+          />
+        ) : null}
+      </KanbanPage>
     );
+  }
+  const current = board?.status === "ready" ? board.snapshot.board : undefined;
   return (
-    <View style={panelStyle}>
-      <View style={actionsStyle}>
-        {cardId ? (
-          <SettingsButton onPress={back} variant="outline">
-            Back to board
-          </SettingsButton>
-        ) : null}
-        <SettingsButton onPress={refreshAndReconnect} disabled={state.status === "loading"}>
-          {state.status === "loading" ? "Refreshing..." : "Refresh"}
-        </SettingsButton>
-        {openProjectSettings ? (
-          <SettingsButton variant="outline" onPress={openSettings}>
-            Project Settings
-          </SettingsButton>
-        ) : null}
-      </View>
-      {saved ? <SettingsRow label="Board action applied" /> : null}
-      {pollingFailed ? (
-        <SettingsRow
-          label="Board polling paused"
-          error="Refresh to reconnect to automatic board updates."
-        />
-      ) : null}
-      <ReadBoundary
-        loading={state.status === "loading" && !board}
-        error={error}
-        unconfigured={board?.status === "unconfigured"}
-        projectName={project.projectDisplayName}
-      >
-        {board?.status === "ready" ? (
-          <>
-            <View style={actionsStyle}>
-              {board.snapshot.board.capabilities.create ? (
-                <SettingsButton onPress={create}>Create card</SettingsButton>
-              ) : null}
-              {board.snapshot.board.capabilities.link ? (
-                <SettingsButton onPress={link}>
-                  {board.snapshot.board.provider === "jira"
-                    ? "Link backlog issue"
-                    : "Link issue or pull request"}
-                </SettingsButton>
-              ) : null}
-            </View>
-            <BoardView
-              board={board.snapshot.board}
-              layout={layout}
-              theme={theme}
-              onSelectCard={setCardId}
-              columnId={columnId}
-              onColumnChange={setColumnId}
-            />
-          </>
-        ) : null}
-      </ReadBoundary>
-    </View>
+    <KanbanPage
+      scope={scope}
+      compact={layout.compact}
+      selection={selection}
+      board={current}
+      unconfigured={board?.status === "unconfigured"}
+      loading={state.status === "loading"}
+      error={error}
+      pollingFailed={pollingFailed}
+      saved={saved}
+      onRefresh={refreshAndReconnect}
+      onSettings={openProjectSettings ? openSettings : undefined}
+      onBack={cardId ? back : undefined}
+      onCreate={current?.capabilities.create ? create : undefined}
+      onLink={current?.capabilities.link ? link : undefined}
+    />
   );
 }

@@ -63,7 +63,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useShortcutKeys } from "@/keyboard";
 import { useActionHandler, useActionScope } from "@/actions";
 import { WORKSPACE_SECONDARY_HEADER_HEIGHT, useIsCompactFormFactor } from "@/constants/layout";
-import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 import { Shortcut } from "@/components/ui/shortcut";
 import { useWorkspaceTabLayout } from "@/screens/workspace/use-workspace-tab-layout";
@@ -108,8 +107,9 @@ import { PreviewGutterMenu } from "@/otto/preview/gutter-menu"; // OTTO(preview)
 import { usePostUnarchiveRevealHold } from "@/screens/workspace/post-unarchive-reveal-holds";
 
 const DROPDOWN_WIDTH = 220;
-const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH = 36;
 const PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING = 2;
+const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH =
+  smallIconButtonChromeFrameSize(false) + PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING * 2;
 const PANE_SPLIT_ACTIONS_OUTER_MARGIN =
   paneContentToolbarTrailingPadding(false, "glyph") - PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING;
 const PANE_SPLIT_ACTIONS_RESERVED_WIDTH =
@@ -256,7 +256,6 @@ function WorkspaceNewTabButton({
         label={tooltipText}
         shortcut={shortcutKeys}
         testID="workspace-new-tab-button"
-        style={placement === "inline" ? styles.inlineNewTabButton : undefined}
       >
         <ThemedPlus size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />
       </ToolbarButton>
@@ -274,6 +273,7 @@ function WorkspaceNewTabButton({
 }
 
 function WorkspacePaneToolbarActions({
+  previewMenu,
   panePanelKinds,
   host,
   launchPurpose,
@@ -288,6 +288,7 @@ function WorkspacePaneToolbarActions({
   onSplitDown,
   onTogglePaneMaximized,
 }: {
+  previewMenu: React.ReactNode;
   panePanelKinds: PanePanelKinds;
   host: PaneHost;
   launchPurpose: WorkspaceTabLaunchPurpose;
@@ -323,7 +324,7 @@ function WorkspacePaneToolbarActions({
     [splitDownKeys],
   );
   const maximizeActionVisible = showMaximizeAction && Boolean(onTogglePaneMaximized);
-  if (!showNewTabButton && !splitActionsVisible && !maximizeActionVisible) return null;
+  if (!showNewTabButton && !splitActionsVisible && !maximizeActionVisible) return previewMenu;
 
   return (
     <ToolbarControls style={styles.paneSplitActions}>
@@ -338,6 +339,7 @@ function WorkspacePaneToolbarActions({
           shortcutKeys={newTabShortcutKeys}
         />
       ) : null}
+      {previewMenu}
       {maximizeActionVisible && onTogglePaneMaximized ? (
         <ToolbarButton
           label={t(
@@ -1592,6 +1594,7 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
   );
   const actions = (
     <WorkspacePaneToolbarActions
+      previewMenu={previewMenu}
       panePanelKinds={panePanelKinds}
       host={host}
       launchPurpose={launchPurpose}
@@ -1623,7 +1626,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
           {toggle}
           {exitFocus}
           <View style={styles.railSpacer} />
-          {previewMenu}
           {actions}
         </>
         {list}
@@ -1684,7 +1686,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
           rightStyle={tabScrollBoundary.rightShadeStyle}
         />
       </View>
-      {previewMenu}
       {actions}
     </View>
   );
@@ -1899,16 +1900,11 @@ const styles = StyleSheet.create((theme) => ({
     borderRightColor: theme.colors.border,
   },
   inlineAddButton: {
-    // OTTO(workspace-tabs): the track aligns its children to the pane edge.
-    height: TAB_RAIL_ITEM_HEIGHT,
+    // OTTO(workspace-tabs): match the toolbar's center line even inside the bottom-aligned track.
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: theme.spacing[1],
-  },
-  inlineNewTabButton: {
-    alignSelf: "center",
-    width: CONTROL_HEIGHTS.sm,
-    height: CONTROL_HEIGHTS.sm,
+    paddingHorizontal: PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING,
   },
   paneSplitActions: {
     paddingHorizontal: PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING,

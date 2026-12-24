@@ -113,6 +113,15 @@ describe("evaluatePluginClientBundle", () => {
     ]);
   });
   // OTTO(kanban): shared contracts are supplied by the host; Node effects remain separate.
+  it("keeps the Kanban page bridge private to the built-in", () => {
+    const source = bundle(
+      'const ui = require("@getpaseo/plugin/client/otto-kanban"); plugin.addScreen({id:"board",title:"Kanban",Component:ui.KanbanPage});',
+    );
+    const plugin = evaluatePluginClientBundle("otto-kanban", source);
+    expect(plugin.surfaces.map(({ id }) => id)).toEqual(["board"]);
+    expect(() => evaluatePluginClientBundle("unrelated-plugin", source)).toThrow();
+  });
+
   it("supplies canonical Kanban contracts without exposing the host implementation", () => {
     const plugin = evaluatePluginClientBundle(
       "otto-kanban",

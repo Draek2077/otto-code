@@ -10,6 +10,10 @@ async function select(page: Page, label: string, option: string) {
   await page.getByRole("button", { name: new RegExp("^" + label + ":") }).click();
   await page.getByRole("menuitem", { name: option, exact: true }).click();
 }
+async function openColumn(page: Page, column: string) {
+  await page.getByRole("button", { name: /^Column \(/ }).click();
+  await page.getByRole("button", { name: column, exact: true }).click();
+}
 async function apply(page: Page) {
   await page.getByRole("button", { name: "Apply action", exact: true }).click();
   await expect(page.getByText("Board action applied", { exact: true })).toBeVisible();
@@ -84,7 +88,7 @@ for (const compact of [false, true]) {
     const created = listed.cards.find((card) => card.title === create.title);
     if (!created) throw new Error("MCP-created card was not read back");
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    if (compact) await select(page, "Column", "Unassigned");
+    if (compact) await openColumn(page, "Unassigned");
     await expect(page.getByText(create.title, { exact: true })).toBeVisible();
     const detail = await read(created.id);
     const title = detail.editing?.fields.find((field) => field.name === "Title");
@@ -164,14 +168,14 @@ for (const compact of [false, true]) {
       .fill("Created through the owning daemon");
     await select(page, "Column", "Done");
     await apply(page);
-    if (compact) await select(page, "Column", "Done");
+    if (compact) await openColumn(page, "Done");
     const created = page.getByTestId("kanban-card-draft-3");
     await expect(created.getByText("New from Otto", { exact: true })).toBeVisible();
     await created.getByRole("button", { name: "View card", exact: true }).click();
     await select(page, "Action", "Move card");
     await select(page, "Column", "Todo");
     await apply(page);
-    if (compact) await select(page, "Column", "Todo");
+    if (compact) await openColumn(page, "Todo");
     await expect(created).toBeVisible();
     await created.getByRole("button", { name: "View card", exact: true }).click();
     await select(page, "Field", "Title");
@@ -254,7 +258,7 @@ for (const compact of [false, true]) {
     await kanban.setProviderError(null);
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Discard and close", exact: true }).click();
-    if (compact) await select(page, "Column", "Unassigned");
+    if (compact) await openColumn(page, "Unassigned");
     await expect(
       page
         .getByTestId("kanban-card-draft-3")

@@ -51,6 +51,7 @@ const entries = {
   "./client/ui": "client",
   "./client/otto-brain": "client",
   "./client/otto-knowledge": "client", // OTTO(knowledge): app-only presentation bridge.
+  "./client/otto-kanban": "client", // OTTO(kanban): app-only board presentation.
   "./client/otto-preview": "client", // OTTO(preview): trusted app-owned workspace controls.
   "./client/otto-artifacts": "client", // OTTO(artifacts): app-owned presentation bridge.
   "./client/otto-architectural-views": "client", // OTTO(architectural-views): trusted app-only viewer/chat presentation.

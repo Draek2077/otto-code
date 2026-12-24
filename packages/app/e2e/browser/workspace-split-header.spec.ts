@@ -5,6 +5,9 @@ import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { waitForWorkspaceTabsVisible } from "../support/helpers/workspace-tabs";
 
+// OTTO(workspace-tabs): include the Preview action in the pane toolbar.
+test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
+
 function visible(page: Page, testId: string): Locator {
   return page.getByTestId(testId).filter({ visible: true });
 }
@@ -116,7 +119,11 @@ test("vertical rails remember their width and each pane keeps its own tab orient
     await add.hover();
     const addBox = (await add.boundingBox())!;
     const middle = (box: typeof firstTab) => box.y + box.height / 2;
-    expect(Math.abs(middle(addBox) - middle(firstTab))).toBeLessThan(1);
+    const maximize = (await row.getByTestId("workspace-maximize-pane").boundingBox())!;
+    expect(Math.abs(middle(addBox) - middle(rowBox))).toBeLessThan(1);
+    expect(Math.abs(middle(addBox) - middle(maximize))).toBeLessThan(1);
+    expect(addBox.width).toBe(maximize.width);
+    expect(addBox.height).toBe(maximize.height);
     expect(addBox.y + addBox.height).toBeLessThan(rowBox.y + rowBox.height);
     expect(toggleBox.x - rowBox.x).toBe(4);
     expect(firstTab.x - (toggleBox.x + toggleBox.width)).toBe(4);
@@ -159,6 +166,36 @@ test("vertical rails remember their width and each pane keeps its own tab orient
   }
 });
 
+// OTTO(workspace-tabs): the two buttons keep their order when the tab strip overflows.
+test("New tab stays left of Preview when it docks", async ({ page }) => {
+  const workspace = await openSplitWorkspace(page, "split-preview-", "Split pane right");
+  try {
+    const main = visible(page, "workspace-pane-main");
+    await main.getByTestId("workspace-tab-orientation-toggle").click();
+    const row = main.getByTestId("workspace-tabs-row");
+    const preview = row.getByTestId("workspace-preview-menu");
+    const add = row.getByTestId("workspace-new-tab-button");
+    const inline = row.getByTestId("workspace-tabs-scroll").getByTestId("workspace-new-tab-button");
+    await expect(preview).toBeVisible();
+    await expect(inline).toBeVisible();
+    const checkOrder = async () => {
+      await expect(add).toBeVisible();
+      const plus = (await add.boundingBox())!;
+      const play = (await preview.boundingBox())!;
+      expect(plus.x + plus.width).toBeLessThanOrEqual(play.x + 0.5);
+      expect(plus.width).toBe(play.width);
+      expect(plus.height).toBe(play.height);
+      expect(Math.abs(plus.y - play.y)).toBeLessThan(1);
+      return play.x - (plus.x + plus.width);
+    };
+    await checkOrder();
+    for (let i = 0; i < 12 && (await inline.isVisible()); i++) await clickNewChat(page);
+    await expect(inline).toHaveCount(0);
+    expect(await checkOrder()).toBeLessThanOrEqual(2);
+  } finally {
+    await workspace.cleanup();
+  }
+});
 test.describe("Workspace header with split panes", () => {
   // OTTO(tab-orientation): exercise the original horizontal layout explicitly.
   test.beforeEach(async ({ page }) => {

@@ -30,6 +30,9 @@ export function JiraCreationInputs({
     ],
     [state.options, state.issueTypeId, state.issueTypeLabel],
   );
+  let label = "Jira creation choices";
+  if (state.busy) label = "Reading Jira's creation screen...";
+  else if (state.error) label = "Creation choices unavailable";
   return (
     <>
       <SettingsSelect
@@ -46,14 +49,16 @@ export function JiraCreationInputs({
         onValueChange={draft.selectType}
         disabled={disabled || state.busy || !state.projectId}
       />
-      {state.busy ? <SettingsRow label="Reading Jira's creation screen..." /> : null}
-      {state.options?.message ? <SettingsRow label={state.options.message} /> : null}
-      {state.error ? (
-        <SettingsRow label="Creation choices unavailable" error={state.error} />
-      ) : null}
-      <SettingsButton onPress={draft.reload} variant="outline" disabled={disabled || state.busy}>
-        Reload creation choices
-      </SettingsButton>
+      <SettingsRow label={label} hint={state.options?.message ?? undefined} error={state.error}>
+        <SettingsButton
+          size="sm"
+          onPress={draft.reload}
+          variant="outline"
+          disabled={disabled || state.busy}
+        >
+          Reload creation choices
+        </SettingsButton>
+      </SettingsRow>
     </>
   );
 }
