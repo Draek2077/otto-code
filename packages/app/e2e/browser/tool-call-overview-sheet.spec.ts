@@ -1,7 +1,10 @@
 // OTTO(storage): use physical Otto keys outside the app storage adapter.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { scrollChatAwayFromBottom } from "../support/helpers/agent-bottom-anchor";
+import {
+  scrollChatAwayFromBottom,
+  waitForScrollableChat,
+} from "../support/helpers/agent-bottom-anchor";
 import { gateSecondToolCall } from "../support/helpers/tool-call-gate";
 import { expectComposerVisible } from "../support/helpers/composer";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
@@ -537,8 +540,9 @@ for (const display of ["collapseToolCalls", "collapseTurns"] as const) {
       // A fresh mount of a finished conversation starts with its disclosures closed.
       await page.reload();
       await expectComposerVisible(page);
-      // OTTO(chat): both disclosure types can start above the viewport. A real
-      // scroll leaves follow mode before clicking, even with a narrow chat pane.
+      // OTTO(chat): the composer can mount before restored history. A wheel
+      // event sent to an empty timeline cannot leave follow mode.
+      await waitForScrollableChat(page, { minScrollableDistance: 1 });
       await scrollChatAwayFromBottom(page, { deltaY: -10_000, minDistanceFromBottom: 1 });
       const group = page.getByTestId("tool-call-group").first();
       if (display === "collapseTurns") {

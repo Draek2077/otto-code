@@ -228,8 +228,10 @@ export async function openWorkspaceSidebarKebab(page: Page, workspaceId: string)
     await page.mouse.move(0, 0);
     await row.hover();
     await expect(kebab).toBeVisible({ timeout: 2_000 });
+    // OTTO(sidebar): a workspace refresh can remount a hover-only action
+    // before the click. Re-enter the row if the target disappears.
+    await kebab.click({ timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
-  await kebab.click();
 
   return serverId;
 }
