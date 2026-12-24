@@ -511,7 +511,7 @@ describe("PluginTab.setTitle browser integration", () => {
       .toHaveTextContent("Blocked on this device");
     await expect
       .element(page.getByTestId("probe-tooltip"))
-      .toHaveTextContent("App code for this plugin is blocked on this device.");
+      .toHaveTextContent("App code for this extension is blocked on this device.");
   });
 
   it("updates, resets, and clears agent panel title when agent disappears or panel unmounts", async () => {

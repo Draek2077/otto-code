@@ -99,7 +99,10 @@ describe("AgentToolsRow collapsible behavior", () => {
     expect(byTestId("host-page-tool-group-schedules")).not.toBeNull();
     expect(byTestId("host-page-tool-group-changeRequests")).not.toBeNull();
     expect(byTestId("host-page-browser-tools-card")).not.toBeNull();
-    expect(document.body.textContent).toContain("Tools added by plugins also follow Enable tools");
+    // OTTO(identity): the settings UI refers to optional add-ons as extensions.
+    expect(document.body.textContent).toContain(
+      "Tools added by extensions also follow Enable tools",
+    );
     expect(document.body.textContent).not.toContain("MCP");
 
     const browserSwitch = byTestId("host-page-browser-tools-switch")!;
