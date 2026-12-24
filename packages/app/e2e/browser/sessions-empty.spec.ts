@@ -8,7 +8,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 
 test("Sessions shows an empty placeholder when the host has no history", async ({ page }) => {
   const serverId = `srv_sessions_empty_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  const daemon = await startIsolatedHostDaemon(serverId, { pluginFixturePage: page });
+  const daemon = await startIsolatedHostDaemon(serverId);
   let workspace: Awaited<ReturnType<typeof seedWorkspace>> | null = null;
 
   try {

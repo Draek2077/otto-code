@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -266,15 +267,15 @@ test("PluginTab.setTitle updates and resets tab labels in main pane, Explorer, a
       await expect(fileTab).toHaveAttribute("aria-label", "notes.txt");
     });
 
-    await test.step("removing the plugin clears active title override to Plugin unavailable", async () => {
+    await test.step("removing the plugin clears active title override to Extension unavailable", async () => {
       await tabChip(mainPane(page), "_status").click();
       await page.getByRole("button", { name: "Set status title", exact: true }).click();
       const tab = tabChip(mainPane(page), "_status");
       await expect(tab).toContainText("Status (3)");
 
       await client.removePlugin(PLUGIN_ID);
-      await expect(tab).toContainText("Plugin unavailable", { timeout: 30_000 });
-      await expect(tab).toHaveAttribute("aria-label", "This plugin panel is unavailable");
+      await expect(tab).toContainText("Extension unavailable", { timeout: 30_000 });
+      await expect(tab).toHaveAttribute("aria-label", "This extension panel is unavailable");
     });
   } finally {
     await client.removePlugin(PLUGIN_ID).catch(() => undefined);

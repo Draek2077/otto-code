@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Linking, View } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
+import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
   readConnectors,
@@ -68,7 +72,17 @@ const confirmDiscard = () =>
     confirmLabel: "Discard and reload",
   });
 const open = (url: string) => Linking.openURL(url);
-const actionsStyle = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
+const styles = StyleSheet.create((theme) => ({
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    flexWrap: "wrap",
+    maxWidth: "100%",
+    marginLeft: "auto",
+    gap: theme.spacing[2],
+  },
+}));
 function LoadedSettings({
   initial,
   hostId,
@@ -81,6 +95,7 @@ function LoadedSettings({
   const read = useRpc(readConnectors);
   const write = useRpc(writeConnectors);
   const authorize = useRpc(authorizeConnector);
+  const compact = useIsCompactFormFactor();
   const [model] = useState(() =>
     openConnectorForm(hostId, initial, { read, write, authorize, open, confirmDiscard }),
   );
@@ -97,27 +112,36 @@ function LoadedSettings({
   }, [model]);
   const actions = useMemo(
     () => (
-      <View style={actionsStyle}>
+      <View style={styles.actions}>
         <Button
-          variant="outline"
-          size="sm"
+          variant={compact ? "ghost" : "outline"}
+          leftIcon={compact ? RefreshCw : undefined}
+          accessibilityLabel="Refresh"
+          size={compact ? "md" : "sm"}
           onPress={refresh}
           disabled={state.busy || state.blocked || Boolean(state.draft)}
         >
-          Refresh
+          {compact ? null : "Refresh"}
         </Button>
-        <Button size="sm" onPress={model.showCatalog} disabled={state.busy || state.blocked}>
-          Add connector
+        <Button
+          size={compact ? "md" : "sm"}
+          leftIcon={Plus}
+          accessibilityLabel="Add connector"
+          onPress={model.showCatalog}
+          disabled={state.busy || state.blocked}
+        >
+          {compact ? "Add" : "Add connector"}
         </Button>
       </View>
     ),
-    [model, refresh, state.busy, state.blocked, state.draft],
+    [compact, model, refresh, state.busy, state.blocked, state.draft],
   );
   return (
     <>
       <SettingsSection
         title="Installed connections"
         trailing={actions}
+        wrapTrailing
         info="Connect accounts and MCP servers once on this host, then use the same tools from all supported agent providers. Only add servers and accounts you trust."
       >
         {state.error ? <Alert variant="error" description={state.error} /> : null}

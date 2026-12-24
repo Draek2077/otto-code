@@ -1,21 +1,21 @@
 import { voiceForChat } from "./profile-cues";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { Alert } from "@/components/ui/alert";
 import { speechStyles } from "./styles";
 import { IDLE_SPEECH_PLAYBACK } from "./playback";
-import Play from "lucide-react-native/icons/play";
+import Volume2 from "lucide-react-native/icons/volume-2";
 import Square from "lucide-react-native/icons/square";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { TOUCH_TARGET } from "@/components/ui/control-sizing";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import type { Theme } from "@/styles/theme";
+import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { useSpeechPlayback } from "./playback-context";
 import { useSpeechScope } from "./scope";
 import { useHostFeature } from "@/runtime/host-features";
 const idle = () => IDLE_SPEECH_PLAYBACK;
 const noop = () => () => {};
-const PlayIcon = withUnistyles(Play),
+const SpeakerIcon = withUnistyles(Volume2),
   StopIcon = withUnistyles(Square);
 const iconColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 export function MessageSpeechButton({
@@ -38,35 +38,36 @@ export function MessageSpeechButton({
     () => <Text style={speechStyles.tooltip}>{error || label}</Text>,
     [error, label],
   );
-  if (!available) return null;
   const shown = visible || playing || focused;
+  const style = useMemo(
+    () => [
+      bubblePlaybackStyles.slot,
+      shown && bubblePlaybackStyles.visible,
+      shown && dimmed && !playing && !focused && bubblePlaybackStyles.dimmed,
+    ],
+    [shown, dimmed, playing, focused],
+  );
+  if (!available) return null;
   return (
     <>
-      <View
+      <ToolbarButton
+        round
         testID="otto-assistant-playback"
-        style={[
-          bubblePlaybackStyles.slot,
-          shown && bubblePlaybackStyles.visible,
-          shown && dimmed && !playing && !focused && bubblePlaybackStyles.dimmed,
-        ]}
+        label={label}
+        onPress={press}
+        onFocus={focus}
+        onBlur={blur}
+        tooltip={tooltip}
+        style={style}
+        hitSlop={playbackHitSlop}
         pointerEvents={shown ? "auto" : "none"}
       >
-        <ToolbarButton
-          compact
-          round
-          label={label}
-          onPress={press}
-          onFocus={focus}
-          onBlur={blur}
-          tooltip={tooltip}
-        >
-          {playing ? (
-            <StopIcon size={12} uniProps={iconColor} />
-          ) : (
-            <PlayIcon size={12} uniProps={iconColor} />
-          )}
-        </ToolbarButton>
-      </View>
+        {playing ? (
+          <StopIcon size={ICON_SIZE.xs} uniProps={iconColor} />
+        ) : (
+          <SpeakerIcon size={ICON_SIZE.xs} uniProps={iconColor} />
+        )}
+      </ToolbarButton>
       {error ? <Alert variant="error" size="sm" description={error} /> : null}
     </>
   );
@@ -123,21 +124,24 @@ export function SettledMessageSpeech({
   ) : null;
 }
 
-// The compact toolbar target keeps its full touch size on both desktop and mobile.
-// Reserve its border and an inset on each side, even before hover or playback.
+// Otto 0.9 used a 12px speaker with 4px of padding and a 1px border.
+// Extend the native touch target without painting or reserving a toolbar-sized circle.
+const playbackSize = ICON_SIZE.xs + 2 * (4 + 1);
+const playbackHitSlop = (TOUCH_TARGET - playbackSize) / 2;
 export const bubblePlaybackStyles = StyleSheet.create((theme) => {
   const inset = theme.spacing[1];
-  const border = theme.borderWidth[1];
-  const clearance = TOUCH_TARGET + 2 * (border + inset);
+  const clearance = playbackSize + 2 * inset;
   return {
     clearance: { minHeight: clearance, paddingRight: clearance },
     slot: {
       position: "absolute",
+      width: playbackSize,
+      height: playbackSize,
       right: inset,
       bottom: inset,
       borderRadius: theme.borderRadius.full,
       backgroundColor: theme.colors.surface2,
-      borderWidth: border,
+      borderWidth: theme.borderWidth[1],
       borderColor: theme.colors.border,
       opacity: 0,
     },

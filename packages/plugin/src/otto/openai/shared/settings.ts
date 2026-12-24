@@ -43,7 +43,8 @@ export const providerSettings = defineSettings({
       .string()
       .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
       .default("OPENAI_API_KEY"),
-    maxToolRounds: z.number().int().min(1).max(100).default(24),
+    // Preserve the range of explicit 0.9 overrides without raising the default.
+    maxToolRounds: z.number().int().min(1).max(1000).default(24),
     timeoutMs: z.number().int().min(1000).max(1800000).default(300000),
     endpoints: z
       .array(endpointProfile)
@@ -63,4 +64,7 @@ export const providerSettings = defineSettings({
       .optional(),
   }),
 });
-export type ConnectionSettings = z.infer<typeof providerSettings.schema>;
+export type ConnectionSettings = z.infer<typeof providerSettings.schema> & {
+  /** Runtime policy from the host's Brain profile, never an endpoint override. */
+  actionBreakerThreshold?: number;
+};

@@ -15,7 +15,6 @@ import { experimental_createMCPClient } from "ai";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium } from "playwright";
 import { expect } from "@playwright/test";
-import { ottoBuiltinPlugins } from "../../server/src/server/otto/builtin-plugins.ts"; // OTTO(plugins)
 import { hideDeveloperToasts } from "../../app/e2e/support/developer-ui.mjs";
 import { startStaticWebServer } from "../../app/e2e/support/static-web-server.mjs";
 import { resolveDevElectronArgs } from "../scripts/dev-runner-args.mjs";
@@ -252,28 +251,6 @@ async function waitForDesktopStatus(page) {
 }
 
 // OTTO(plugins): prepare only the two test hosts on the first launch.
-async function prepareBrowserFixture(page, localServerId) {
-  // OTTO(plugins): preload exposes the daemon before Electron's initial
-  // loadURL resolves. Reloading then aborts startup and closes the window.
-  await page.waitForLoadState("load", { timeout: desktopStartupTimeoutMs });
-  await expect(page.getByTestId("plugin-execution-approval")).toBeVisible({
-    timeout: desktopStartupTimeoutMs,
-  });
-  await page.evaluate(
-    ({ serverId, builtins }) => {
-      // Match the browser fixtures. The directory plugin still requires its
-      // own interactive consent, and a restart must reuse that decision.
-      const approved = Object.fromEntries(builtins.map((id) => [id, "approved"]));
-      localStorage.setItem(
-        "@otto:plugin-execution-approvals",
-        JSON.stringify({ [serverId]: approved, "plugin-links-remote": approved }),
-      );
-    },
-    { serverId: localServerId, builtins: ottoBuiltinPlugins },
-  );
-  await page.reload();
-}
-
 async function settleDesktopStartup(page, { approveSeededPlugin = false } = {}) {
   // The plugin-links regression adds a second host with the same workspace IDs.
   await expect(
@@ -1900,7 +1877,6 @@ async function main() {
       const opened = await waitForAppPage(browser, rendererPort);
       await hideDeveloperToasts(opened);
       const openedStatus = await waitForDesktopStatus(opened);
-      if (approveSeededPlugin) await prepareBrowserFixture(opened, openedStatus.serverId);
       await settleDesktopStartup(opened, { approveSeededPlugin });
       return { page: opened, status: openedStatus };
     }

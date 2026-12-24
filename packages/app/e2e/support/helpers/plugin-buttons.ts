@@ -434,7 +434,7 @@ export async function withButtonShowcase(
           await expect(page.getByText("Observed updates: 1", { exact: true })).toBeVisible();
           await press(page, "Fail button content");
           await expect(
-            page.getByText("Plugin failed: Button content failed", { exact: true }),
+            page.getByText("Extension failed: Button content failed", { exact: true }),
           ).toBeVisible();
           await expect.poll(() => released.has(second)).toBe(true);
           await page.keyboard.press("Escape");
@@ -728,7 +728,7 @@ export async function withButtonShowcase(
           await captureSchemes(page, info, "compact-header-status", compactWorkspaceMenu(page));
           await press(page, "Fail button content");
           await expect(
-            compactWorkspaceMenu(page).getByText("Plugin failed: Button content failed", {
+            compactWorkspaceMenu(page).getByText("Extension failed: Button content failed", {
               exact: true,
             }),
           ).toBeVisible();

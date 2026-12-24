@@ -488,8 +488,23 @@ export function AgentProfileFormFields({
     />
   );
 
-  return (
-    <View style={styles.body}>
+  // OTTO(agent-teams): keep the cue selector above the variable-length model settings.
+  const defaults = collapsibleDefaults ? (
+    <SettingsCard>
+      <SettingsCollapsibleRow
+        label={collapsibleLabel}
+        summary={defaultsSummary || undefined}
+        testID="agent-profile-customize"
+      >
+        <View style={styles.collapsibleFields}>{advancedFields}</View>
+      </SettingsCollapsibleRow>
+    </SettingsCard>
+  ) : (
+    advancedFields
+  );
+
+  const profileFields = (
+    <>
       <Field label={t("settings.host.agentProfiles.modelLabel")} testID="agent-profile-model-field">
         <CombinedModelSelector
           providers={modelSelectorProviders}
@@ -538,28 +553,24 @@ export function AgentProfileFormFields({
         </View>
       </Field>
 
-      {collapsibleDefaults ? (
-        <SettingsCard>
-          <SettingsCollapsibleRow
-            label={collapsibleLabel}
-            summary={defaultsSummary || undefined}
-            testID="agent-profile-customize"
-          >
-            <View style={styles.collapsibleFields}>{advancedFields}</View>
-          </SettingsCollapsibleRow>
-        </SettingsCard>
-      ) : (
-        advancedFields
-      )}
+      {defaults}
+    </>
+  );
 
+  return (
+    <View style={styles.body}>
       {extended ? (
         <IdentityFields
           serverId={serverId}
           name={state.name}
           fields={state.identity}
           set={model.setIdentity}
-        />
-      ) : null}
+        >
+          {profileFields}
+        </IdentityFields>
+      ) : (
+        profileFields
+      )}
       {state.submitError ? (
         <Text style={styles.submitError} testID="agent-profile-submit-error">
           {state.submitError}

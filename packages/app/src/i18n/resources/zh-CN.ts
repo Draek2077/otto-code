@@ -1483,7 +1483,7 @@ export const zhCN: TranslationResources = {
       createWorkspace: "新建无项目的 workspace",
     },
     plugins: {
-      title: "插件",
+      title: "扩展",
     },
     workspaces: {
       title: "工作区",
@@ -2209,7 +2209,7 @@ export const zhCN: TranslationResources = {
       web: "网页端",
       mobile: "移动端",
       hub: "Hub",
-      plugin: "插件",
+      plugin: "扩展",
       client: "客户端",
       host: "主机",
     },
@@ -2827,14 +2827,14 @@ export const zhCN: TranslationResources = {
       askAgain: "重新询问",
       askAgainFor: "重新询问 {{label}}",
       unavailable: "不在已连接的主机上",
-      empty: "插件添加文件面板后会显示在这里",
+      empty: "扩展添加文件面板后会显示在这里",
     },
     notifications: {
       title: "通知",
       enabled: {
         label: "启用通知",
-        description: "在此设备上接收来自智能体、终端和插件的通知",
-        pausedDescription: "此设备上的所有通知（包括插件通知）均已暂停",
+        description: "在此设备上接收来自智能体、终端和扩展的通知",
+        pausedDescription: "此设备上的所有通知（包括扩展通知）均已暂停",
       },
       events: {
         title: "事件",
@@ -2860,12 +2860,12 @@ export const zhCN: TranslationResources = {
         },
       },
       plugins: {
-        title: "插件",
+        title: "扩展",
         enabled: {
-          label: "插件通知",
-          description: "允许已安装的插件发送通知",
+          label: "扩展通知",
+          description: "允许已安装的扩展发送通知",
         },
-        empty: "已安装的插件会显示在这里，方便你单独静音",
+        empty: "已安装的扩展会显示在这里，方便你单独静音",
       },
       legacyHostTitle: "更新主机以同步推送偏好",
       legacyHostHint: "更新已连接的主机，以同步此设备上的自定义推送通知偏好设置",
@@ -2902,7 +2902,7 @@ export const zhCN: TranslationResources = {
       usage: "使用情况",
       terminals: "Terminals",
       code: "代码", // OTTO(editor)
-      plugins: "插件",
+      plugins: "扩展",
       host: "概览",
       daemon: "守护进程",
     },
@@ -2996,11 +2996,11 @@ export const zhCN: TranslationResources = {
         action: "显示",
       },
       pluginExecutionBypass: {
-        label: "无需询问直接运行插件",
-        description: "任何已连接的主机都可以在 Otto 内运行插件代码，并访问您的其他主机",
-        confirmTitle: "无需询问直接运行插件？",
+        label: "无需询问直接运行扩展",
+        description: "任何已连接的主机都可以在 Otto 内运行扩展代码，并访问您的其他主机",
+        confirmTitle: "无需询问直接运行扩展？",
         confirmMessage:
-          "任何已连接的主机都可以在 Otto 内运行插件代码，并访问您连接的其他主机。仅在信任您连接的每个主机时开启此选项。",
+          "任何已连接的主机都可以在 Otto 内运行扩展代码，并访问您连接的其他主机。仅在信任您连接的每个主机时开启此选项。",
         confirmAction: "开启",
       },
       externalAppLinks: {
@@ -3237,7 +3237,7 @@ export const zhCN: TranslationResources = {
           description: "选择侧边栏底部显示的行及其顺序。添加项目和图标行始终显示",
         },
         plugins: {
-          title: "插件",
+          title: "扩展",
         },
         more: {
           title: "“更多”菜单",
@@ -3514,7 +3514,7 @@ export const zhCN: TranslationResources = {
       tools: {
         instructionsTitle: "指令",
         toolsTitle: "代理工具",
-        pluginNote: "插件提供的工具同样受“启用工具”开关控制",
+        pluginNote: "扩展提供的工具同样受“启用工具”开关控制",
         updateHostForGroups: "更新此 Host 以单独配置各个工具组",
         groups: {
           orchestration: {
@@ -3540,7 +3540,7 @@ export const zhCN: TranslationResources = {
         unavailable: "连接到这个 Host 以管理编排",
         enableTools: {
           title: "启用工具",
-          hint: "允许 Otto 和插件为智能体提供工具。",
+          hint: "允许 Otto 和扩展为智能体提供工具。",
           accessibilityLabel: "启用工具",
           updateFailed: "无法更新工具设置。",
         },

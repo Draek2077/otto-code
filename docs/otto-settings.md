@@ -30,9 +30,22 @@ can still be enabled in Settings.
 
 The same mapping drives Settings navigation, search, links from the feature
 and old plugin screen URLs. A third-party screen with a matching name stays
-with its own plugin. **Plugins** contains the extension gallery and management
-controls. Opening an Otto form uses the registered component and its existing
-host connection without the gallery or a second set of tabs.
+with its own extension. **Extensions** contains the gallery and management
+controls for optional additions. Opening an Otto form uses the registered
+component and its existing host connection without the gallery or a second set of tabs.
+
+Otto's built-in features stay available when optional extensions are off.
+They have no installation, execution approval, or disable controls. A device
+ignores old decisions about these features. Feature-specific controls such as
+running Brain or recording meetings still work independently.
+
+The app builds its own client code for the exact IDs in
+`packages/server/src/server/otto/builtin-plugin-ids.ts` when Metro or Vitest
+starts. Restart Metro after editing those entrypoints. The host advertises
+availability and compatibility, but the registry replaces its code for these
+IDs before evaluation. Other IDs, including those starting with `otto-`, use
+the usual extension permissions. Existing settings routes and storage keys
+are unchanged.
 
 The Team editor uses the available pane width. Wide layouts keep the roster
 beside the editor. Narrow layouts give the editor the full pane. Actions stay

@@ -20,9 +20,10 @@ The renderer remains in Otto-owned app files behind a typed built-in bridge.
 Registration creates only passive controllers. Native graphics load on first
 render; the operational and settings screens load separately when opened, so
 unrelated app/runtime modules do not evaluate Brain's native animation controls.
-The animated icon sits beside Usage in the sidebar's existing bottom icon line,
-without a separate footer panel. Its state sentence is
-the tooltip and accessible name; no permanent state label appears beside it.
+The animated icon sits in the sidebar's bottom icon row. When the sidebar
+closes on desktop, Brain moves beside Speech and Visualizer, before the
+workspace tools. Reopening the sidebar returns it to the footer. The state
+sentence supplies the tooltip and accessible name.
 The sidebar waits for the host's saved enablement before adding the icon. Disabled
 hosts have no provisional icon; enabled hosts retain their unreachable state.
 With the built-in enabled, Otto daemon startup applies saved local enablement and
@@ -37,8 +38,17 @@ and private home. Ordinary preferences autosave with debounced text and independ
 connection/owner revisions. Credential changes require Apply key changes; a pending
 key never rides along with an automatic preference write. Conflict recovery requires
 an explicit reload. Saving preferences does not start or restart Brain.
-The same plugin registers the `otto-brain` agent provider,
-sharing the complete OpenAI harness. Native terminal, model and
+The same plugin registers the `otto-brain` agent provider and shares the OpenAI
+tool loop. Otto 0.9 saved the built-in Brain provider under `openai-compatible`.
+The reserved Brain ID and its aliases use the connected Brain owner for model
+discovery and inference. The old base URL never redirects these requests.
+The provider honors saved tool round limits from 1 to 1,000. When the saved
+action breaker is enabled, repeated failures of the same tool with identical
+arguments block that action for the rest of the turn. A successful call clears
+the count for that action. Unsupported options leave the affected provider
+unavailable and preserve the original configuration.
+
+Native terminal, model and
 product acceptance remain restoration work tracked in Otto Knowledge. This
 package is not yet the complete Brain product. `serve`
 starts unloaded unless its caller explicitly passes `--model`.

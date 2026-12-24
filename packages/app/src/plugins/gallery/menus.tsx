@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View, type PressableStateCallbackType } from "react-native";
@@ -495,7 +496,7 @@ function PluginLogsSheet({
   const logs = useFetchQuery({
     queryKey: ["plugin-logs", serverId, pluginId],
     queryFn: () => {
-      if (!client) throw new Error("Plugin host is offline");
+      if (!client) throw new Error("Extension host is offline");
       return client.getPluginLogs(pluginId);
     },
     enabled: Boolean(client),

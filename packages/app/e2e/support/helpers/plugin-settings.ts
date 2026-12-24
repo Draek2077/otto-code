@@ -256,6 +256,6 @@ export async function returnToPluginsPage(page: Page) {
 }
 export async function expectSettingsUnavailable(page: Page) {
   await expect(
-    page.getByText("This plugin settings screen is unavailable.", { exact: true }),
+    page.getByText("This extension settings screen is unavailable.", { exact: true }),
   ).toBeVisible();
 }

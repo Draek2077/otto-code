@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PortalProvider } from "@gorhom/portal";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -477,10 +478,12 @@ describe("PluginTab.setTitle browser integration", () => {
     await page.getByRole("button", { name: "Set workspace title", exact: true }).click();
     await expect.element(page.getByTestId("probe-label")).toHaveTextContent("workspace Override");
     pluginRegistry.removeHost(SERVER_ID);
-    await expect.element(page.getByTestId("probe-label")).toHaveTextContent("Plugin unavailable");
+    await expect
+      .element(page.getByTestId("probe-label"))
+      .toHaveTextContent("Extension unavailable");
     await expect
       .element(page.getByTestId("probe-tooltip"))
-      .toHaveTextContent("This plugin panel is unavailable");
+      .toHaveTextContent("This extension panel is unavailable");
   });
 
   it("labels a declined plugin panel as blocked in its tab", async () => {
@@ -597,7 +600,7 @@ describe("PluginTab.setTitle browser integration", () => {
     await page.getByRole("button", { name: "Set file title", exact: true }).click();
     await expect.element(page.getByTestId("probe-label")).toHaveTextContent("file Override");
     await page.getByRole("button", { name: "Crash file panel", exact: true }).click();
-    await expect.element(page.getByText("Plugin failed: file crashed")).toBeVisible();
+    await expect.element(page.getByText("Extension failed: file crashed")).toBeVisible();
     await expect.element(page.getByTestId("probe-label")).toHaveTextContent("notes.txt");
 
     // Re-install to recover from error boundary, then switch the active file panel.

@@ -35,12 +35,12 @@ function pluginSwitch(page: Page, name: string, action: "Disable" | "Enable") {
  * with it, even when both have the same text. The pattern matches case, so "Installed x" does not
  * match "Uninstalled x".
  */
-export async function expectToast(page: Page, message: string): Promise<void> {
+export async function expectToast(page: Page, message: string, timeout?: number): Promise<void> {
   const toast = page
     .getByTestId("app-toast-message")
     .filter({ hasText: new RegExp(escapeRegex(message)) })
     .first();
-  await expect(toast).toBeVisible();
+  await expect(toast).toBeVisible({ timeout });
 }
 
 // Tabs and search
@@ -112,7 +112,7 @@ export async function expectPluginRemoved(page: Page, pluginId: string): Promise
 // Plugins on the host
 
 function pluginsOffAlert(page: Page) {
-  return page.getByRole("alert").filter({ hasText: "Plugins are off on" });
+  return page.getByRole("alert").filter({ hasText: "Extensions are off on" });
 }
 
 export async function expectPluginsOff(page: Page): Promise<void> {
@@ -131,7 +131,7 @@ export async function turnOnPluginsFromAlert(page: Page): Promise<void> {
 // The page menu
 
 function galleryMenu(page: Page) {
-  return page.getByRole("button", { name: "More plugin actions", exact: true }).filter({
+  return page.getByRole("button", { name: "More extension actions", exact: true }).filter({
     visible: true,
   });
 }
@@ -143,7 +143,9 @@ async function openGalleryMenu(page: Page): Promise<void> {
 
 export async function expectGalleryMenuWithoutSourceInstall(page: Page): Promise<void> {
   await openGalleryMenu(page);
-  await expect(page.getByRole("menuitem", { name: "Turn off plugins", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Turn off extensions", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("menuitem", { name: "Install from source", exact: true }),
   ).toHaveCount(0);
@@ -152,22 +154,22 @@ export async function expectGalleryMenuWithoutSourceInstall(page: Page): Promise
 
 export async function turnOffPluginsFromMenu(page: Page): Promise<void> {
   await openGalleryMenu(page);
-  await page.getByRole("menuitem", { name: "Turn off plugins", exact: true }).click();
-  await expectToast(page, "Plugins disabled");
+  await page.getByRole("menuitem", { name: "Turn off extensions", exact: true }).click();
+  await expectToast(page, "Extensions disabled");
   await expectPluginsOff(page);
 }
 
 export async function turnOnPluginsFromMenu(page: Page): Promise<void> {
   await openGalleryMenu(page);
-  await page.getByRole("menuitem", { name: "Turn on plugins", exact: true }).click();
-  await expectToast(page, "Plugins enabled");
+  await page.getByRole("menuitem", { name: "Turn on extensions", exact: true }).click();
+  await expectToast(page, "Extensions enabled");
   await expectPluginsOn(page);
 }
 
 // Install from source
 
 function sourceField(page: Page) {
-  return page.getByRole("textbox", { name: "Plugin source", exact: true });
+  return page.getByRole("textbox", { name: "Extension source", exact: true });
 }
 
 export async function openSourceInstall(page: Page): Promise<void> {
@@ -178,7 +180,7 @@ export async function openSourceInstall(page: Page): Promise<void> {
 
 export async function expectSourceInstallTurnsPluginsOn(page: Page): Promise<void> {
   await expect(
-    page.getByText("Plugins are not sandboxed. Installing also turns plugins on.", {
+    page.getByText("Extensions are not sandboxed. Installing also turns extensions on.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -200,7 +202,7 @@ export async function expectSourceInstallFailed(
 }
 
 export async function expectSourceInstalled(page: Page, name: string): Promise<void> {
-  await expectToast(page, `Installed ${name}`);
+  await expectToast(page, `Installed ${name}`, 30_000);
   await expect(sourceField(page)).toHaveCount(0);
 }
 
@@ -218,7 +220,8 @@ function updateRow(page: Page, pluginId: string) {
 
 export async function updatePlugin(page: Page, pluginId: string): Promise<void> {
   await updateRow(page, pluginId).getByRole("button", { name: "Update", exact: true }).click();
-  await expectToast(page, `${pluginId} updated`);
+  // OTTO(plugins): the daemon checks out and starts the new version before acknowledging the update.
+  await expectToast(page, `${pluginId} updated`, 30_000);
   await expect(page.getByTestId(`plugin-update-${pluginId}`)).toHaveCount(0);
 }
 
@@ -239,7 +242,7 @@ export async function openPluginPage(page: Page, name: string, pluginId = name):
 }
 
 export async function backToPlugins(page: Page, pluginId: string): Promise<void> {
-  await page.getByRole("button", { name: "Back to plugins", exact: true }).click();
+  await page.getByRole("button", { name: "Back to extensions", exact: true }).click();
   await expect(pluginRow(page, pluginId)).toBeVisible();
 }
 

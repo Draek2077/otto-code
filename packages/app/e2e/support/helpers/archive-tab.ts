@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { getE2EDaemonPort } from "./daemon-port";
-import { seedFixturePlugins } from "./otto-fixture-plugins";
 import { getServerId } from "./server-id";
 import { waitForWorkspaceTabsVisible } from "./workspace-tabs";
 import { buildHostAgentDetailRoute, buildHostWorkspaceRoute } from "@/utils/host-routes";
@@ -139,7 +138,6 @@ export async function primeAdditionalPage(page: Page): Promise<void> {
       reason: "Blocked connection to a non-fixture daemon during e2e.",
     });
   });
-  await seedFixturePlugins(page, [daemon.serverId]);
   await page.addInitScript(
     ({ daemon: seededDaemon, preferences: seededPreferences, seedNonce: nonce }) => {
       if (window.top !== window) return;

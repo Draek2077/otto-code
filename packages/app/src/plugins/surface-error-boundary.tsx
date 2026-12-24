@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import type { ReactNode } from "react";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -30,7 +31,7 @@ export function SurfaceErrorBoundary({
 }
 
 function renderPluginFailed(error: string) {
-  return <Text style={styles.errorText}>Plugin failed: {error}</Text>;
+  return <Text style={styles.errorText}>Extension failed: {error}</Text>;
 }
 
 function warnSurfaceRenderFailed(error: unknown, componentStack: string | null | undefined): void {

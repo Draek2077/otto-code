@@ -5,6 +5,9 @@ import fs from "fs";
 import { ottoBrowserTestDependencies } from "./otto-browser-test-dependencies"; // OTTO(browser-tests)
 import { transformSync } from "@babel/core";
 import { build } from "esbuild";
+import { prepareOttoBuiltinClients } from "./otto/builtin-clients.cjs"; // OTTO(plugins)
+
+prepareOttoBuiltinClients();
 
 // Set this before Vite resolves dependencies and Vitest starts its workers.
 Object.assign(process.env, { NODE_ENV: "test" });

@@ -21,7 +21,23 @@ test("Brain moves to the header when the sidebar closes and respects its feature
     await page.getByTestId("menu-button").filter({ visible: true }).click();
     const button = page.getByTestId("workspace-brain-button");
     await expect(button).toBeVisible();
+    const visualizer = page.getByTestId("workspace-visualizer-button").filter({ visible: true });
+    await expect(visualizer).toBeVisible();
+    await expect
+      .poll(async () => {
+        const left = await visualizer.boundingBox();
+        const right = await button.boundingBox();
+        if (!left || !right) return false;
+        const gap = right.x - left.x - left.width;
+        return gap >= 0 && gap <= 8 && Math.abs(right.y - left.y) <= 1;
+      })
+      .toBe(true);
     await page.screenshot({ path: info.outputPath("brain-header.png") });
+    await page.getByTestId("menu-button").filter({ visible: true }).click();
+    await expect(button).toHaveCount(0);
+    await expect(page.getByTestId("otto-brain-sidebar").filter({ visible: true })).toBeVisible();
+    await page.getByTestId("menu-button").filter({ visible: true }).click();
+    await expect(button).toBeVisible();
     await button.click();
     await expect(page.getByRole("button", { name: "Overview", exact: true })).toBeVisible();
     await openAgentRoute(page, agent);

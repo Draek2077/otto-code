@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import type { TFunction } from "i18next";
 import type { PluginExecutionDecision } from "../execution-approval";
 import type { PluginPanelParamsSchema, PluginPanelTargetParams } from "@getpaseo/plugin/client";
@@ -35,8 +36,8 @@ export function resolvePluginPanelPresentation(
   const panel = resolvePluginWorkspacePanel(plugin, target);
   if (!plugin || !panel) {
     return {
-      label: "Plugin unavailable",
-      tooltip: "This plugin panel is unavailable",
+      label: "Extension unavailable",
+      tooltip: "This extension panel is unavailable",
       panel: null,
     };
   }

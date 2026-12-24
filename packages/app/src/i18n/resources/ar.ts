@@ -2990,7 +2990,7 @@ export const ar: TranslationResources = {
       usage: "الاستخدام",
       terminals: "Terminals",
       code: "برمجة", // OTTO(editor)
-      plugins: "Plugins",
+      plugins: "الإضافات",
       host: "نظرة عامة",
       daemon: "الخدمة",
     },

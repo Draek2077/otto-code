@@ -18,7 +18,7 @@ export interface HostScreen {
 }
 
 // Only explicit built-ins can supply a first-party Settings destination. An
-// unrelated extension with a matching screen name still belongs to Plugins.
+// unrelated extension with a matching screen name still belongs to Extensions.
 export const hostScreens: readonly HostScreen[] = [
   {
     pluginId: "otto-brain",

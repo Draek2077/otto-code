@@ -223,11 +223,24 @@ describe("Host plugin gallery and actions", () => {
     vi.unstubAllGlobals();
   });
 
+  // OTTO(plugins): even a host that reports built-ins as configurable cannot expose their switches.
+  it("keeps bundled features out of extension management", async () => {
+    const client = createClient();
+    client.listPlugins.mockResolvedValue([
+      { ...plugin(), id: "otto-speech" },
+      { ...plugin(), id: "otto-brain" },
+    ]);
+    renderPage(client, true);
+    expect(await screen.findByTestId("browse-tab")).toBeDefined();
+    expect(screen.queryByTestId("plugin-row-otto-speech")).toBeNull();
+    expect(screen.queryByTestId("plugin-row-otto-brain")).toBeNull();
+  });
+
   it("renders the offline state", () => {
     runtime.connected = false;
     renderPage(null, true);
 
-    expect(screen.getByRole("alert").textContent).toContain("Plugin host is offline");
+    expect(screen.getByRole("alert").textContent).toContain("Extension host is offline");
   });
 
   it("renders a catalog error and retries through the real query", async () => {
@@ -235,7 +248,7 @@ describe("Host plugin gallery and actions", () => {
     client.listPlugins.mockRejectedValueOnce(new Error("catalog exploded"));
     renderPage(client, true);
 
-    expect(await screen.findByText("Unable to load plugins")).toBeDefined();
+    expect(await screen.findByText("Unable to load extensions")).toBeDefined();
     expect(screen.getByText("catalog exploded")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -307,11 +320,11 @@ describe("Host plugin gallery and actions", () => {
     renderPage(client);
 
     await selectPluginAction("Logs");
-    expect(await screen.findByText("Unable to load plugin logs")).toBeDefined();
+    expect(await screen.findByText("Unable to load extension logs")).toBeDefined();
     expect(screen.getByText("logs exploded")).toBeDefined();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Refresh" }).at(-1)!);
     await waitFor(() => expect(client.getPluginLogs).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText("No plugin output yet")).toBeDefined();
+    expect(await screen.findByText("No extension output yet")).toBeDefined();
   });
 });

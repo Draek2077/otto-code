@@ -4,6 +4,7 @@ const path = require("path");
 const { metroResourcePolicy, boundMetroCacheStores } = require("./otto/metro-resource-policy.cjs"); // OTTO(metro-resources): bounded Windows work and preserved upstream exclusions.
 
 const projectRoot = __dirname;
+require("./otto/builtin-clients.cjs").prepareOttoBuiltinClients(); // OTTO(plugins): ship first-party UI with the app.
 const appNodeModulesRoot = path.resolve(projectRoot, "node_modules");
 const appSrcRoot = path.resolve(projectRoot, "src");
 const isWatchdogBuild = process.env.PASEO_WATCHDOG_BUILD === "1";

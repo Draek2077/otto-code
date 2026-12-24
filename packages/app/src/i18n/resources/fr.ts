@@ -1524,7 +1524,7 @@ export const fr: TranslationResources = {
       createWorkspace: "Créer un espace de travail sans projet",
     },
     plugins: {
-      title: "Plugins",
+      title: "Extensions",
     },
     workspaces: {
       title: "Espaces de travail",
@@ -2303,7 +2303,7 @@ export const fr: TranslationResources = {
       web: "Web",
       mobile: "Mobile",
       hub: "Hub",
-      plugin: "Plugin",
+      plugin: "Extension",
       client: "Client",
       host: "Hôte",
     },
@@ -2977,15 +2977,16 @@ export const fr: TranslationResources = {
       askAgain: "Redemander",
       askAgainFor: "Redemander pour {{label}}",
       unavailable: "Absent des hôtes connectés",
-      empty: "Les panneaux de fichier apparaissent ici quand un plugin en ajoute un",
+      empty: "Les panneaux de fichier apparaissent ici quand une extension en ajoute un",
     },
     notifications: {
       title: "Notifications",
       enabled: {
         label: "Activer les notifications",
-        description: "Recevoir les notifications des agents, terminaux et plugins sur cet appareil",
+        description:
+          "Recevoir les notifications des agents, terminaux et extensions sur cet appareil",
         pausedDescription:
-          "Toutes les notifications, y compris celles des plugins, sont suspendues sur cet appareil",
+          "Toutes les notifications, y compris celles des extensions, sont suspendues sur cet appareil",
       },
       events: {
         title: "Événements",
@@ -3011,13 +3012,13 @@ export const fr: TranslationResources = {
         },
       },
       plugins: {
-        title: "Plugins",
+        title: "Extensions",
         enabled: {
-          label: "Notifications des plugins",
-          description: "Autoriser les plugins installés à envoyer des notifications",
+          label: "Notifications des extensions",
+          description: "Autoriser les extensions installées à envoyer des notifications",
         },
         empty:
-          "Les plugins installés apparaissent ici pour les mettre en sourdine individuellement",
+          "Les extensions installées apparaissent ici pour les mettre en sourdine individuellement",
       },
       legacyHostTitle: "Mettez à jour l’hôte pour les préférences push",
       legacyHostHint:
@@ -3055,7 +3056,7 @@ export const fr: TranslationResources = {
       usage: "Utilisation",
       terminals: "Terminaux",
       code: "Code", // OTTO(editor)
-      plugins: "Plugins",
+      plugins: "Extensions",
       host: "Aperçu",
       daemon: "Daemon",
     },
@@ -3150,12 +3151,12 @@ export const fr: TranslationResources = {
         action: "Afficher",
       },
       pluginExecutionBypass: {
-        label: "Exécuter les plugins sans demander",
+        label: "Exécuter les extensions sans demander",
         description:
-          "Tout hôte connecté peut exécuter du code de plugin dans Otto et accéder à vos autres hôtes",
-        confirmTitle: "Exécuter les plugins sans demander ?",
+          "Tout hôte connecté peut exécuter du code d’extension dans Otto et accéder à vos autres hôtes",
+        confirmTitle: "Exécuter les extensions sans demander ?",
         confirmMessage:
-          "Tout hôte connecté peut exécuter du code de plugin dans Otto et accéder à vos autres hôtes connectés. Activez cette option uniquement si vous faites confiance à chaque hôte auquel vous vous connectez.",
+          "Tout hôte connecté peut exécuter du code d’extension dans Otto et accéder à vos autres hôtes connectés. Activez cette option uniquement si vous faites confiance à chaque hôte auquel vous vous connectez.",
         confirmAction: "Activer",
       },
       externalAppLinks: {
@@ -3408,7 +3409,7 @@ export const fr: TranslationResources = {
             "Choisissez les lignes affichées en bas de la barre latérale et leur ordre. « Ajouter un projet » et la rangée d’icônes restent toujours visibles",
         },
         plugins: {
-          title: "Plugins",
+          title: "Extensions",
         },
         more: {
           title: "Menu Plus",
@@ -3694,7 +3695,7 @@ export const fr: TranslationResources = {
       tools: {
         instructionsTitle: "Instructions",
         toolsTitle: "Outils des agents",
-        pluginNote: "Les outils ajoutés par les plugins suivent aussi Activer les outils",
+        pluginNote: "Les outils ajoutés par les extensions suivent aussi Activer les outils",
         updateHostForGroups: "Mettez à jour cet hôte pour configurer chaque groupe d'outils",
         groups: {
           orchestration: {
@@ -3720,7 +3721,7 @@ export const fr: TranslationResources = {
         unavailable: "Connectez-vous à cet hôte pour gérer l’orchestration",
         enableTools: {
           title: "Activer les outils",
-          hint: "Autorise Otto et les plugins à fournir des outils aux agents.",
+          hint: "Autorise Otto et les extensions à fournir des outils aux agents.",
           accessibilityLabel: "Activer les outils",
           updateFailed: "Impossible de mettre à jour les outils.",
         },

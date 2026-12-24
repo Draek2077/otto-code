@@ -45,12 +45,12 @@ export interface AgentSkillsSandbox {
   ): Promise<void>;
 }
 
-export async function startAgentSkillsSandbox(page: Page): Promise<AgentSkillsSandbox> {
+// OTTO(plugins): this isolated host uses the same device permissions as a fresh install.
+export async function startAgentSkillsSandbox(): Promise<AgentSkillsSandbox> {
   const root = await mkdtemp(path.join(os.tmpdir(), "paseo-agent-skills-e2e-"));
   const home = path.join(root, "home");
   await mkdir(home, { recursive: true });
   const daemon = await startIsolatedHostDaemon(`agent-skills-${randomUUID()}`, {
-    pluginFixturePage: page, // OTTO(plugins): review the bundled plugins for this disposable host only.
     environment: {
       HOME: home,
       USERPROFILE: home,

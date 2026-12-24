@@ -193,7 +193,7 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     await expectPhonePlaces(page);
   });
 
-  test("one header plugin joins the bundled shortcuts on the Plugins card", async ({ page }) => {
+  test("one header plugin joins the bundled shortcuts on the Extensions card", async ({ page }) => {
     cleanups.push(await installPlugins([INBOX]));
     await page.setViewportSize(PHONE);
     await gotoWorkspace(page, workspaceId);
@@ -209,7 +209,7 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     await qaScreenshot(page, "phone-one-plugin-sidebar");
   });
 
-  test("arrows reorder pills within Plugins, and footer plugins get a More menu card", async ({
+  test("arrows reorder pills within Extensions, and footer plugins get a More menu card", async ({
     page,
   }) => {
     cleanups.push(await installPlugins([INBOX, DEPLOYS]));

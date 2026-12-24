@@ -1507,7 +1507,7 @@ export const ja: TranslationResources = {
       createWorkspace: "プロジェクトなしで新しいワークスペースを作成",
     },
     plugins: {
-      title: "プラグイン",
+      title: "拡張機能",
     },
     workspaces: {
       title: "ワークスペース",
@@ -2254,7 +2254,7 @@ export const ja: TranslationResources = {
       web: "Web",
       mobile: "モバイル",
       hub: "Hub",
-      plugin: "プラグイン",
+      plugin: "拡張機能",
       client: "クライアント",
       host: "ホスト",
     },
@@ -2885,14 +2885,14 @@ export const ja: TranslationResources = {
       askAgain: "もう一度確認する",
       askAgainFor: "{{label}} をもう一度確認する",
       unavailable: "接続中のホストにありません",
-      empty: "プラグインがファイルパネルを追加すると、ここに表示されます",
+      empty: "拡張機能がファイルパネルを追加すると、ここに表示されます",
     },
     notifications: {
       title: "通知",
       enabled: {
         label: "通知を有効にする",
-        description: "このデバイスでエージェント、ターミナル、プラグインからの通知を受け取ります",
-        pausedDescription: "プラグインを含むすべての通知がこのデバイスで一時停止されています",
+        description: "このデバイスでエージェント、ターミナル、拡張機能からの通知を受け取ります",
+        pausedDescription: "拡張機能を含むすべての通知がこのデバイスで一時停止されています",
       },
       events: {
         title: "イベント",
@@ -2918,12 +2918,12 @@ export const ja: TranslationResources = {
         },
       },
       plugins: {
-        title: "プラグイン",
+        title: "拡張機能",
         enabled: {
-          label: "プラグイン通知",
-          description: "インストール済みプラグインによる通知の送信を許可します",
+          label: "拡張機能通知",
+          description: "インストール済み拡張機能による通知の送信を許可します",
         },
-        empty: "インストールされたプラグインがここに表示され、個別にミュートできます",
+        empty: "インストールされた拡張機能がここに表示され、個別にミュートできます",
       },
       legacyHostTitle: "プッシュ通知設定にはホストの更新が必要です",
       legacyHostHint:
@@ -2961,7 +2961,7 @@ export const ja: TranslationResources = {
       usage: "使用状況",
       terminals: "ターミナル",
       code: "コード", // OTTO(editor)
-      plugins: "プラグイン",
+      plugins: "拡張機能",
       host: "概要",
       daemon: "デーモン",
     },
@@ -3056,12 +3056,12 @@ export const ja: TranslationResources = {
         action: "表示",
       },
       pluginExecutionBypass: {
-        label: "確認せずにプラグインを実行",
+        label: "確認せずに拡張機能を実行",
         description:
-          "接続中のどのホストも Otto 内でプラグインコードを実行し、他のホストにアクセスできます",
-        confirmTitle: "確認せずにプラグインを実行しますか？",
+          "接続中のどのホストも Otto 内で拡張機能コードを実行し、他のホストにアクセスできます",
+        confirmTitle: "確認せずに拡張機能を実行しますか？",
         confirmMessage:
-          "接続中のどのホストも Otto 内でプラグインコードを実行し、接続中の他のホストにアクセスできます。接続するすべてのホストを信頼する場合にのみオンにしてください。",
+          "接続中のどのホストも Otto 内で拡張機能コードを実行し、接続中の他のホストにアクセスできます。接続するすべてのホストを信頼する場合にのみオンにしてください。",
         confirmAction: "オンにする",
       },
       externalAppLinks: {
@@ -3305,7 +3305,7 @@ export const ja: TranslationResources = {
             "サイドバー下部に表示する行とその順序を選択します。プロジェクトを追加とアイコンの行は常に表示されます",
         },
         plugins: {
-          title: "プラグイン",
+          title: "拡張機能",
         },
         more: {
           title: "「その他」メニュー",
@@ -3588,7 +3588,7 @@ export const ja: TranslationResources = {
       tools: {
         instructionsTitle: "指示",
         toolsTitle: "エージェントツール",
-        pluginNote: "プラグインが追加するツールもこのスイッチに従います",
+        pluginNote: "拡張機能が追加するツールもこのスイッチに従います",
         updateHostForGroups: "ツールグループを個別に設定するにはホストを更新してください",
         groups: {
           orchestration: {
@@ -3614,7 +3614,7 @@ export const ja: TranslationResources = {
         unavailable: "オーケストレーションを管理するにはこのホストに接続してください",
         enableTools: {
           title: "ツールを有効にする",
-          hint: "Otto とプラグインからエージェントへツールを提供します。",
+          hint: "Otto と拡張機能からエージェントへツールを提供します。",
           accessibilityLabel: "ツールを有効にする",
           updateFailed: "ツールを更新できませんでした。",
         },

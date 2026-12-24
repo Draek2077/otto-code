@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { getComponentMountKey, usePanelTab } from "@/panels/panel-instance-attributes";
 import type {
   PluginAgentPanelProps,
@@ -244,7 +245,7 @@ function PluginPanel() {
 }
 
 function PluginPanelUnavailable({
-  message = "This plugin panel is unavailable.",
+  message = "This extension panel is unavailable.",
 }: {
   message?: string;
 }) {

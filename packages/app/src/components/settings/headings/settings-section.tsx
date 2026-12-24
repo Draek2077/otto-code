@@ -23,6 +23,8 @@ interface SettingsSectionProps {
   link?: Pick<ExternalLinkProps, "href" | "label" | "accessibilityLabel" | "tooltip" | "testID">;
   /** An action at the header's end, such as Refresh or Add. A link to a page is `link`. */
   trailing?: ReactNode;
+  /** OTTO(settings): let a group of actions take its own height and wrap below the title. */
+  wrapTrailing?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /**
@@ -44,6 +46,7 @@ export function SettingsSection({
   info,
   link,
   trailing,
+  wrapTrailing,
   testID,
   style,
   flush,
@@ -55,7 +58,7 @@ export function SettingsSection({
   );
   return (
     <View style={sectionStyle} testID={testID}>
-      <View style={styles.header}>
+      <View style={[styles.header, wrapTrailing && styles.wrap]}>
         <View style={styles.titleRow}>
           {leading}
           <Text style={settingsStyles.sectionHeaderTitle}>{title}</Text>
@@ -72,7 +75,7 @@ export function SettingsSection({
             <ExternalLink {...link} />
           </View>
         ) : null}
-        <HeadingTrailing>{trailing}</HeadingTrailing>
+        {wrapTrailing ? trailing : <HeadingTrailing>{trailing}</HeadingTrailing>}
       </View>
       <View style={styles.content}>{children}</View>
     </View>
@@ -88,6 +91,7 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: theme.spacing[3],
     marginLeft: theme.spacing[1],
   },
+  wrap: { flexWrap: "wrap" },
   // Mirrors the header's marginLeft, so the link's glyph and the title's sit on matching rails.
   link: {
     marginRight: theme.spacing[1],

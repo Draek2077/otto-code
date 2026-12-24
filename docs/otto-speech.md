@@ -73,11 +73,12 @@ evidence remain untouched. The evidence files and credentials are not rewritten.
 ## Reading and playback
 
 Completed, visually settled assistant messages expose **Read aloud** / **Stop
-reading** with a tooltip. Assistant prose uses Otto's left-hand speech bubble;
-the play/stop control is inset at its lower-right corner with absolute positioning,
-so it never adds a playback row or changes message height on hover. Desktop
-reveals it on hover or keyboard focus; compact/native layouts keep it dimly
-visible, and active playback always keeps Stop visible. Paseo continues to own
+reading** with a tooltip. The speaker and Stop controls share a fixed 22 px
+circle inset 4 px from the right and bottom edges of each assistant bubble.
+A larger native touch area leaves the visible circle and the message layout
+unchanged. Desktop reveals the button on hover or keyboard focus. Compact and
+native layouts keep it dimly visible. Stop stays visible throughout playback.
+Paseo continues to own
 Markdown, reveal, stream spacing, scroll and the user messages. The composer exposes **Read new replies in this chat**.
 The frame defaults to the full containing-column width for streaming and
 structured content, including images, diagrams, tables, code and embedded widgets.
@@ -109,9 +110,11 @@ normalized a second time. The same narration preparation wraps live voice output
 
 Device preferences preserve the Otto 0.9 keys and 0..100 volume scale: playback
 volume, thinking tone, activity cue enable/mute/volume, and host+chat automatic
-reading. Activity cues use the original default starting/thinking/waiting/done
-lines and the host's selected voice. They are suppressed for automatically read
-chats. Agent-profile voice assignment remains separate work. Device-local opt-in
+reading. Activity cues use the chat's saved profile voice and lines when
+available. **Agent profiles > Voice cues** edits the lines for Starting,
+Thinking, Waiting and Completed. A blank group silences that cue. Chats with
+no cue list use the standard lines. Automatically read chats skip activity
+cues. Device-local opt-in
 [Hey Otto](otto-wake-word.md) hands one command to the same dictation flow.
 Device controls explicitly bind to the existing app query cache, including when
 rendered inside the plugin's separate query provider. Muting a cue updates the

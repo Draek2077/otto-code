@@ -1,4 +1,3 @@
-import { seedFixturePlugins } from "../support/helpers/otto-fixture-plugins"; // OTTO(plugins)
 // OTTO(storage): browser fixtures seed the physical Otto storage keys.
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
@@ -326,7 +325,6 @@ async function seedBrowserForDaemon(page: Page, input: { serverId: string; port:
     { times: 1 },
   );
   await page.goto("/");
-  await seedFixturePlugins(page, [input.serverId]);
 
   const host = buildSeededHost({
     serverId: input.serverId,

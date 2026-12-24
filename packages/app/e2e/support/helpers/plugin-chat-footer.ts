@@ -291,7 +291,7 @@ export async function verifyChatFooterItemsJourney(page: Page): Promise<void> {
 
         await agent.client.updateAgent(agent.agentId, { name: "Agent footer crash" });
         await expect(
-          footerContainer.getByText(/Plugin failed: Alpha footer exploded/),
+          footerContainer.getByText(/Extension failed: Alpha footer exploded/),
         ).toBeVisible();
         await expect(footerContainer.getByText("Beta footer", { exact: true })).toBeVisible();
 

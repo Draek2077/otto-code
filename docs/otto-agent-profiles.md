@@ -18,6 +18,8 @@ An orchestrator can call `wait_for_chats` with up to 32 chat ids and an optional
 
 ## Voice and authoring
 
+Open **Agent profiles**, select a profile, then choose **Voice cues** at the top of the editor. Starting plays when a chat joins, Thinking while it works, Waiting when teammates are still working, and Completed when it finishes. Enter one phrase per line. An empty field silences that moment. Use **Agents > Agent voice cues** to control playback and volume on this device.
+
 The Profile editor can generate a prompt or a set of lines using the host's metadata-generation configuration. Generated text stays in the editor until the Profile is saved. Each moment accepts multiple editable lines. The host's speech configuration supplies voice choices. Cue playback follows the device's voice settings and skips an occupied player. Ordinary spoken replies can use the chat's assigned voice too. If that voice is unavailable on the host's configured speech provider and model, playback uses the host voice and speed.
 
 The **Prefer Writer Profiles** setting gives available Writers priority for metadata generation. With an active Team, only its member Writers participate. The normal provider chain is still available.

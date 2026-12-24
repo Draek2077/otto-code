@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import path from "node:path";
 import { expect } from "../support/fixtures";
 import {
@@ -42,7 +43,7 @@ test("shows scorecard progressive disclosure, updates, custom links, and related
   await openDirectory(page, directoryHost);
   await openListingPage(page);
 
-  await expect(page.getByText("Related plugins", { exact: true })).toBeVisible();
+  await expect(page.getByText("Related extensions", { exact: true })).toBeVisible();
   await expect(page.getByTestId("plugin-related-acme/pr-radar")).toBeVisible();
 
   if (captureDir) {

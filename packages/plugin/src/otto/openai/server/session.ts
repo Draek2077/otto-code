@@ -15,6 +15,7 @@ import {
 } from "../../../server/provider.js";
 import type { ConnectionSettings } from "../shared/settings.js";
 import { streamCompletion, type ToolCall } from "./completions.js";
+import { ActionBreaker } from "./action-breaker.js";
 import { endpoint } from "./http.js";
 import { boundedResult, nativeTools, type AgentTool } from "./tools.js";
 import { workflowNativeTools } from "./workflow-access.js";
@@ -350,6 +351,7 @@ export class OpenAiSession {
         clientMessageId,
       });
       this.persist();
+      const breaker = new ActionBreaker(this.settings.actionBreakerThreshold);
       for (let round = 0; round < this.settings.maxToolRounds; round += 1) {
         partial = "";
         partialCommitted = false;
@@ -419,7 +421,9 @@ export class OpenAiSession {
         }
         for (const call of result.toolCalls) {
           signal.throwIfAborted();
-          this.pendingToolImages.push(...(await this.callTool(call, controller, preferences.mode)));
+          this.pendingToolImages.push(
+            ...(await this.callTool(call, controller, preferences.mode, breaker)),
+          );
           this.persist();
           signal.throwIfAborted();
         }
@@ -593,6 +597,7 @@ export class OpenAiSession {
     call: ToolCall,
     controller: AbortController,
     mode: SessionPreferences["mode"],
+    breaker: ActionBreaker,
   ): Promise<StoredContent[]> {
     const itemId = randomUUID();
     let detail: ProviderToolCallDetail = {
@@ -601,6 +606,7 @@ export class OpenAiSession {
       output: null,
     };
     try {
+      breaker.check(call);
       const tool = this.tools.get(call.function.name);
       if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
       let input = jsonObject.parse(JSON.parse(call.function.arguments));
@@ -636,6 +642,7 @@ export class OpenAiSession {
       else if (detail.type === "shell") detail = { ...detail, output };
       else if (detail.type === "unknown") detail = { ...detail, output };
       this.messages.push({ role: "tool", tool_call_id: call.id, content: output });
+      breaker.succeeded(call);
       this.item({
         id: itemId,
         type: "tool_call",
@@ -648,10 +655,11 @@ export class OpenAiSession {
       return images && Array.isArray(images.content) ? images.content : [];
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const feedback = controller.signal.aborted ? message : breaker.failed(call, message);
       this.messages.push({
         role: "tool",
         tool_call_id: call.id,
-        content: `Tool failed: ${message}`,
+        content: `Tool failed: ${feedback}`,
       });
       if (controller.signal.aborted)
         this.item({

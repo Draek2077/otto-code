@@ -15,6 +15,7 @@ import { LegacyProviders } from "../otto/openai/server/legacy-config.js";
 import { endpoint } from "../otto/openai/server/http.js";
 
 const baseUrl = "https://otto-brain.invalid/v1";
+class BrainProfileError extends Error {}
 const revisionSchema = z.object({
   instanceId: z.string(),
   libraryRevision: z.number().int().nonnegative(),
@@ -61,16 +62,19 @@ export function createBrainProvider(
   };
   async function readSettings() {
     const profile = legacy.brainProfiles().find((value) => value.id === id);
-    if (!profile || !profile.enabled)
-      throw new Error("This Brain provider is disabled or its preserved identity is unavailable");
-    if (profile.diagnostic) throw new Error(profile.diagnostic);
+    if (!profile) throw new BrainProfileError("The saved Brain provider identity is unavailable.");
+    if (!profile.enabled) throw new BrainProfileError("This Brain provider is disabled.");
+    if (profile.diagnostic) throw new BrainProfileError(profile.diagnostic);
     client();
-    return providerSettings.schema.parse({
-      baseUrl,
-      apiKeyEnv: "OTTO_BRAIN_PRIVATE_OWNER_KEY",
-      model: profile.model,
-      maxToolRounds: profile.maxToolRounds,
-    });
+    return {
+      ...providerSettings.schema.parse({
+        baseUrl,
+        apiKeyEnv: "OTTO_BRAIN_PRIVATE_OWNER_KEY",
+        model: profile.model,
+        maxToolRounds: profile.maxToolRounds,
+      }),
+      actionBreakerThreshold: profile.actionBreakerThreshold,
+    };
   }
   const provider = createOpenAiProvider(readSettings, {
     id,
@@ -108,7 +112,9 @@ export function createBrainProvider(
         await readSettings();
         await client().request("/health");
         return { available: true };
-      } catch {
+      } catch (error) {
+        if (error instanceof BrainProfileError)
+          return { available: false, diagnostic: error.message };
         return {
           available: false,
           diagnostic:

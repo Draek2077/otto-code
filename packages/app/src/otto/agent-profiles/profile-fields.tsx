@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { cueMoments, profileRoles, type CueMoment } from "@getpaseo/protocol/otto/agent-teams";
-import type { AgentProfile } from "@getpaseo/protocol/messages";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
 import { Field, FormTextInput } from "@/components/ui/form-field";
@@ -14,12 +14,24 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsRow } from "@/components/settings";
 import { VoiceChoice } from "./voice-choice";
 
+type ProfilePage = "identity" | "voice";
+const pages: SegmentedControlOption<ProfilePage>[] = [
+  { value: "identity", label: "Profile" },
+  { value: "voice", label: "Voice cues" },
+];
+const moments = {
+  join: { label: "Starting", example: "On it!" },
+  thinking: { label: "Thinking", example: "Working on it." },
+  waiting: { label: "Waiting", example: "Waiting for my teammates." },
+  done: { label: "Completed", example: "All done." },
+} satisfies Record<CueMoment, { label: string; example: string }>;
+
 const styles = StyleSheet.create((theme) => ({
-  fields: { gap: theme.spacing[3] },
+  fields: { gap: theme.spacing[4] },
+  generate: { alignSelf: "flex-start" },
   cueInstructions: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
-    marginTop: theme.spacing[1],
   },
   roles: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[1] },
 }));
@@ -49,20 +61,15 @@ function CueField({
   change: (moment: CueMoment, value: string) => void;
 }) {
   const set = useCallback((v: string) => change(moment, v), [moment, change]);
+  const { label, example } = moments[moment];
   return (
-    <Field
-      label={
-        {
-          join: "Joins",
-          thinking: "Starts working",
-          waiting: "Waits for teammates",
-          done: "Finishes",
-        }[moment]
-      }
-    >
+    <Field label={label}>
       <FormTextInput
         testID={`profile-cue-${moment}`}
+        accessibilityLabel={`${label} voice cues`}
+        placeholder={`e.g. ${example}`}
         multiline
+        numberOfLines={Math.max(2, Math.min(4, lines?.length ?? 0))}
         initialValue={lines?.join("\n") ?? ""}
         onChangeText={set}
       />
@@ -73,16 +80,17 @@ export function IdentityFields({
   serverId,
   name,
   fields,
+  children,
   set,
 }: {
   serverId: string;
   name: string;
-  profile?: AgentProfile;
+  children: React.ReactNode;
   fields: ProfileFields;
   set: React.Dispatch<React.SetStateAction<ProfileFields>>;
 }) {
   const client = useHostRuntimeClient(serverId);
-  const [page, setPage] = useState<"identity" | "voice">("identity");
+  const [page, setPage] = useState<ProfilePage>("identity");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [version, refresh] = useState(0);
@@ -136,8 +144,6 @@ export function IdentityFields({
   );
   const genPrompt = useCallback(() => void generate("prompt"), [generate]),
     genCues = useCallback(() => void generate("cues"), [generate]);
-  const identity = useCallback(() => setPage("identity"), []),
-    voice = useCallback(() => setPage("voice"), []);
   const toggle = useCallback(
     (role: string) =>
       set((f) => ({
@@ -185,16 +191,10 @@ export function IdentityFields({
     glowB = useCallback((v: string) => colors("glowB", v), [colors]);
   return (
     <View style={styles.fields}>
-      <View style={styles.roles}>
-        <Button size="sm" variant={page === "identity" ? "default" : "outline"} onPress={identity}>
-          Identity
-        </Button>
-        <Button size="sm" variant={page === "voice" ? "default" : "outline"} onPress={voice}>
-          Voice
-        </Button>
-      </View>
+      <SegmentedControl options={pages} value={page} onValueChange={setPage} fill touchLine />
       {page === "identity" ? (
         <>
+          {children}
           <Field label="Roles">
             <View style={styles.roles}>
               {profileRoles.map((role) => (
@@ -243,7 +243,13 @@ export function IdentityFields({
               onChangeText={prompt}
             />
           </Field>
-          <Button size="sm" variant="outline" disabled={busy || !name.trim()} onPress={genPrompt}>
+          <Button
+            style={styles.generate}
+            size="sm"
+            variant="outline"
+            disabled={busy || !name.trim()}
+            onPress={genPrompt}
+          >
             Generate prompt
           </Button>
         </>
@@ -251,12 +257,19 @@ export function IdentityFields({
         <>
           <VoiceChoice serverId={serverId} voice={fields.voice} change={changeVoice} />
           <Text style={styles.cueInstructions}>
-            Enter one spoken line per row. Otto chooses a line when the chat changes state.
+            Enter one phrase per line. Otto picks one when the chat changes state. Leave a field
+            blank to silence that cue.
           </Text>
           {cueMoments.map((m) => (
             <CueField key={m + version} moment={m} lines={fields.voiceCues[m]} change={change} />
           ))}
-          <Button size="sm" variant="outline" disabled={busy || !name.trim()} onPress={genCues}>
+          <Button
+            style={styles.generate}
+            size="sm"
+            variant="outline"
+            disabled={busy || !name.trim()}
+            onPress={genCues}
+          >
             Generate voice lines
           </Button>
         </>

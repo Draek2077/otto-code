@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import {
   useCallback,
   useEffect,
@@ -100,7 +101,7 @@ export function usePluginAttachmentPicker(
         trimmedQuery,
       ],
       queryFn: async () => {
-        if (!active) throw new Error("Plugin host is offline");
+        if (!active) throw new Error("Extension host is offline");
         return searchPluginAttachments(
           active.source,
           (method, rpcInput) => active.plugin.invoke(method, rpcInput),

@@ -239,7 +239,7 @@ test("a mounted storage form waits for a connected, visible, active Settings sur
   fixture.retained = true;
   fixture.connected = false;
   view.rerender(route("schedules"));
-  expect(screen.getByText("Connect to this host to open plugin settings.")).toBeTruthy();
+  expect(screen.getByText("Connect to this host to open extension settings.")).toBeTruthy();
   expect(screen.getByText("Schedules storage")).toBe(heading);
   expect(fixture.invoke).not.toHaveBeenCalled();
 

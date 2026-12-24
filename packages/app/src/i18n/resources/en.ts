@@ -1504,7 +1504,7 @@ export const en = {
       createWorkspace: "Create a new workspace with no project",
     },
     plugins: {
-      title: "Plugins",
+      title: "Extensions",
     },
     workspaces: {
       title: "Workspaces",
@@ -2261,7 +2261,7 @@ export const en = {
       web: "Web",
       mobile: "Mobile",
       hub: "Hub",
-      plugin: "Plugin",
+      plugin: "Extension",
       client: "Client",
       host: "Host",
     },
@@ -2926,14 +2926,14 @@ export const en = {
       askAgain: "Ask again",
       askAgainFor: "Ask again for {{label}}",
       unavailable: "Not on a connected host",
-      empty: "File panels appear here when a plugin adds one",
+      empty: "File panels appear here when an extension adds one",
     },
     notifications: {
       title: "Notifications",
       enabled: {
         label: "Enable notifications",
-        description: "Receive notifications from agents, terminals, and plugins on this device",
-        pausedDescription: "All notifications, including plugins, are paused on this device",
+        description: "Receive notifications from agents, terminals, and extensions on this device",
+        pausedDescription: "All notifications, including extensions, are paused on this device",
       },
       events: {
         title: "Events",
@@ -2959,12 +2959,12 @@ export const en = {
         },
       },
       plugins: {
-        title: "Plugins",
+        title: "Extensions",
         enabled: {
-          label: "Plugin notifications",
-          description: "Allow installed plugins to send notifications",
+          label: "Extension notifications",
+          description: "Allow installed extensions to send notifications",
         },
-        empty: "Installed plugins appear here so you can mute them individually",
+        empty: "Installed extensions appear here so you can mute them individually",
       },
       legacyHostTitle: "Update host for push preferences",
       legacyHostHint:
@@ -3002,55 +3002,56 @@ export const en = {
       usage: "Usage",
       terminals: "Terminals",
       code: "Code", // OTTO(editor)
-      plugins: "Plugins",
+      plugins: "Extensions",
       host: "Overview",
       daemon: "Daemon",
     },
     plugins: {
       gallery: pluginGallery.en,
-      title: "Plugins",
+      title: "Extensions",
       screens: {
         open: "Open",
-        offline: "Connect to this host to open plugin settings.",
-        update: "Update this host to use plugin settings.",
-        unavailable: "This plugin settings screen is unavailable.",
-        backToPlugins: "Back to plugins",
+        offline: "Connect to this host to open extension settings.",
+        update: "Update this host to use extension settings.",
+        unavailable: "This extension settings screen is unavailable.",
+        backToPlugins: "Back to extensions",
       },
       clientExecution: {
         // OTTO(plugin-review)
-        reviewTitle: "Review plugins for this host",
+        reviewTitle: "Review extensions for this host",
         reviewDescription:
-          "These plugins run unsandboxed code in Otto and can access your connected hosts. Select only plugins you trust.",
+          "These extensions run unsandboxed code in Otto and can access your connected hosts. Select only extensions you trust.",
         reviewEffect:
-          "Unselected plugins will be blocked on this device. Closing blocks all pending plugins.",
-        blockListed: "Block listed plugins",
+          "Unselected extensions will be blocked on this device. Closing blocks all pending extensions.",
+        blockListed: "Block listed extensions",
         allowSelected: "Allow selected ({{count}})",
-        promptTitle: "Allow plugin in this app?",
+        promptTitle: "Allow extension in this app?",
         promptDescription:
-          "This plugin runs unsandboxed code in Otto and can reach your connected hosts. Only allow plugins you trust.",
-        pluginLabel: "Plugin",
+          "This extension runs unsandboxed code in Otto and can reach your connected hosts. Only allow extensions you trust.",
+        pluginLabel: "Extension",
         hostLabel: "Host",
         queueProgress: "{{step}} of {{total}}",
         allow: "Allow",
         decline: "Don't allow",
         blockedBadge: "blocked",
         blockedTitle: "Blocked on this device",
-        blockedDescription: "This plugin runs on the host, but its app code is blocked here.",
-        surfaceBlocked: "App code for this plugin is blocked on this device.",
+        blockedDescription: "This extension runs on the host, but its app code is blocked here.",
+        surfaceBlocked: "App code for this extension is blocked on this device.",
         allowAction: "Allow on this device",
         blockAction: "Block on this device",
         allowedToast: "Allowed {{name}} on this device",
         blockedToast: "Blocked {{name}} on this device",
       },
-      trustedTitle: "Plugins are trusted code",
+      trustedTitle: "Only install extensions you trust",
       trustedDescription:
         "They run on this host and inside the app without sandboxing. Install only code you trust.",
-      globalTitle: "Enable plugins",
-      globalHint: "Global switch for every configured plugin",
-      sourceLabel: "Plugin source",
+      globalTitle: "Enable optional extensions",
+      globalHint:
+        "This setting only affects optional extensions on this host. Built-in Otto features stay on.",
+      sourceLabel: "Extension source",
       sourcePlaceholder: "owner/slug, directory, Git URL, or npm package",
       docs: "Docs",
-      install: "Install plugin",
+      install: "Install extension",
       installing: "Installing…",
       logs: {
         action: "Logs",
@@ -3058,13 +3059,13 @@ export const en = {
         loading: "Loading logs…",
         refresh: "Refresh",
         refreshing: "Refreshing…",
-        errorTitle: "Unable to load plugin logs",
-        empty: "No plugin output yet",
+        errorTitle: "Unable to load extension logs",
+        empty: "No extension output yet",
       },
       status: { running: "running", disabled: "disabled", failed: "failed", required: "required" },
       required: {
         label: "Required",
-        description: "Stop daemon if this plugin fails",
+        description: "Stop daemon if this extension fails",
         saving: "Saving…",
       },
       actions: {
@@ -3088,21 +3089,21 @@ export const en = {
         required: "Marked {{name}} as required",
         unrequired: "{{name}} is no longer required",
         kept: "Kept {{name}}",
-        globalEnabled: "Plugins enabled",
-        globalDisabled: "Plugins disabled",
+        globalEnabled: "Extensions enabled",
+        globalDisabled: "Extensions disabled",
       },
       removeConfirmTitle: "Uninstall {{name}}?",
       removeConfirmMessage: "Its download and settings on this host are deleted.",
       removeConfirmLocalMessage: "Its settings are deleted. Its folder stays on disk.",
       states: {
-        offlineTitle: "Plugin host is offline",
-        offlineDescription: "Reconnect to this host to manage its plugins.",
-        updateTitle: "Update this host to manage plugins",
-        sourceUpdateTitle: "Update this host to install plugins",
-        loading: "Loading plugins…",
-        errorTitle: "Unable to load plugins",
+        offlineTitle: "Extension host is offline",
+        offlineDescription: "Reconnect to this host to manage its extensions.",
+        updateTitle: "Update this host to manage extensions",
+        sourceUpdateTitle: "Update this host to install extensions",
+        loading: "Loading extensions…",
+        errorTitle: "Unable to load extensions",
         retry: "Retry",
-        empty: "No plugins configured",
+        empty: "No extensions configured",
       },
     },
     metadataGeneration: {
@@ -3195,12 +3196,12 @@ export const en = {
         action: "Show",
       },
       pluginExecutionBypass: {
-        label: "Run plugins without asking",
+        label: "Run extensions without asking",
         description:
-          "Any connected host can run plugin code inside Otto and reach your other hosts",
-        confirmTitle: "Run plugins without asking?",
+          "Any connected host can run extension code inside Otto and reach your other hosts",
+        confirmTitle: "Run extensions without asking?",
         confirmMessage:
-          "Any connected host can run plugin code inside Otto and reach your other connected hosts. Only turn this on if you trust every host you connect to.",
+          "Any connected host can run extension code inside Otto and reach your other connected hosts. Only turn this on if you trust every host you connect to.",
         confirmAction: "Turn on",
       },
       externalAppLinks: {
@@ -3443,7 +3444,7 @@ export const en = {
             "Choose which rows appear at the bottom of the sidebar and in what order. Add project and the icon row always show",
         },
         plugins: {
-          title: "Plugins",
+          title: "Extensions",
         },
         more: {
           title: "More menu",
@@ -3683,7 +3684,7 @@ export const en = {
       skills: {
         sectionTitle: "Skills",
         title: "Otto skills",
-        description: "Install bundled help, plugin, and orchestration skills",
+        description: "Install bundled help, extension development, and orchestration skills",
         docs: "Skills",
         openDocs: "Open skills documentation",
         unavailable: "Connect to this host to manage orchestration skills",
@@ -3724,7 +3725,7 @@ export const en = {
       tools: {
         instructionsTitle: "Instructions",
         toolsTitle: "Agent tools",
-        pluginNote: "Tools added by plugins also follow Enable tools",
+        pluginNote: "Tools added by extensions also follow Enable tools",
         updateHostForGroups: "Update this host to configure individual tool groups",
         groups: {
           orchestration: {
@@ -3750,7 +3751,7 @@ export const en = {
         unavailable: "Connect to this host to manage orchestration",
         enableTools: {
           title: "Enable tools",
-          hint: "Let Otto and plugins give tools to agents.",
+          hint: "Let Otto and extensions give tools to agents.",
           accessibilityLabel: "Enable tools",
           updateFailed: "Unable to update tools.",
         },

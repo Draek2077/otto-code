@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 /**
  * @vitest-environment jsdom
  */
@@ -65,7 +66,7 @@ describe("SurfaceErrorBoundary", () => {
         </SurfaceErrorBoundary>,
       );
     });
-    expect(container.textContent).toBe("Plugin failed: old render exploded");
+    expect(container.textContent).toBe("Extension failed: old render exploded");
     expect(oldSurfaceCleanups).toBe(1);
 
     await act(async () => {

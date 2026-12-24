@@ -66,7 +66,7 @@ test("reviews stacked client plugins together before evaluating them, holds layo
       await expect(page.getByTestId("plugin-execution-approval-host")).toContainText(getServerId());
       const review = page.getByTestId("plugin-execution-approval-batch");
       await expect(review).toContainText("unsandboxed");
-      await expect(review).toContainText("Unselected plugins will be blocked on this device");
+      await expect(review).toContainText("Unselected extensions will be blocked on this device");
       expect(await getExecutedPluginMarkers(page)).toEqual([]);
       for (const probe of [ALPHA, BETA, GAMMA]) {
         await expect(page.getByTestId("plugin-sidebar-" + probe.id + "-main")).toHaveCount(0);
@@ -192,10 +192,10 @@ test("lets Settings -> General toggle bypass client plugin approval, persists ac
       await openSettings(page);
       const row = page.getByTestId("settings-plugin-execution-bypass-row");
       await expect(row).toBeVisible();
-      await expect(row).toContainText("Run plugins without asking");
+      await expect(row).toContainText("Run extensions without asking");
       await expect(row).not.toContainText("Unsafe");
       await expect(row).toContainText(
-        "Any connected host can run plugin code inside Otto and reach your other hosts",
+        "Any connected host can run extension code inside Otto and reach your other hosts",
       );
       await expectPluginExecutionBypass(page, false);
       await page.screenshot({
@@ -206,9 +206,9 @@ test("lets Settings -> General toggle bypass client plugin approval, persists ac
     await test.step("turning bypass on requires confirmation and canceling keeps it off", async () => {
       await openPluginExecutionBypassConfirm(page);
       const modal = pluginExecutionBypassConfirmModal(page);
-      await expect(modal).toContainText("Run plugins without asking?");
+      await expect(modal).toContainText("Run extensions without asking?");
       await expect(modal).toContainText(
-        "Any connected host can run plugin code inside Otto and reach your other connected hosts.",
+        "Any connected host can run extension code inside Otto and reach your other connected hosts.",
       );
       await expectPluginExecutionBypass(page, false);
       await expect(modal.getByRole("dialog")).toHaveCSS("opacity", "1");

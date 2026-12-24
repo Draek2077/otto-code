@@ -459,7 +459,7 @@ export async function installFromPage(page: Page) {
 }
 
 export async function openFromInstalledTab(page: Page) {
-  await page.getByRole("button", { name: "Back to plugins", exact: true }).click();
+  await page.getByRole("button", { name: "Back to extensions", exact: true }).click();
   await selectInstalledTab(page);
   await openPluginPage(page, LISTING.name, "directory-example");
 }
@@ -537,7 +537,7 @@ async function sampleFramesDuring(
       const updatesTabEl = queryVisible('[data-testid="plugin-page-tab-updates"]');
       const skeletonEl = queryVisible('[data-testid="plugin-overview-skeleton"]');
       const licenseRect = roundRect(findVisibleText("License"));
-      const relatedRect = roundRect(findVisibleText("Related plugins"));
+      const relatedRect = roundRect(findVisibleText("Related extensions"));
       const overviewCard = findOverviewCard(tabsEl);
       const overviewRect = roundRect(overviewCard);
 
@@ -666,7 +666,7 @@ export async function expectStableDesktopBackToListing(page: Page) {
 /** Opens a listing in a narrow desktop split (< 700px detail width) and asserts stacked frame 1. */
 export async function expectStackedFirstFrameOnNarrowDesktop(page: Page) {
   await page
-    .getByRole("button", { name: "Back to plugins", exact: true })
+    .getByRole("button", { name: "Back to extensions", exact: true })
     .filter({ visible: true })
     .click();
   await expect(listingRow(page)).toBeVisible();
@@ -713,7 +713,7 @@ export async function verifyLocalizedMediaInDirectory(
   ).toHaveAttribute("src", /\/media\/en\.png$/);
 
   await page
-    .getByRole("button", { name: "Back to plugins", exact: true })
+    .getByRole("button", { name: "Back to extensions", exact: true })
     .filter({ visible: true })
     .click();
   await openSettingsSection(page, "general");

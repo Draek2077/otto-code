@@ -169,7 +169,7 @@ it("starts unchecked and commits only individual choices for the displayed host"
   expect(screen.getByTestId("plugin-execution-approval-host").textContent).toContain(
     "Laptop (one)",
   );
-  expect(screen.getByText(/Unselected plugins/)).toBeTruthy();
+  expect(screen.getByText(/Unselected extensions/)).toBeTruthy();
   const allow = screen.getByTestId("plugin-execution-approval-allow-selected");
   fireEvent.click(allow);
   expect(approvals.getDecidedPluginIds("one")).toEqual([]);
@@ -193,7 +193,7 @@ it("checks live connection at confirmation and forgets selections across disconn
   fireEvent.click(screen.getByTestId("plugin-execution-approval-allow-selected"));
   expect(approvals.getDecidedPluginIds("one")).toEqual([]);
   view.rerender(<PluginExecutionApprovalSheet />);
-  expect(screen.getByText("Plugin host is offline")).toBeTruthy();
+  expect(screen.getByText("Extension host is offline")).toBeTruthy();
   host.connected = true;
   view.rerender(<PluginExecutionApprovalSheet />);
   expect(first.getAttribute("aria-checked")).toBe("false");

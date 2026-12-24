@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import React, { type ComponentType, type CSSProperties, useMemo } from "react";
@@ -23,7 +24,7 @@ const pluginThemeMapping = (theme: Theme) => ({ theme: toPluginTheme(theme) });
 const webTimelineTextStyle: CSSProperties = { display: "contents", wordBreak: "break-word" };
 
 function TimelineItemUnavailable() {
-  return <Text style={styles.unavailable}>Plugin timeline item unavailable.</Text>;
+  return <Text style={styles.unavailable}>Extension timeline item unavailable.</Text>;
 }
 
 function parseRendererData(

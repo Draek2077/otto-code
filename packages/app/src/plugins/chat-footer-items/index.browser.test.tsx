@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import React, { act, useCallback, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Pressable, Text, View } from "react-native";
@@ -272,7 +273,7 @@ describe("PluginChatFooterItems", () => {
     }
 
     const container = mount(<Harness />, makeToast());
-    expect(container.textContent).toContain("Plugin failed: boom in footer");
+    expect(container.textContent).toContain("Extension failed: boom in footer");
     expect(container.textContent).toContain("healthy:agent-bad");
 
     const switchButton = container.querySelector('[role="button"]') as HTMLElement;
@@ -281,7 +282,7 @@ describe("PluginChatFooterItems", () => {
     });
     expect(container.textContent).toContain("ok:agent-good");
     expect(container.textContent).toContain("healthy:agent-good");
-    expect(container.textContent).not.toContain("Plugin failed");
+    expect(container.textContent).not.toContain("Extension failed");
   });
 
   it("leaves zero height when all registered footer items return null", () => {

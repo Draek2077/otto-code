@@ -15,6 +15,7 @@ import {
 } from "./server-channel";
 import { createPluginSubscribe } from "./subscriptions";
 import { runPluginClientBundle } from "./evaluate";
+import { isOttoBuiltin, withBundledOttoClient } from "@/otto/plugins/builtins"; // OTTO(plugins)
 import { pluginExecutionApprovals } from "./execution-approval";
 import type { InstalledPlugin } from "./types";
 import { OTTO_PASEO_BASE_VERSION } from "@getpaseo/protocol/otto/identity";
@@ -57,6 +58,7 @@ export class PluginRegistry {
   }
 
   private isAllowed(serverId: string, pluginId: string): boolean {
+    if (isOttoBuiltin(pluginId)) return true; // OTTO(plugins): installCatalog only uses app code for these IDs.
     return this.dependencies.isExecutionApproved === null
       ? true
       : this.dependencies.isExecutionApproved(serverId, pluginId);
@@ -109,7 +111,7 @@ export class PluginRegistry {
 
   installCatalog(
     serverId: string,
-    catalog: CatalogPlugin[],
+    hostCatalog: CatalogPlugin[],
     options: {
       replacePluginId?: string;
       client?: DaemonClient;
@@ -117,6 +119,8 @@ export class PluginRegistry {
       audio: Pick<AudioEngine, "play">;
     },
   ): boolean {
+    // OTTO(plugins): replace host bytes before either reuse or evaluation, even on reconnect.
+    const catalog = hostCatalog.map(withBundledOttoClient);
     const previous = this.byHost.get(serverId) ?? [];
     const previousErrors = this.hostEvaluationErrors(serverId);
     const channel = this.resolveHostChannel(serverId, options);

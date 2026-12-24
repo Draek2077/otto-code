@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { optionalExtensions } from "@/otto/plugins/builtins"; // OTTO(plugins)
 import type { PluginListItem } from "@getpaseo/protocol/messages";
 import { useFetchQueries, useFetchQuery } from "@/data/query";
 import { useHostFeature, useHostFeatureMap } from "@/runtime/host-features";
@@ -13,7 +14,7 @@ export function pluginListQueryKey(serverId: string) {
   return ["plugins", serverId] as const;
 }
 
-/** A host's configured plugins, as listed on Settings → Plugins. One cache entry per host. */
+/** A host's configured plugins, as listed on Settings → Extensions. One cache entry per host. */
 export function usePluginList(serverId: string, options: { enabled?: boolean } = {}) {
   const client = useHostRuntimeClient(serverId);
   const connected = useHostRuntimeIsConnected(serverId);
@@ -21,8 +22,8 @@ export function usePluginList(serverId: string, options: { enabled?: boolean } =
   return useFetchQuery({
     queryKey: pluginListQueryKey(serverId),
     queryFn: async () => {
-      if (!client) throw new Error("Plugin host is offline");
-      return client.listPlugins();
+      if (!client) throw new Error("Extension host is offline");
+      return optionalExtensions(await client.listPlugins());
     },
     enabled: (options.enabled ?? true) && Boolean(client && connected && supported),
     dataShape: "list",
@@ -59,8 +60,8 @@ export function useConfiguredPluginsAcrossHosts(): readonly Pick<PluginListItem,
         queryKey: pluginListQueryKey(serverId),
         queryFn: async () => {
           const currentClient = getHostRuntimeStore().getClient(serverId);
-          if (!currentClient) throw new Error("Plugin host is offline");
-          return currentClient.listPlugins();
+          if (!currentClient) throw new Error("Extension host is offline");
+          return optionalExtensions(await currentClient.listPlugins());
         },
         enabled: Boolean(client?.isConnected && supported),
         dataShape: "list" as const,

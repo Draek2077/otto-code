@@ -5,6 +5,8 @@ import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import {
   agentProfileRow,
   openAgentProfileSettings,
+  openCompactAgentProfileSettings,
+  openAgentProfileEditor,
   openModelPicker,
   openProfilePicker,
   applyProfileFromPicker,
@@ -256,7 +258,9 @@ test("Host settings restore a missing Crew member and persist four editable voic
     await expect(
       editor.getByRole("button", { name: "Generate prompt", exact: true }),
     ).toBeVisible();
-    await editor.getByRole("button", { name: "Voice", exact: true }).click();
+    const voice = editor.getByRole("button", { name: "Voice cues", exact: true });
+    await expect(voice).toBeInViewport({ ratio: 1 });
+    await voice.click();
     await expect(
       editor.getByRole("button", { name: "Generate voice lines", exact: true }),
     ).toBeVisible();
@@ -276,6 +280,58 @@ test("Host settings restore a missing Crew member and persist four editable voic
             ?.voiceCues,
       )
       .toEqual(cues);
+  } finally {
+    await client.patchDaemonConfig({ agentProfiles: original });
+    await client.close();
+  }
+});
+
+test("Phone profile editor shows all four saved voice cues and keeps multi-line edits", async ({
+  page,
+}, testInfo) => {
+  const client = await connectDaemonClient<RosterClient>({ clientIdPrefix: "otto-phone-cues" });
+  const original = (await client.getDaemonConfig()).config.agentProfiles ?? [];
+  const voiceCues = {
+    join: ["On it.", "Here we go."],
+    thinking: ["Working."],
+    waiting: ["Waiting for the team."],
+    done: ["Finished."],
+  };
+  const profile = { id: "phone-voice", name: "Voice fixture", provider: "mock", voiceCues };
+  try {
+    await client.patchDaemonConfig({ agentProfiles: [...original, profile] });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openCompactAgentProfileSettings(page);
+    await openAgentProfileEditor(page, profile.name);
+    const voice = page.getByRole("button", { name: "Voice cues", exact: true });
+    await expect(voice).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("agent-profile-save-button")).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath("phone-profile.png") });
+    await voice.click();
+    for (const [moment, lines] of Object.entries(voiceCues)) {
+      await expect(page.getByTestId("profile-cue-" + moment)).toHaveValue(lines.join("\n"));
+    }
+    for (const label of ["Starting", "Thinking", "Waiting", "Completed"]) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByTestId("profile-cue-join")).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath("phone-voice-cues.png") });
+    const done = page.getByTestId("profile-cue-done");
+    await done.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("phone-cue-lines.png") });
+    await done.fill("Finished.\nAll set.");
+    await page.getByRole("button", { name: "Profile", exact: true }).click();
+    await voice.click();
+    await expect(done).toHaveValue("Finished.\nAll set.");
+    await page.getByTestId("agent-profile-save-button").click();
+    await expect
+      .poll(
+        async () =>
+          (await client.getDaemonConfig()).config.agentProfiles?.find(
+            (item) => item.id === profile.id,
+          )?.voiceCues,
+      )
+      .toEqual({ ...voiceCues, done: ["Finished.", "All set."] });
   } finally {
     await client.patchDaemonConfig({ agentProfiles: original });
     await client.close();

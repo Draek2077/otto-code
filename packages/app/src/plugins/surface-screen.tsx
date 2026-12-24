@@ -57,9 +57,9 @@ const pluginThemeMapping = (theme: Theme) => ({
 const ThemedX = withUnistyles(X);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const SURFACE_ERRORS = {
-  offline: "Plugin host is offline.",
-  error: "Could not load plugins. Reconnect to try again.",
-  unavailable: "This plugin surface is unavailable.",
+  offline: "Extension host is offline.",
+  error: "Could not load extensions. Reconnect to try again.",
+  unavailable: "This extension surface is unavailable.",
 } as const;
 
 function PluginSurfacePlaceholder({
@@ -78,7 +78,7 @@ function PluginSurfacePlaceholder({
       <View
         testID="plugin-surface-loading"
         accessibilityRole="progressbar"
-        accessibilityLabel="Loading plugin"
+        accessibilityLabel="Loading extension"
         style={styles.loading}
       >
         <ThemedLoadingSpinner size="large" uniProps={mutedColorMapping} />
@@ -230,7 +230,7 @@ export function PluginSurfaceScreenView({
         plugin.i18n.resolve(text, plugin.locale),
       );
     if (sidebarItem && plugin) return plugin.i18n.resolve(sidebarItem.title, plugin.locale);
-    return pluginId || "Plugin";
+    return pluginId || "Extension";
   }, [params, plugin, pluginId, sidebarItem, surface]);
   const icon = sidebarItem?.icon ?? null;
   const layout = useMemo(() => ({ compact, platform: resolvePluginPlatform() }), [compact]);
@@ -267,7 +267,7 @@ export function PluginSurfaceScreenView({
       <>
         {hostFilter}
         <HeaderToggleButton
-          accessibilityLabel="Close plugin"
+          accessibilityLabel="Close extension"
           onPress={onClose}
           testID="plugin-surface-close"
           tooltipKeys={EMPTY_SHORTCUT_KEYS}

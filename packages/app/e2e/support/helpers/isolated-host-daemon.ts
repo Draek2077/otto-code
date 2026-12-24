@@ -16,8 +16,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test, type Page } from "@playwright/test";
-import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
+import { test } from "@playwright/test";
 import { WebSocket } from "ws";
 import { withDisabledE2ESpeechEnv } from "./speech-env";
 import { stopFixtureDaemon } from "./otto-stop-fixture"; // OTTO(dev-shutdown)
@@ -35,8 +34,6 @@ export interface IsolatedHostDaemon {
 }
 
 export interface IsolatedHostDaemonOptions {
-  /** Opt in for disposable UI hosts only. Leave unset for plugin review tests. */
-  pluginFixturePage?: Page;
   /** Written to the daemon's config.json; `mutableRelay` adds `daemon.relay` to it. */
   config?: { daemon?: Record<string, unknown>; [key: string]: unknown };
   environment?: NodeJS.ProcessEnv;
@@ -312,9 +309,6 @@ export async function startIsolatedHostDaemon(
 
   try {
     await startOnFreePort();
-    if (options.pluginFixturePage) {
-      await seedFixturePlugins(options.pluginFixturePage, [serverId]);
-    }
   } catch (error) {
     await stopDaemon();
     if (!options.preserveHome) {

@@ -75,12 +75,14 @@ own host. When new connection fields are absent, defaults come from the preserve
 The old key is read privately for the matching primary URL, after any managed key and
 before the daemon environment. It is never copied into plugin settings. Named legacy
 providers derived from `openai-compatible` retain their provider IDs and labels, and read
-their own preserved host configuration. Brain and providers derived from Brain stay inactive.
+their own preserved host configuration. Tool round limits accept the original range
+of 1 to 1,000 and default to 24 for new connections. The [Brain plugin](otto-brain.md)
+owns the reserved Brain ID and its aliases, including the 0.9 OpenAI-compatible entry.
 
 The connection-issues section appears only for disabled providers, errors and historical options requiring
 review. Unported policies and custom tool environment entries are kept intact and prevent
 that legacy endpoint from running; they are never silently ignored. Paseo built-in identity
-collisions remain inactive. These adapters do not reinstate Brain, old provider policy UI or
+collisions remain inactive. These adapters do not reinstate old provider policy UI or
 deferred feature tooling. Original configuration files are read without rewriting them.
 
 ## Otto 0.9 conversation import

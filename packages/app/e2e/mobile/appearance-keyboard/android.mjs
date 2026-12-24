@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 // Run against an Android dev client serving this checkout, with a real software keyboard.
 // node packages/app/e2e/mobile/appearance-keyboard/android.mjs <session> <metro-url> <server-id> [app-id]
 import assert from "node:assert/strict";
@@ -112,8 +113,8 @@ try {
     "--no-test-ime",
   );
   // The source field lives in the Install from source sheet, behind the page's menu.
-  ad("wait", 'label="More plugin actions"', "5000");
-  ad("press", 'label="More plugin actions"');
+  ad("wait", 'label="More extension actions"', "5000");
+  ad("press", 'label="More extension actions"');
   ad("wait", 'text="Install from source"', "5000");
   ad("press", 'text="Install from source"');
   ad("wait", 'id="plugin-source-input"', "5000");
@@ -124,7 +125,7 @@ try {
   // Measure that visible frame, rather than accepting only the text as visible.
   const hierarchy = JSON.parse(ad("snapshot", "--json")).data.nodes;
   const focused = hierarchy.find((node) => node.type === "android.widget.EditText" && node.focused);
-  assert(focused, "Plugin source must remain focused after typing");
+  assert(focused, "Extension source must remain focused after typing");
   assert.equal(focused.value, "qa-source", "Typed source must remain in the focused field");
   const frame = hierarchy.find((node) => node.index === focused.parentIndex);
   assert(frame, "The source input's visible frame must be present in the native hierarchy");
@@ -138,9 +139,9 @@ try {
   ad("screenshot", resolve(artifacts, "plugin-source-keyboard.png"));
   assert(
     frameBottom <= pluginKeyboardTop + 1,
-    "Plugin source frame must be fully visible above the keyboard (within one physical pixel)",
+    "Extension source frame must be fully visible above the keyboard (within one physical pixel)",
   );
-  console.log("PASS: focusing Plugin source reveals the whole field frame above the keyboard");
+  console.log("PASS: focusing Extension source reveals the whole field frame above the keyboard");
 } finally {
   evaluate(`(${reactNative}).Keyboard.dismiss()`);
   evaluate("delete globalThis.__appearanceKeyboardMeasurement");

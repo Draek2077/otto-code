@@ -18,8 +18,8 @@ import {
 import { readVerticalGap, waitForSettledPosition } from "../support/helpers/sheet-layout";
 
 const test = base.extend<{ skills: AgentSkillsSandbox }>({
-  skills: async ({ page }, provide) => {
-    const sandbox = await startAgentSkillsSandbox(page); // OTTO(plugins)
+  skills: async ({ page: _page }, provide) => {
+    const sandbox = await startAgentSkillsSandbox(); // OTTO(plugins): exercise normal first connection.
     try {
       await provide(sandbox);
     } finally {

@@ -210,7 +210,7 @@ test.describe("Plugin sidebar items", () => {
     await cleanup();
   });
 
-  test("a phone's list reads Plugins, Pinned, then Workspaces, and Plugins folds", async ({
+  test("a phone's list reads Extensions, Pinned, then Workspaces, and Extensions folds", async ({
     page,
   }) => {
     await gotoAppShell(page);
@@ -226,7 +226,7 @@ test.describe("Plugin sidebar items", () => {
       "sidebar-workspaces-section-header",
     ]);
 
-    await test.step("folding Plugins hides its rows and keeps the sections below in order", async () => {
+    await test.step("folding Extensions hides its rows and keeps the sections below in order", async () => {
       await togglePhonePlugins(page);
       await expectPhonePluginsFolded(page, true);
       await expectPhoneListOrder(page, [
@@ -351,10 +351,10 @@ test.describe("Plugin sidebar items", () => {
     const releaseCatalog = await catalog.response;
     try {
       await expect(
-        page.getByRole("progressbar", { name: "Loading plugin", exact: true }),
+        page.getByRole("progressbar", { name: "Loading extension", exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText("This plugin surface is unavailable.", { exact: true }),
+        page.getByText("This extension surface is unavailable.", { exact: true }),
       ).toHaveCount(0);
       await expect(body).toHaveCount(0);
     } finally {
@@ -363,7 +363,7 @@ test.describe("Plugin sidebar items", () => {
 
     await expect(body).toBeVisible();
     await expect(
-      page.getByRole("progressbar", { name: "Loading plugin", exact: true }),
+      page.getByRole("progressbar", { name: "Loading extension", exact: true }),
     ).toHaveCount(0);
     await expect(page).toHaveURL(screenUrl);
   });
@@ -388,7 +388,7 @@ test.describe("Plugin sidebar items", () => {
         0,
       );
       await expect(footerItem(page, SHOWCASE_PLUGIN_ID, "broken")).toHaveCount(0);
-      await expect(page.getByText("Plugin failed", { exact: false })).toHaveCount(0);
+      await expect(page.getByText("Extension failed", { exact: false })).toHaveCount(0);
       await expect(visibleTestId(page, "sidebar-settings")).toBeVisible();
     });
 
@@ -469,7 +469,7 @@ test.describe("Plugin sidebar items", () => {
     await runCommand(page, "Open plugin workspaces");
     await expect(screenTitle(page)).toHaveText("Workspaces");
     await expect(page.getByText(`Workspace ${workspaceId}`, { exact: true })).toBeVisible();
-    await expect(page.getByText("Plugin failed", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("Extension failed", { exact: false })).toHaveCount(0);
   });
 
   test("a plugin screen keeps the sidebar toggle before its title", async ({ page }) => {

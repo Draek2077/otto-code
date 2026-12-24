@@ -3,7 +3,6 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { buildSettingsSectionRoute } from "@/utils/host-routes";
 import { identityForeground, type IdentityColorName } from "@/styles/identity-colors";
 import { openSettings } from "./app";
-import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { buildSeededHost } from "./daemon-registry";
 import { expectAppRoute } from "./route-assertions";
 import { clickSettingsBackToWorkspace, openClientHostSettings } from "./settings";
@@ -100,10 +99,6 @@ export async function addConnectedHostsAndReload(
   inputs: Array<{ serverId: string; label: string; port: number }>,
   options?: { primaryLabel?: string; destination?: string },
 ): Promise<void> {
-  await seedFixturePlugins(
-    page,
-    inputs.map((input) => input.serverId),
-  );
   const connectedHosts = inputs.map((input) =>
     buildSeededHost({
       serverId: input.serverId,
@@ -347,7 +342,6 @@ export async function addRetainedFixtureHostAndReload(input: {
   label: string;
   port: number;
 }): Promise<void> {
-  await seedFixturePlugins(input.page, [input.serverId]);
   const host = buildSeededHost({
     serverId: input.serverId,
     label: input.label,

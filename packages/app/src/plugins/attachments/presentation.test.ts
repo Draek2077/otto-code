@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { i18n } from "@/i18n/i18next";
 import { attachmentSearchEmptyText, attachmentSourceMenuLabel } from "./presentation";
@@ -36,9 +37,9 @@ describe("plugin attachment picker empty text", () => {
     await i18n.changeLanguage("ko");
     expect(
       attachmentSearchEmptyText(i18n.t, {
-        error: new Error("Plugin host is offline"),
+        error: new Error("Extension host is offline"),
         isFetching: false,
       }),
-    ).toBe("Plugin host is offline");
+    ).toBe("Extension host is offline");
   });
 });

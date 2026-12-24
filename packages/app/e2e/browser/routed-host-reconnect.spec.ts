@@ -11,13 +11,9 @@ import {
 
 test("a routed host reconnects when its gateway changes connections", async ({ page }) => {
   test.setTimeout(120_000);
-  const gateway = await startIsolatedHostDaemon("route-reconnect-gateway", {
-    pluginFixturePage: page,
-  }); // OTTO(plugins)
+  const gateway = await startIsolatedHostDaemon("route-reconnect-gateway"); // OTTO(plugins)
   try {
-    const child = await startIsolatedHostDaemon("route-reconnect-child", {
-      pluginFixturePage: page,
-    });
+    const child = await startIsolatedHostDaemon("route-reconnect-child");
     try {
       const gatewayClient = await connectDaemonClient<DaemonClient>({
         port: gateway.port,

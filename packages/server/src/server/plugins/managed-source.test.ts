@@ -130,6 +130,35 @@ function withoutCredentialHelpers(run: () => Promise<void>): () => Promise<void>
 }
 
 describe("managed Git plugin sources", () => {
+  // OTTO(plugins): reproduce a short-lived Windows directory lock in a disposable install.
+  it.runIf(process.platform === "win32")(
+    "removes a checkout as its final worker exits",
+    async () => {
+      const repository = await createRepository();
+      const home = await createTempDir("otto-plugin-locked-home-");
+      const sources = new ManagedPluginSources(home);
+      const staged = await sources.prepareInstall({
+        source: `git:${pathToFileURL(repository).href}`,
+      });
+      const candidate = await sources.place("managed-example", staged);
+      sources.commit("managed-example", candidate.record);
+      const worker = spawn(
+        process.execPath,
+        ["-e", "console.log('ready'); setTimeout(() => {}, 400)"],
+        {
+          cwd: candidate.directory,
+          windowsHide: true,
+        },
+      );
+      const closed = once(worker, "close");
+      await once(worker.stdout, "data");
+      await sources.remove("managed-example");
+      await closed;
+      expect(existsSync(candidate.directory)).toBe(false);
+    },
+    30_000,
+  );
+
   it(
     "does not expose Git URL credentials when cloning fails",
     withoutCredentialHelpers(async () => {

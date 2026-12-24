@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { isOttoBuiltin, optionalExtensions } from "@/otto/plugins/builtins"; // OTTO(plugins)
 import { useQueryClient } from "@tanstack/react-query";
 import { preloadMarkdownParser } from "@/components/markdown/parser-ready";
 import { usePluginList } from "@/plugins/plugin-list";
@@ -24,9 +25,10 @@ export function usePluginDirectory(serverId: string) {
   const supported = useHostFeature(serverId, "pluginRegistry");
   const query = useFetchQuery({
     queryKey: ["plugin-directory", serverId] as const,
-    queryFn: () => {
-      if (!client) throw new Error("Plugin host is offline");
-      return client.listPluginRegistry();
+    queryFn: async () => {
+      if (!client) throw new Error("Extension host is offline");
+      const directory = await client.listPluginRegistry();
+      return { ...directory, plugins: optionalExtensions(directory.plugins) };
     },
     enabled: ready && supported,
     dataShape: "value",
@@ -50,7 +52,8 @@ function pluginListingQueryInput({
   return {
     queryKey: ["plugin-listing", serverId, listingId] as const,
     queryFn: () => {
-      if (!client || !listingId) throw new Error("Plugin host is offline");
+      if (!client || !listingId || isOttoBuiltin(listingId))
+        throw new Error("Extension host is offline");
       return client.getRegistryPlugin(listingId);
     },
     enabled,
@@ -101,14 +104,15 @@ export function usePluginUpdates(serverId: string) {
   return useFetchQuery({
     queryKey: pluginUpdatesQueryKey(serverId),
     queryFn: () => {
-      if (!client) throw new Error("Plugin host is offline");
+      if (!client) throw new Error("Extension host is offline");
       return client.previewPluginUpdates();
     },
     enabled: ready && supported,
     dataShape: "list",
     staleTimeMs: DIRECTORY_STALE_MS,
     refetchOnMount: true,
-    select: (previews) => previews.filter((preview) => preview.outcome === "update"),
+    select: (previews) =>
+      optionalExtensions(previews).filter((preview) => preview.outcome === "update"),
   });
 }
 

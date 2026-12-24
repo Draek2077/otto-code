@@ -86,7 +86,7 @@ export function createPluginCapabilities(
     rpc: (contract, input) => callPluginRpc(contract, plugin.invoke, input),
     openSettings(screenId) {
       if (!plugin.settingsScreens.some((screen) => screen.id === screenId))
-        throw new Error(`Plugin settings screen is unavailable: ${screenId}`);
+        throw new Error(`Extension settings screen is unavailable: ${screenId}`);
       navigation.openSettings(plugin.id, screenId);
     },
     openScreen,

@@ -28,8 +28,19 @@ export interface LegacyBrainProfile {
   enabled: boolean;
   model: string;
   maxToolRounds: number;
+  actionBreakerThreshold?: number;
   diagnostic?: string;
 }
+const brainOptions = z.object({
+  model: providerSettings.schema.shape.model,
+  maxToolRounds: providerSettings.schema.shape.maxToolRounds,
+  actionBreaker: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      threshold: z.number().int().min(2).max(100).default(5),
+    })
+    .optional(),
+});
 function resolveBrain(
   id: string,
   providers: Record<string, unknown>,
@@ -38,6 +49,14 @@ function resolveBrain(
   if (trail.includes(id) || trail.length > 32) return undefined;
   const current = object(providers[id]);
   if (id === "otto-brain") {
+    // 0.9 persisted the reserved Brain ID as an OpenAI-compatible provider.
+    // Its endpoint always came from the Brain owner. Never inherit another
+    // provider's credentials or route a Brain request to the old URL.
+    if (current.extends === "openai-compatible") {
+      const env = object(current.env);
+      delete env.OPENAI_BASE_URL;
+      return { ...current, env };
+    }
     if (current.extends && current.extends !== id) return undefined;
     return current;
   }
@@ -48,29 +67,25 @@ function resolveBrain(
     : undefined;
 }
 function brainProfile(id: string, value: Record<string, unknown>): LegacyBrainProfile {
-  const allowed = new Set([
-    "extends",
-    "label",
-    "description",
-    "enabled",
-    "env",
-    "model",
-    "maxToolRounds",
-  ]);
+  const allowed = new Set([...supported, "actionBreaker"]);
   const unsupported = [
     ...Object.keys(value).filter((key) => !allowed.has(key) && value[key] != null),
     ...Object.keys(object(value.env)).map((key) => `env.${key}`),
   ];
-  const settings = providerSettings.schema.parse({
-    model: value.model,
-    maxToolRounds: value.maxToolRounds,
-  });
+  const parsed = brainOptions.safeParse(value);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) unsupported.push(issue.path.join("."));
+  }
+  const settings = parsed.success ? parsed.data : brainOptions.parse({});
   return {
     id,
     label: typeof value.label === "string" && value.label.trim() ? value.label : id,
     enabled: value.enabled !== false,
     model: settings.model,
     maxToolRounds: settings.maxToolRounds,
+    ...(settings.actionBreaker?.enabled
+      ? { actionBreakerThreshold: settings.actionBreaker.threshold }
+      : {}),
     ...(unsupported.length
       ? {
           diagnostic: `Preserved Brain options need supported mappings: ${unsupported.join(", ")}. Original settings were left intact.`,
@@ -124,7 +139,7 @@ function resolve(
 
 /** COMPAT(otto09Providers): added in v0.10.0; review after 2027-04-22.
  * Read the existing sidecar rather than copying credentials into new settings.
- * Brain and anything derived from Brain remain inactive. No legacy file is written.
+ * Brain and its aliases belong only to the Brain plugin. No legacy file is written.
  */
 export class LegacyProviders {
   constructor(private readonly home: string) {}

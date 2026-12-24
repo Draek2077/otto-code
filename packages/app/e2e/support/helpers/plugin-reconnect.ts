@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { settingsRpc } from "@getpaseo/plugin";
@@ -155,7 +156,7 @@ export async function expectChangedPlugin(page: Page) {
 
 export async function expectRemovedPlugin(page: Page) {
   await expect(
-    page.getByText("This plugin surface is unavailable.", { exact: true }),
+    page.getByText("This extension surface is unavailable.", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Reconnect probe", exact: true })).toHaveCount(0);
 }

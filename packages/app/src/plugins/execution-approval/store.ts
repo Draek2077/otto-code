@@ -7,6 +7,7 @@ import {
   type PluginExecutionDecision,
   type StoredPluginExecutionApprovals,
 } from "./storage";
+import { isOttoBuiltin } from "@/otto/plugins/builtins"; // OTTO(plugins)
 
 export interface PluginExecutionApprovalRequest {
   /** Monotonic ID so an answer for an older prompt can never answer a newer one. */
@@ -206,11 +207,12 @@ export class PluginExecutionApprovals {
       }
       return;
     }
-    const activeIds = new Set(pluginIds);
+    // OTTO(plugins): built-in UI ships with this app and has no device consent decision.
+    const activeIds = new Set(pluginIds.filter((id) => !isOttoBuiltin(id)));
     let changed = this.pruneQueue(
       (item) => item.serverId === serverId && !activeIds.has(item.pluginId),
     );
-    for (const pluginId of pluginIds) {
+    for (const pluginId of activeIds) {
       if (this.getDecision(serverId, pluginId) !== null) continue;
       if (this.queue.some((item) => item.serverId === serverId && item.pluginId === pluginId)) {
         continue;
@@ -275,6 +277,7 @@ export class PluginExecutionApprovals {
 
   /** Directly records a user decision (e.g. Allow or Block from Settings -> Plugins). */
   setDecision(serverId: string, pluginId: string, decision: PluginExecutionDecision): void {
+    if (isOttoBuiltin(pluginId)) return;
     const previous = this.getDecision(serverId, pluginId);
     const removedPending = this.pruneQueue(
       (item) => item.serverId === serverId && item.pluginId === pluginId,
@@ -363,6 +366,7 @@ export class PluginExecutionApprovals {
     for (const [serverId, entries] of Object.entries(loaded)) {
       if (this.preHydrationClearedHosts.has(serverId)) continue;
       for (const [pluginId, decision] of Object.entries(entries)) {
+        if (isOttoBuiltin(pluginId)) continue; // OTTO(plugins): ignore legacy approvals and declines.
         if (this.preHydrationOverrides.has(pluginKey(serverId, pluginId))) continue;
         this.writeDecisionToMap(serverId, pluginId, decision);
       }

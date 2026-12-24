@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,7 +24,7 @@ type NotificationSwitchName =
   | "Agent finished"
   | "Terminal needs input"
   | "Terminal finished"
-  | "Plugin notifications";
+  | "Extension notifications";
 
 export async function installBrowserNotificationRecorder(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -263,7 +264,7 @@ export async function expectDefaultNotificationSettings(page: Page): Promise<voi
     checked: false,
     disabled: false,
   });
-  await expectNotificationSwitchState(page, "Plugin notifications", {
+  await expectNotificationSwitchState(page, "Extension notifications", {
     checked: true,
     disabled: false,
   });
@@ -291,7 +292,7 @@ export async function expectNotificationSubControlsDisabled(
     "Agent finished",
     "Terminal needs input",
     "Terminal finished",
-    "Plugin notifications",
+    "Extension notifications",
   ];
   for (const name of subSwitches) {
     const toggle = notificationSwitch(page, name);

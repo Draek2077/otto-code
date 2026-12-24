@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 /**
  * @vitest-environment jsdom
  */
@@ -179,7 +180,7 @@ describe("PluginTimelineItemView", () => {
     });
 
     expect(container.textContent).toContain("Message before");
-    expect(container.textContent).toContain("Plugin failed: timeline renderer exploded");
+    expect(container.textContent).toContain("Extension failed: timeline renderer exploded");
     expect(container.textContent).toContain("Message after");
   });
 
@@ -210,7 +211,7 @@ describe("PluginTimelineItemView", () => {
         <PluginTimelineItemView serverId="host-1" agentId="agent-1" item={failingTimelineItem} />,
       );
     });
-    expect(container.textContent).toBe("Plugin failed: transient renderer failure");
+    expect(container.textContent).toBe("Extension failed: transient renderer failure");
 
     await act(async () => {
       root.render(
@@ -339,7 +340,7 @@ it("a renderer releases its observation on the plugin's client when it crashes, 
     expect(retained.size).toBe(2);
     const initialIds = new Set(retained);
     await render(failingTimelineItem);
-    expect(container.textContent).toContain("Plugin failed:");
+    expect(container.textContent).toContain("Extension failed:");
     expect([...retained]).toEqual([survivor.subscriptionId]);
     expect(released.some((id) => initialIds.has(id))).toBe(true);
     deliver({

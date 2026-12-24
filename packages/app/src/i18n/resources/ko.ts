@@ -1500,7 +1500,7 @@ export const ko: TranslationResources = {
       createWorkspace: "프로젝트 없이 새 워크스페이스 생성",
     },
     plugins: {
-      title: "플러그인",
+      title: "확장 기능",
     },
     workspaces: {
       title: "워크스페이스",
@@ -2260,7 +2260,7 @@ export const ko: TranslationResources = {
       web: "웹",
       mobile: "모바일",
       hub: "Hub",
-      plugin: "플러그인",
+      plugin: "확장 기능",
       client: "클라이언트",
       host: "호스트",
     },
@@ -2923,14 +2923,14 @@ export const ko: TranslationResources = {
       askAgain: "다시 묻기",
       askAgainFor: "{{label}} 다시 묻기",
       unavailable: "연결된 호스트에 없음",
-      empty: "플러그인이 파일 패널을 추가하면 여기에 표시됩니다",
+      empty: "확장 기능이 파일 패널을 추가하면 여기에 표시됩니다",
     },
     notifications: {
       title: "알림",
       enabled: {
         label: "알림 사용",
-        description: "이 기기에서 에이전트, 터미널, 플러그인 알림을 받습니다",
-        pausedDescription: "플러그인을 포함한 모든 알림이 이 기기에서 일시 중지되었습니다",
+        description: "이 기기에서 에이전트, 터미널, 확장 기능 알림을 받습니다",
+        pausedDescription: "확장 기능을 포함한 모든 알림이 이 기기에서 일시 중지되었습니다",
       },
       events: {
         title: "이벤트",
@@ -2956,12 +2956,12 @@ export const ko: TranslationResources = {
         },
       },
       plugins: {
-        title: "플러그인",
+        title: "확장 기능",
         enabled: {
-          label: "플러그인 알림",
-          description: "설치된 플러그인이 알림을 보낼 수 있도록 허용",
+          label: "확장 기능 알림",
+          description: "설치된 확장 기능이 알림을 보낼 수 있도록 허용",
         },
-        empty: "설치된 플러그인이 여기에 표시되어 개별적으로 음소거할 수 있습니다",
+        empty: "설치된 확장 기능이 여기에 표시되어 개별적으로 음소거할 수 있습니다",
       },
       legacyHostTitle: "푸시 설정을 위해 호스트 업데이트 필요",
       legacyHostHint: "이 기기의 맞춤 푸시 알림 설정을 동기화하려면 연결된 호스트를 업데이트하세요",
@@ -2998,7 +2998,7 @@ export const ko: TranslationResources = {
       usage: "사용량",
       terminals: "터미널",
       code: "코드", // OTTO(editor)
-      plugins: "플러그인",
+      plugins: "확장 기능",
       host: "개요",
       daemon: "데몬",
     },
@@ -3010,8 +3010,8 @@ export const ko: TranslationResources = {
         loading: "로그 불러오는 중…",
         refresh: "새로 고침",
         refreshing: "새로 고치는 중…",
-        errorTitle: "플러그인 로그를 불러올 수 없습니다",
-        empty: "아직 플러그인 출력이 없습니다",
+        errorTitle: "확장 기능 로그를 불러올 수 없습니다",
+        empty: "아직 확장 기능 출력이 없습니다",
       },
     },
     metadataGeneration: {
@@ -3104,12 +3104,12 @@ export const ko: TranslationResources = {
         action: "보기",
       },
       pluginExecutionBypass: {
-        label: "확인 없이 플러그인 실행",
+        label: "확인 없이 확장 기능 실행",
         description:
-          "연결된 모든 호스트가 Otto 내에서 플러그인 코드를 실행하고 다른 호스트에 접근할 수 있습니다",
-        confirmTitle: "확인 없이 플러그인을 실행할까요?",
+          "연결된 모든 호스트가 Otto 내에서 확장 기능 코드를 실행하고 다른 호스트에 접근할 수 있습니다",
+        confirmTitle: "확인 없이 확장 기능을 실행할까요?",
         confirmMessage:
-          "연결된 모든 호스트가 Otto 내에서 플러그인 코드를 실행하고 연결된 다른 호스트에 접근할 수 있습니다. 연결하는 모든 호스트를 신뢰하는 경우에만 켜세요.",
+          "연결된 모든 호스트가 Otto 내에서 확장 기능 코드를 실행하고 연결된 다른 호스트에 접근할 수 있습니다. 연결하는 모든 호스트를 신뢰하는 경우에만 켜세요.",
         confirmAction: "켜기",
       },
       externalAppLinks: {
@@ -3356,7 +3356,7 @@ export const ko: TranslationResources = {
             "사이드바 하단에 표시할 행과 순서를 선택하세요. 프로젝트 추가와 아이콘 행은 항상 표시됩니다",
         },
         plugins: {
-          title: "플러그인",
+          title: "확장 기능",
         },
         more: {
           title: "더 보기 메뉴",
@@ -3638,7 +3638,7 @@ export const ko: TranslationResources = {
       tools: {
         instructionsTitle: "지침",
         toolsTitle: "에이전트 도구",
-        pluginNote: "플러그인이 추가한 도구도 도구 활성화 스위치를 따릅니다",
+        pluginNote: "확장 기능이 추가한 도구도 도구 활성화 스위치를 따릅니다",
         updateHostForGroups: "개별 도구 그룹을 설정하려면 이 호스트를 업데이트하세요",
         groups: {
           orchestration: {
@@ -3664,7 +3664,7 @@ export const ko: TranslationResources = {
         unavailable: "오케스트레이션을 관리하려면 이 호스트에 연결하세요",
         enableTools: {
           title: "도구 활성화",
-          hint: "Otto와 플러그인이 에이전트에 도구를 제공할 수 있게 합니다.",
+          hint: "Otto와 확장 기능이 에이전트에 도구를 제공할 수 있게 합니다.",
           accessibilityLabel: "도구 활성화",
           updateFailed: "도구를 업데이트할 수 없습니다.",
         },

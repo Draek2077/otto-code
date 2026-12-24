@@ -333,9 +333,7 @@ test.describe("Routed host frame compression in browser", () => {
       `\n// ${endMarker}\n`;
 
     try {
-      secondaryDaemon = await startIsolatedHostDaemon(secondaryServerId, {
-        pluginFixturePage: page,
-      }); // OTTO(plugins)
+      secondaryDaemon = await startIsolatedHostDaemon(secondaryServerId); // OTTO(plugins)
       primaryClient = await connectDaemonClient<HostAdminClient>({
         clientIdPrefix: "routed-compression-admin",
       });

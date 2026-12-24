@@ -1,4 +1,3 @@
-import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,7 +28,6 @@ export async function openAppAsNewUser(
   await page.routeWebSocket(/:(?:6767|6768|6868|6788)\b/, async (webSocket) => {
     await webSocket.close({ code: 1008, reason: "Blocked developer daemon during e2e." });
   });
-  await seedFixturePlugins(page, [host.serverId]);
   await page.addInitScript(
     ({ registryHost, preferences }) => {
       if (window.top !== window) return;

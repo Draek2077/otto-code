@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { pluginRequirements } from "../support/helpers/plugin-fixture";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -561,7 +562,7 @@ test.describe("plugin workspace panels and Command Center", () => {
       await test.step("removing the active plugin renders the panel unavailable", async () => {
         await primaryClient.removePlugin(PLUGIN_ID);
         await expect(
-          page.getByText("This plugin panel is unavailable.", { exact: true }),
+          page.getByText("This extension panel is unavailable.", { exact: true }),
         ).toBeVisible({
           timeout: 30_000,
         });

@@ -15,6 +15,7 @@ test("preserved provider identities and keys remain host-owned, endpoint-bound a
         "openai-compatible": {
           extends: "openai-compatible",
           label: "My cloud",
+          maxToolRounds: 200,
           env: { OPENAI_BASE_URL: "https://example.test/v1/", OPENAI_API_KEY: "synthetic-old-key" },
         },
         studio: {
@@ -49,6 +50,10 @@ test("preserved provider identities and keys remain host-owned, endpoint-bound a
   });
   const defaults = legacySettingsDefinition(primary?.settings).schema.parse({});
   expect(defaults.baseUrl).toBe("https://example.test/v1/");
+  expect(defaults.maxToolRounds).toBe(200);
+  expect(legacySettingsDefinition().schema.parse({}).maxToolRounds).toBe(24);
+  expect(legacySettingsDefinition().schema.parse({ maxToolRounds: 1000 }).maxToolRounds).toBe(1000);
+  expect(legacySettingsDefinition().schema.safeParse({ maxToolRounds: 1001 }).success).toBe(false);
   expect(JSON.stringify(defaults)).not.toContain("synthetic-old-key");
   expect(legacySettingsDefinition(primary?.settings).schema.parse({ baseUrl: "" }).baseUrl).toBe(
     "",

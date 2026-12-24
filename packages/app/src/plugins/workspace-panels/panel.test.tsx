@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 /**
  * @vitest-environment jsdom
  */
@@ -345,7 +346,7 @@ describe("PluginPanel params, identity, revision, and tab.state delivery", () =>
       })`);
     });
 
-    expect(mounted.container.textContent).toBe("This plugin panel is unavailable.");
+    expect(mounted.container.textContent).toBe("This extension panel is unavailable.");
   });
 
   it("validates and applies schema defaults when rendering a restored tab target", async () => {
@@ -475,6 +476,6 @@ describe("PluginPanel params, identity, revision, and tab.state delivery", () =>
       })`);
     });
 
-    expect(mounted.container.textContent).toBe("Plugin failed: transform boom");
+    expect(mounted.container.textContent).toBe("Extension failed: transform boom");
   });
 });

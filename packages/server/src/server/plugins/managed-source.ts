@@ -419,7 +419,13 @@ export class ManagedPluginSources {
     const pluginRoot = path.join(this.root, PluginIdSchema.parse(pluginId));
     if (existsSync(pluginRoot)) {
       await assertRealContainment(this.root, pluginRoot);
-      await rm(pluginRoot, { recursive: true, force: true });
+      // OTTO(plugins): on Windows a stopped worker can briefly retain its checkout as its cwd.
+      await rm(pluginRoot, {
+        recursive: true,
+        force: true,
+        maxRetries: process.platform === "win32" ? 5 : 0,
+        retryDelay: 100,
+      });
     }
     delete this.records[pluginId];
     this.writeRecords();

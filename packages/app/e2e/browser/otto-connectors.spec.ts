@@ -7,6 +7,55 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { readConnectors, writeConnectors } from "@getpaseo/plugin/otto/connectors";
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
+
+// Android needs the whole touch target inside its parent layout. The previous
+// zero-height heading slot could still pass a web click.
+function fitsConnectorHeader(node: Element): boolean {
+  const rect = node.getBoundingClientRect();
+  if (rect.height < 44 || rect.width < 44) return false;
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    const bounds = parent.getBoundingClientRect();
+    if (
+      rect.top < bounds.top - 1 ||
+      rect.bottom > bounds.bottom + 1 ||
+      rect.left < bounds.left - 1 ||
+      rect.right > bounds.right + 1
+    )
+      return false;
+    if (parent.innerText.includes("Installed connections")) return true;
+  }
+  return false;
+}
+
+test.describe("Connectors on phones", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } });
+
+  test("Refresh and Add stay inside the header and open the catalog by touch", async ({
+    page,
+  }, testInfo) => {
+    await gotoAppShell(page);
+    await page.getByRole("button", { name: "Open menu", exact: true }).first().tap();
+    await page.locator('[data-testid="sidebar-settings"]:visible').first().tap();
+    await page.getByTestId("settings-host-section-connectors").tap();
+    const add = page.getByRole("button", { name: "Add connector", exact: true });
+    const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+    await expect(add).toBeVisible();
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const button of [refresh, add]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => button.evaluate(fitsConnectorHeader)).toBe(true);
+        await button.tap({ trial: true });
+      }
+      await page.screenshot({ path: testInfo.outputPath(`connector-actions-${width}.png`) });
+    }
+    await refresh.tap();
+    await add.tap();
+    await expect(page.getByRole("textbox", { name: "Search connectors" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add custom" })).toBeInViewport();
+  });
+});
+
 for (const compact of [false, true]) {
   test(`Connectors catalog and real MCP connection lifecycle (${compact ? "compact" : "wide"})`, async ({
     page,

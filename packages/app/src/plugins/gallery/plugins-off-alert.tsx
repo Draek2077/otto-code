@@ -33,6 +33,8 @@ export function PluginsOffAlert({ serverId }: { serverId: string }) {
         size="sm"
         variant="warning"
         title={t("settings.plugins.gallery.off.title", { host: hostLabel })}
+        // OTTO(plugins): clarify that this switch only controls optional extensions.
+        description={t("settings.plugins.globalHint")}
         testID="plugins-off"
       >
         <Button variant="outline" onPress={turnOn} loading={turningOn}>

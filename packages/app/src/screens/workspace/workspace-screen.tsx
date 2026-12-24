@@ -2767,6 +2767,8 @@ function WorkspaceScreenContent({
           serverId={normalizedServerId}
           workspaceId={normalizedWorkspaceId}
         />
+        {/* OTTO(header-controls): keep Brain alongside Speech and Visualizer, before workspace tools. */}
+        {workspaceDirectory ? <WorkspaceBrainButton serverId={normalizedServerId} /> : null}
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
         {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
           <WorkspaceScriptsButton
@@ -2794,7 +2796,6 @@ function WorkspaceScreenContent({
               workspaceId={normalizedWorkspaceId}
               cwd={workspaceDirectory}
             />
-            <WorkspaceBrainButton serverId={normalizedServerId} />
             {workspaceActionsInBar ? null : explorerControls.headerAction}
           </>
         ) : null}

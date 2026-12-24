@@ -120,7 +120,6 @@ test.describe("Settings host page", () => {
   }) => {
     const password = "e2e host password";
     const daemon = await startIsolatedHostDaemon("srv_e2e_password_host", {
-      pluginFixturePage: page,
       environment: { ...process.env, PASEO_PASSWORD: password },
     });
     try {
@@ -174,9 +173,7 @@ test.describe("Settings host page", () => {
   }) => {
     test.setTimeout(120_000);
     const primaryServerId = getServerId();
-    const daemon = await startIsolatedHostDaemon("srv_e2e_idle_agent_release", {
-      pluginFixturePage: page,
-    });
+    const daemon = await startIsolatedHostDaemon("srv_e2e_idle_agent_release");
     const client = await connectDaemonClient<DaemonClient>({
       clientIdPrefix: "idle-release-settings",
       port: daemon.port,
@@ -238,9 +235,7 @@ test.describe("Settings host page", () => {
   });
 
   test("a failed idle release save stays visible and retry applies it live", async ({ page }) => {
-    const daemon = await startIsolatedHostDaemon("srv_e2e_idle_release_failure", {
-      pluginFixturePage: page,
-    });
+    const daemon = await startIsolatedHostDaemon("srv_e2e_idle_release_failure");
     const configPath = path.join(daemon.paseoHome, "config.json");
     try {
       await seedSavedSettingsHosts(page, [

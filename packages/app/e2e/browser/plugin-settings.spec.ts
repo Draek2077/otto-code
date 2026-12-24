@@ -1,3 +1,4 @@
+// OTTO(identity): user-facing plugin labels use “Extensions”.
 import {
   test,
   openDisplaySettings,
@@ -53,7 +54,7 @@ test("another client's save preserves a conflicting draft", async ({ page }) => 
   await discardTitle(page);
 });
 
-test("Back to plugins returns from a plugin page", async ({ page }) => {
+test("Back to extensions returns from an extension page", async ({ page }) => {
   await openDisplaySettings(page);
   await returnToPluginsPage(page);
 });

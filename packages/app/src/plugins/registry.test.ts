@@ -82,6 +82,29 @@ afterEach(() => {
 });
 
 describe("PluginRegistry", () => {
+  // OTTO(plugins): an exact ID cannot confer trust on remote code.
+  it("installs only local Otto UI and leaves optional lookalikes blocked", () => {
+    const install = (marker: string) =>
+      registry.installCatalog(
+        "host-a",
+        ["otto-speech", "otto-terminal", "otto-speech-extra"].map((id) => ({
+          id,
+          clientBundle: bundle(marker),
+          requirements: { paseo: ">=0.8.0" },
+        })),
+        { client: daemonClient, audio },
+      );
+    install("untrusted");
+    expect(registry.getEvaluationError("host-a", "otto-speech")).toBeUndefined();
+    expect(installedPluginIds()).toEqual(["otto-speech"]);
+    const speech = registry.getSnapshot()[0]!;
+    expect(speech.settingsScreens.map((screen) => screen.id)).toEqual(["speech"]);
+    expect(speech.surfaces).toHaveLength(0);
+    registry.pruneDisallowed("host-a");
+    install("reconnected");
+    expect(registry.getSnapshot()[0]).toBe(speech);
+  });
+
   it("publishes synchronous setup once after storing the installation", () => {
     const snapshots: string[][] = [];
     const unsubscribe = pluginRegistry.subscribe(() => {

@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { z } from "zod";
 import type { ProviderEvent, ProviderConnection } from "./provider.js";
-import { createBrainProvider } from "./otto-brain.js";
+import { brainProviderProfiles, createBrainProvider } from "./otto-brain.js";
 import { SessionArchive } from "../otto/openai/server/session-store.js";
 
 const cleanup: Array<() => void | Promise<void>> = [];
@@ -43,6 +43,8 @@ async function owner(root: string) {
     summaryLimits,
     reasoning: false,
     requestedEfforts: [] as string[],
+    repeatBinaryRead: false,
+    toolResults: [] as string[],
   };
   const server = createServer(async (request, response) => {
     state.requests++;
@@ -102,6 +104,29 @@ async function owner(root: string) {
       });
       response.write(": waiting\n\n");
       return;
+    }
+    if (state.repeatBinaryRead) {
+      state.toolResults = input.messages
+        .filter((message) => message.role === "tool")
+        .map((message) => String(message.content));
+      if (state.toolResults.length < 3) {
+        response.end(
+          frame(
+            {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `read-${state.toolResults.length}`,
+                  type: "function",
+                  function: { name: "otto_read_file", arguments: '{"path":"fixture.bin"}' },
+                },
+              ],
+            },
+            "tool_calls",
+          ),
+        );
+        return;
+      }
     }
     if (!input.messages.some((message) => message.role === "tool")) {
       response.end(
@@ -199,6 +224,87 @@ test("Brain registration and disabled availability are inert and preserve an emp
   expect(readdirSync(root)).toEqual([]);
   expect(await provider.status?.({})).toMatchObject({ available: false });
   expect(readdirSync(root)).toEqual([]);
+});
+
+test("invalid Brain aliases stay unavailable without hiding the main provider or disclosing credentials", async () => {
+  const root = home();
+  const state = await owner(root);
+  const filename = path.join(root, "otto-config.json");
+  const original = JSON.parse(readFileSync(filename, "utf8"));
+  original.agents = {
+    providers: {
+      "otto-brain": { extends: "openai-compatible", actionBreaker: { enabled: true } },
+      bad: { extends: "otto-brain", actionBreaker: { enabled: true, threshold: 1 } },
+      unsafe: { extends: "otto-brain", env: { OPENAI_API_KEY: "fixture-key" } },
+      disabled: { extends: "otto-brain", enabled: false },
+    },
+  };
+  writeFileSync(filename, JSON.stringify(original));
+  expect(brainProviderProfiles(root)[0]?.actionBreakerThreshold).toBe(5);
+  for (const [id, reason] of [
+    ["bad", "actionBreaker.threshold"],
+    ["unsafe", "env.OPENAI_API_KEY"],
+    ["disabled", "disabled"],
+  ] as const) {
+    const status = await createBrainProvider(root, { id }).status?.({});
+    expect(status).toMatchObject({ available: false, diagnostic: expect.stringContaining(reason) });
+    expect(status?.diagnostic).not.toContain("fixture-key");
+  }
+  expect(state.requests).toBe(0);
+  expect(await createBrainProvider(root).status?.({})).toEqual({ available: true });
+});
+
+test("0.9 Brain uses the connected owner and preserves its tool limit and repeated failure guard", async () => {
+  const root = home();
+  const state = await owner(root);
+  const filename = path.join(root, "otto-config.json");
+  const original = JSON.parse(readFileSync(filename, "utf8"));
+  original.agents = {
+    providers: {
+      "otto-brain": {
+        extends: "openai-compatible",
+        label: "Otto Brain",
+        env: { OPENAI_BASE_URL: "http://127.0.0.1:1/v1" },
+        maxToolRounds: 200,
+        actionBreaker: { enabled: true, threshold: 2 },
+      },
+      "brain-alias": { extends: "otto-brain" },
+      other: { extends: "openai-compatible" },
+    },
+  };
+  const saved = JSON.stringify(original);
+  writeFileSync(filename, saved);
+  const provider = createBrainProvider(root);
+  expect(await provider.status?.({})).toEqual({ available: true });
+  expect(brainProviderProfiles(root).map((profile) => [profile.id, profile.maxToolRounds])).toEqual(
+    [
+      ["otto-brain", 200],
+      ["brain-alias", 200],
+    ],
+  );
+  writeFileSync(path.join(root, "fixture.bin"), Buffer.from([0]));
+  state.repeatBinaryRead = true;
+  const { connection, events } = await connect(provider);
+  await connection.send({
+    type: "session.open",
+    requestId: "open",
+    sessionId: "test",
+    history: "skip",
+    config: { ...config(root), mode: "plan" },
+  });
+  await expect.poll(() => events.some((event) => event.type === "session.ready")).toBe(true);
+  await prompt(connection, "test", "Inspect the binary fixture");
+  await expect
+    .poll(() =>
+      events.some((event) => event.type === "session.turn" && event.state === "completed"),
+    )
+    .toBe(true);
+  expect(state.toolResults).toEqual([
+    expect.stringContaining("binary"),
+    expect.stringMatching(/binary.*change/i),
+    expect.stringMatching(/blocked/i),
+  ]);
+  expect(readFileSync(filename, "utf8")).toBe(saved);
 });
 
 test("Brain discovers real owner metadata, invalidates catalog by owner revision and keeps native permission/history behavior", async () => {

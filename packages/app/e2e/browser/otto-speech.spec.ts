@@ -13,8 +13,22 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { readSpeech, saveSpeech, type SpeechSnapshot } from "@getpaseo/plugin/otto/speech";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 const captureAttempts = new WeakMap<Page, { count: number }>();
+
+async function expectPlaybackCorner(button: Locator) {
+  const box = await button.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const bubble = el.closest('[data-testid="otto-assistant-bubble"]')!.getBoundingClientRect();
+    return {
+      width: rect.width,
+      height: rect.height,
+      bottom: bubble.bottom - rect.bottom,
+      right: bubble.right - rect.right,
+    };
+  });
+  expect(box).toEqual({ width: 22, height: 22, bottom: 4, right: 4 });
+}
 
 test("header voice cues toggle mute without disabling the configured feature", async ({ page }) => {
   const client = await connectDaemonClient<
@@ -299,11 +313,14 @@ for (const compact of [false, true]) {
       const slot = bubble.getByTestId("otto-assistant-playback");
       await expect(bubble.getByRole("button", { name: "Read aloud", exact: true })).toHaveCount(1);
       await expect(slot).toHaveCSS("position", "absolute");
+      await expectPlaybackCorner(read);
       const beforeHover = await bubble.boundingBox();
       expect(beforeHover).not.toBeNull();
       await bubble.hover();
       await expect(slot).toHaveCSS("opacity", "1");
       expect(await bubble.boundingBox()).toEqual(beforeHover);
+      await expectPlaybackCorner(read);
+      await bubble.screenshot({ path: testInfo.outputPath("short-reply.png") });
       const textBounds = await bubble
         .getByText("The first reply is ready to read.", { exact: true })
         .boundingBox();
@@ -344,6 +361,7 @@ for (const compact of [false, true]) {
       await expect.poll(() => fixture.requests.length).toBe(1);
       expect(fixture.requests[0]).toMatchObject({ input: "The first reply is ready to read." });
       await expect(page.getByRole("button", { name: "Stop reading", exact: true })).toBeVisible();
+      await expectPlaybackCorner(page.getByRole("button", { name: "Stop reading", exact: true }));
       await page.getByRole("button", { name: "Stop reading", exact: true }).click();
       const autoRead = page.getByRole("button", {
         name: "Read new replies in this chat",
@@ -361,26 +379,32 @@ for (const compact of [false, true]) {
       await expect(
         page.getByRole("button", { name: "Stop automatic reading in this chat", exact: true }),
       ).toBeVisible();
-      ottoProvider.replyWith(() => "This new reply is read automatically.");
+      const longReply =
+        "This longer reply is read automatically and wraps across multiple lines so the speaker must stay in the bottom right corner as the message grows.";
+      ottoProvider.replyWith(() => longReply);
       const composer = page
         .getByRole("textbox", { name: "Message agent...", exact: true })
         .filter({ visible: true });
       await composer.fill("Say the next reply.");
       await page.getByRole("button", { name: "Send message", exact: true }).click();
       await expect
-        .poll(
-          () =>
-            fixture.requests.some(
-              (request) => request.input === "This new reply is read automatically.",
-            ),
-          { timeout: 20000 },
-        )
+        .poll(() => fixture.requests.some((request) => request.input === longReply), {
+          timeout: 20000,
+        })
         .toBe(true);
       await expect(page.getByRole("button", { name: "Stop reading", exact: true })).toBeVisible();
+      await expectPlaybackCorner(page.getByRole("button", { name: "Stop reading", exact: true }));
       await page.getByRole("button", { name: "Stop reading", exact: true }).click();
       const count = fixture.requests.length;
       await page.reload();
       await expect(read).toHaveCount(2);
+      const longBubble = page.getByTestId("otto-assistant-bubble").filter({ hasText: longReply });
+      await longBubble.hover();
+      await expectPlaybackCorner(
+        longBubble.getByRole("button", { name: "Read aloud", exact: true }),
+      );
+      expect((await longBubble.boundingBox())!.height).toBeGreaterThan(beforeHover!.height);
+      await longBubble.screenshot({ path: testInfo.outputPath("long-reply.png") });
       await expect(
         page.getByRole("button", { name: "Stop automatic reading in this chat", exact: true }),
       ).toBeVisible();

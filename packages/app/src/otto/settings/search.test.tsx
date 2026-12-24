@@ -894,7 +894,7 @@ it("keeps built-ins and third-party settings in their own categories as registra
   fireEvent.click(results().getByText("Teams"));
   expect(f.replace).toHaveBeenLastCalledWith("/settings/hosts/test/teams");
   search("sample controls");
-  expect(results().getByText("Host · Test host · Plugins")).toBeTruthy();
+  expect(results().getByText("Host · Test host · Extensions")).toBeTruthy();
   search("use https");
   expect(results().getByText("Host · Test host · Brain")).toBeTruthy();
   f.plugins = [];

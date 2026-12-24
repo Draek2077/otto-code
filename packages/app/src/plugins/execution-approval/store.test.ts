@@ -21,6 +21,39 @@ class MemoryStorage implements PluginExecutionApprovalStorage {
 }
 
 describe("PluginExecutionApprovals", () => {
+  // OTTO(plugins): previous devices may have declined bundled features.
+  it("never asks about built-ins and keeps optional extensions under device review", async () => {
+    const storage = new MemoryStorage();
+    storage.values.set(
+      "@paseo:plugin-execution-approvals",
+      JSON.stringify({
+        one: { "otto-speech": "declined", "otto-kanban": "approved", other: "declined" },
+      }),
+    );
+    const approvals = new PluginExecutionApprovals(storage);
+    await approvals.load();
+    approvals.setDecision("one", "otto-brain", "declined");
+    approvals.reconcileHostPlugins("one", [
+      "otto-speech",
+      "otto-brain",
+      "otto-kanban",
+      "otto-brain-extra",
+      "other",
+    ]);
+    approvals.reconcileHostPlugins("two", ["otto-project-knowledge", "otto-integrations"]);
+    expect(approvals.getEffectiveDecision("one", "otto-speech")).toBeNull();
+    expect(approvals.getDecidedPluginIds("one")).toEqual(["other"]);
+    expect(approvals.getQueueState()).toMatchObject({
+      current: { serverId: "one", pluginId: "otto-brain-extra" },
+      pendingCount: 1,
+    });
+    expect(approvals.isBypassEnabled()).toBe(false);
+    expect(approvals.isApproved("one", "otto-brain-extra")).toBe(false);
+    expect(approvals.isApproved("one", "other")).toBe(false);
+    await approvals.flushPersistence();
+    expect(storage.writes).toBe(0);
+  });
+
   // OTTO(plugin-review): only the exact requests presented together are decided.
   it("persists each explicit choice in a single update without trusting the host", async () => {
     const storage = new MemoryStorage();

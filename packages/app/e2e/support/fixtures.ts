@@ -3,7 +3,6 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { hideDeveloperToasts } from "./developer-ui.mjs";
 import { DEV_METRO_SETUP_TIMEOUT_MS, startMetroServer } from "./global-setup";
 import { startOutdatedDaemon, type OutdatedDaemon } from "./helpers/daemon-update";
-import { ottoBuiltinPlugins } from "../../../server/src/server/otto/builtin-plugins"; // OTTO(plugins)
 import { startE2EWorker } from "./helpers/e2e-worker";
 import { getE2EDaemonPort } from "./helpers/daemon-port";
 import { buildCreateAgentPreferences, buildSeededHost } from "./helpers/daemon-registry";
@@ -172,14 +171,7 @@ const test = daemonTest.extend<{
         const createAgentPreferences = buildCreateAgentPreferences();
 
         await page.addInitScript(
-          ({
-            daemon,
-            preferences,
-            seedNonce: nonce,
-            extraHostsKey,
-            onboardingCompleted,
-            workerApprovals,
-          }) => {
+          ({ daemon, preferences, seedNonce: nonce, extraHostsKey, onboardingCompleted }) => {
             // OTTO(test-host): Only the app consumes this seed. Sandboxed diagrams have no storage.
             if (window.top !== window) return;
             // `addInitScript` runs on every navigation (including reloads). Some tests intentionally
@@ -194,7 +186,6 @@ const test = daemonTest.extend<{
               }
             }
 
-            const firstLoad = localStorage.getItem("@otto:e2e-seed-nonce") !== nonce;
             localStorage.setItem("@otto:e2e", "1");
             localStorage.setItem("@otto:e2e-seed-nonce", nonce);
 
@@ -210,13 +201,6 @@ const test = daemonTest.extend<{
             if (!localStorage.getItem("@otto:app-settings")) {
               localStorage.setItem("@otto:app-settings", JSON.stringify({ chatDisplay: "full" }));
             }
-            // OTTO(plugins): a routed fixture may seed its own decisions first.
-            // Merge once so reloads retain all revocations, including a cleared host.
-            const approvalsKey = "@otto:plugin-execution-approvals";
-            if (onboardingCompleted && firstLoad) {
-              const saved = JSON.parse(localStorage.getItem(approvalsKey) ?? "{}");
-              localStorage.setItem(approvalsKey, JSON.stringify({ ...workerApprovals, ...saved }));
-            }
             // The shared daemon often has no projects, which would open first-run setup over the app.
             if (onboardingCompleted && !localStorage.getItem("@otto:onboarding")) {
               localStorage.setItem(
@@ -227,9 +211,6 @@ const test = daemonTest.extend<{
           },
           {
             daemon: testDaemon,
-            workerApprovals: {
-              [serverId]: Object.fromEntries(ottoBuiltinPlugins.map((id) => [id, "approved"])),
-            },
             preferences: createAgentPreferences,
             seedNonce,
             extraHostsKey: EXTRA_HOSTS_KEY,

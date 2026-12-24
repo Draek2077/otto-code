@@ -101,7 +101,8 @@ const test = base.extend<
           try {
             await client.close();
           } finally {
-            await rm(directory, { recursive: true, force: true });
+            // OTTO(plugins): Git can briefly retain the disposable source directory on Windows.
+            await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
           }
         }
       }
@@ -213,7 +214,7 @@ async function openPluginSettings(page: Page): Promise<void> {
   await openSettings(page);
   await openSettingsHost(page, serverId);
   await openHostSection(page, serverId, "plugins");
-  await expectSettingsHeader(page, "Plugins");
+  await expectSettingsHeader(page, "Extensions");
 }
 
 async function openCompactPluginSettings(page: Page): Promise<void> {
@@ -579,9 +580,9 @@ async function reloadAndRecoverLocalPlugin(
   );
   await openPluginPageFromSettings(page, "e2e-plugin");
   await reloadPluginFromPage(page, "e2e-plugin");
-  await openContributionFromSettings(page, "Broken surface", "Plugin failed: render exploded");
+  await openContributionFromSettings(page, "Broken surface", "Extension failed: render exploded");
   await openContribution(page, "Healthy surface", "Healthy contribution");
-  await openContribution(page, "Broken surface", "Plugin failed: render exploded");
+  await openContribution(page, "Broken surface", "Extension failed: render exploded");
 
   await writeFile(path.join(directory, "index.client.tsx"), pluginSource("Recovered surface"));
   await reloadActiveContribution(page, client, "Recovered surface cleanup 4");

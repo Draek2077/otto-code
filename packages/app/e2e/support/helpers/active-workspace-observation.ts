@@ -1,4 +1,3 @@
-import { seedFixturePlugins } from "./otto-fixture-plugins"; // OTTO(plugins)
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -215,7 +214,7 @@ export async function openAppWithBranchAndDiffColumns(
   input: { serverId: string; port: number },
 ): Promise<void> {
   const nowIso = new Date().toISOString();
-  await seedFixturePlugins(page, [input.serverId]);
+  // OTTO(plugins): a new host needs no pre-seeded execution permissions.
   await page.addInitScript(
     ({ host, preferences, settings }) => {
       localStorage.setItem("@otto:e2e", "1");

@@ -110,7 +110,7 @@ export async function withInstalledClientPlugins<T>(
 }
 
 export function pluginExecutionBypassSwitch(page: Page): Locator {
-  return page.getByRole("switch", { name: "Run plugins without asking", exact: true });
+  return page.getByRole("switch", { name: "Run extensions without asking", exact: true });
 }
 
 export function pluginExecutionBypassConfirmModal(page: Page): Locator {
