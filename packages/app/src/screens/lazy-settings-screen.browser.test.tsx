@@ -108,7 +108,13 @@ describe("LazySettingsScreen recovery", () => {
   });
 
   function renderSettings(loadScreen: LoadSettingsScreen, view: SettingsView) {
-    const SettingsScreen = createLazySettingsScreen(loadScreen);
+    renderScreen(createLazySettingsScreen(loadScreen), view);
+  }
+
+  function renderScreen(
+    SettingsScreen: ReturnType<typeof createLazySettingsScreen>,
+    view: SettingsView,
+  ) {
     act(() =>
       root.render(
         <NavigationContext.Provider value={TEST_NAVIGATION}>
@@ -123,6 +129,28 @@ describe("LazySettingsScreen recovery", () => {
       ),
     );
   }
+
+  // OTTO(settings-preload): an idle import must skip the first-paint loading panel.
+  it("renders a preloaded menu synchronously without mounting a screen during preload", async () => {
+    const render = vi.fn(FakeSettingsScreen);
+    const load = vi.fn(async () => render);
+    const Settings = createLazySettingsScreen(load);
+    await Promise.all([Settings.preload(), Settings.preload()]);
+    expect(render).not.toHaveBeenCalled();
+    renderScreen(Settings, { kind: "root" });
+    expect(host.querySelector('[data-testid="loaded-settings-screen"]')?.textContent).toBe("root");
+    expect(host.querySelector('[data-testid="settings-screen-loading"]')).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed background import on the first real visit", async () => {
+    const load = vi.fn(async () => FakeSettingsScreen).mockRejectedValueOnce(new Error("offline"));
+    const Settings = createLazySettingsScreen(load);
+    await expect(Settings.preload()).rejects.toThrow("offline");
+    renderScreen(Settings, APPEARANCE_VIEW);
+    await expect.element(page.getByTestId("loaded-settings-screen")).toHaveTextContent("section");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 
   it("shows the fallback when loading the Settings chunk fails and recovers on Retry", async () => {
     let attempts = 0;

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { SettingsRow, SettingsCollapsibleRow } from "@/components/settings";
 import { matchingSettings, settingsCatalog } from "./search-catalog";
+import * as searchCatalog from "./search-catalog";
 import { SettingsPage } from "./search";
 import { HOST_SECTION_SLUGS, SETTINGS_SECTION_SLUGS } from "@/utils/host-routes";
 import { i18n, loadLocale } from "@/i18n/i18next";
@@ -275,6 +276,25 @@ afterEach(() => {
   expect(f.update).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+it("opens the native menu before indexing the catalog and indexes once per search session", () => {
+  f.compact = true;
+  f.native = true;
+  const catalog = vi.spyOn(searchCatalog, "settingsCatalog");
+  try {
+    render(<SettingsIndexRoute />);
+    expect(screen.getByTestId("settings-sidebar")).toBeDefined();
+    expect(catalog).not.toHaveBeenCalled();
+    search("   ");
+    expect(catalog).not.toHaveBeenCalled();
+    search("vertical");
+    search("vertical tabs");
+    expect(results().getByText("Default tab orientation")).toBeDefined();
+    expect(catalog).toHaveBeenCalledTimes(1);
+  } finally {
+    catalog.mockRestore();
+  }
 });
 
 it.each([false, true])("offers global search at Settings entry (compact %s)", (compact) => {

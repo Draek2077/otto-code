@@ -101,9 +101,9 @@ jobs:
         id: install
         run: node scripts/npm-retry.mjs ci
 
-      # OTTO(typed-route-boundary): exercise the installed dependency patch after npm ci.
-      - name: Test Expo route watcher ownership
-        run: node --test packages/app/otto/typed-route-policy.test.cjs
+      # OTTO(metro-resources): exercise the installed Expo patches after npm ci.
+      - name: Test Expo route watcher and Metro file limits
+        run: node --test packages/app/otto/typed-route-policy.test.cjs packages/app/otto/metro-file-io.test.cjs
 
       # Explicit status checks keep independent domains running after a failure.
       # A failed step still fails quality; no continue-on-error or success shim.

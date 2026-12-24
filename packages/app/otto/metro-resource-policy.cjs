@@ -33,4 +33,18 @@ function metroResourcePolicy(input) {
     blockList: [...defaults, scratch, appExport],
   };
 }
-module.exports = { metroResourcePolicy };
+
+// A warm graph can look up thousands of cache entries without involving a
+// transform worker. Share one budget across stores, reads and deferred writes.
+function boundMetroCacheStores(stores, platform) {
+  if (platform !== "win32") return stores;
+  const limit = require("throat")(64);
+  return stores.map((store) => ({
+    name: store.name ?? store.constructor.name,
+    get: (key) => limit(() => store.get(key)),
+    set: (key, value) => limit(() => store.set(key, value)),
+    clear: () => store.clear(),
+  }));
+}
+
+module.exports = { metroResourcePolicy, boundMetroCacheStores };

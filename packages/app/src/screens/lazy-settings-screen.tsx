@@ -1,4 +1,4 @@
-import { useCallback, type ComponentType } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -7,19 +7,18 @@ import { RenderErrorFallback } from "@/components/render-error-fallback";
 import { Button } from "@/components/ui/button";
 import { returnFromSettings } from "@/navigation/settings-navigation";
 import { useSettingsContentPresented } from "@/navigation/settings-presentation";
+import {
+  createSettingsLoader,
+  settingsScreenLoader,
+  type LoadSettingsScreen,
+} from "@/otto/settings/preload"; // OTTO(settings-preload)
 import { createLazyPanel } from "@/panels/lazy-panel";
 import { PanelLoading } from "@/panels/panel-loading";
 import type { SettingsScreenProps } from "@/screens/settings-screen";
 
 export type LazySettingsScreenProps = Pick<SettingsScreenProps, "view">;
 
-export type LoadSettingsScreen = () => Promise<ComponentType<SettingsScreenProps>>;
-
-async function defaultLoadSettingsScreen(): Promise<ComponentType<SettingsScreenProps>> {
-  // SettingsScreen pulls in all settings sections and project/host pages, so load it on first
-  // visit to any settings route instead of shipping it in the initial entry bundle.
-  return (await import("@/screens/settings-screen")).default;
-}
+export type { LoadSettingsScreen };
 
 function logSettingsRenderError(error: unknown, componentStack: string | null | undefined): void {
   console.error("[Settings] Render failed", error, componentStack);
@@ -57,15 +56,17 @@ function SettingsRenderError({ error, onRetry }: { error: string; onRetry: () =>
  * Mounts Settings navigation presentation & back-guard hooks eagerly around the lazy screen chunk
  * + error boundary so compact root transitions, Android Back, and retry recovery stay intact.
  */
-export function createLazySettingsScreen(
-  loadScreen: LoadSettingsScreen = defaultLoadSettingsScreen,
-) {
+export function createLazySettingsScreen(loadScreen?: LoadSettingsScreen) {
+  const loader = loadScreen ? createSettingsLoader(loadScreen) : settingsScreenLoader;
   const LazySettingsBody = createLazyPanel<SettingsScreenProps>(
-    loadScreen,
+    loader.load,
     <PanelLoading testID="settings-screen-loading" />,
   );
 
-  return function LazySettingsScreen(props: LazySettingsScreenProps) {
+  function LazySettingsScreen(props: LazySettingsScreenProps) {
+    // OTTO(settings-preload): a warm visit renders immediately. Keep the same body
+    // for the entire mount so finishing a cold load cannot reset an open form.
+    const [Body] = useState(() => loader.current() ?? LazySettingsBody);
     // Register native transition listeners + Android Back guard immediately when the route
     // mounts; only the layout callback stays inside SettingsScreen / SettingsRenderError so the
     // compact web drawer waits until real content (or Retry) mounts instead of revealing a spinner.
@@ -85,11 +86,12 @@ export function createLazySettingsScreen(
           onError={logSettingsRenderError}
           renderError={renderError}
         >
-          <LazySettingsBody view={props.view} onContentLayout={onContentLayout} />
+          <Body view={props.view} onContentLayout={onContentLayout} />
         </RenderErrorBoundary>
       </View>
     );
-  };
+  }
+  return Object.assign(LazySettingsScreen, { preload: loader.load });
 }
 
 export const LazySettingsScreen = createLazySettingsScreen();

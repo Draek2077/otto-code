@@ -1,0 +1,128 @@
+diff --git a/node_modules/@expo/metro-file-map/build/worker.js b/node_modules/@expo/metro-file-map/build/worker.js
+--- a/node_modules/@expo/metro-file-map/build/worker.js
++++ b/node_modules/@expo/metro-file-map/build/worker.js
+@@ -14,6 +14,9 @@
+ exports.processFile = processFile;
+ const crypto_1 = require("crypto");
+ const fs_1 = __importDefault(require("fs"));
++// OTTO(metro-resources): lazy reads run in the main process outside maxWorkers.
++const readSource = (filePath) => fs_1.default.promises.readFile(filePath);
++const readFile = process.platform === 'win32' ? require('throat')(64, readSource) : readSource;
+ function sha1hex(content) {
+     return (0, crypto_1.createHash)('sha1').update(content).digest('hex');
+ }
+@@ -35,7 +38,7 @@
+         const { computeSha1, filePath, pluginsToRun } = data;
+         const getContent = () => {
+             if (contentPromise == null) {
+-                contentPromise = fs_1.default.promises.readFile(filePath);
++                contentPromise = readFile(filePath);
+             }
+             return contentPromise;
+         };
+@@ -45,16 +48,11 @@
+         if (computeSha1) {
+             sha1Promise = getContent().then(sha1hex);
+         }
+-        return contentPromise != null && data.maybeReturnContent
+-            ? {
+-                content: await contentPromise,
+-                pluginData: await pluginDataPromise,
+-                sha1: await sha1Promise,
+-            }
+-            : {
+-                pluginData: await pluginDataPromise,
+-                sha1: await sha1Promise,
+-            };
++        // OTTO(metro-resources): the same read feeds content and hashing. Attach
++        // both rejection handlers before awaiting either branch.
++        const includeContent = contentPromise != null && data.maybeReturnContent;
++        const [content, pluginData, sha1] = await Promise.all([contentPromise, pluginDataPromise, sha1Promise]);
++        return includeContent ? { content, pluginData, sha1 } : { pluginData, sha1 };
+     }
+ }
+ exports.Worker = Worker;
+diff --git a/node_modules/@expo/metro-file-map/build/watchers/FallbackWatcher.js b/node_modules/@expo/metro-file-map/build/watchers/FallbackWatcher.js
+--- a/node_modules/@expo/metro-file-map/build/watchers/FallbackWatcher.js
++++ b/node_modules/@expo/metro-file-map/build/watchers/FallbackWatcher.js
+@@ -61,6 +61,18 @@
+  * only emit the latest.
+  */
+ const DEBOUNCE_MS = 100;
++// OTTO(metro-resources): Windows can report reads as changes on NTFS volumes
++// that update last-access time. Reuse walker/lstat data, never reread the file.
++function registration(type, stat) {
++    if (platform !== 'win32' || type !== 'f' || !stat) return true;
++    const { dev, ino, birthtimeMs, size, mtimeMs, ctimeMs, atimeMs } = stat;
++    return { dev, ino, birthtimeMs, size, mtimeMs, ctimeMs, atimeMs };
++}
++function onlyAccessChanged(before, after) {
++    return before !== true && after !== true && before.atimeMs !== after.atimeMs &&
++        before.dev === after.dev && before.ino === after.ino && before.birthtimeMs === after.birthtimeMs &&
++        before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
++}
+ class FallbackWatcher extends AbstractWatcher_1.AbstractWatcher {
+     #changeTimers = new Map();
+     #dirRegistry = Object.create(null);
+@@ -70,8 +82,8 @@
+         await new Promise((resolve) => {
+             recReaddir(this.root, (dir) => {
+                 this.#watchdir(dir);
+-            }, (filename) => {
+-                this.#register(filename, 'f');
++            }, (filename, stats) => {
++                this.#register(filename, 'f', stats);
+             }, (symlink) => {
+                 this.#register(symlink, 'l');
+             }, () => {
+@@ -93,7 +105,7 @@
+      *
+      *  Return false if ignored or already registered.
+      */
+-    #register(filepath, type) {
++    #register(filepath, type, stat) {
+         const dir = path_1.default.dirname(filepath);
+         const filename = path_1.default.basename(filepath);
+         if (this.#dirRegistry[dir] && this.#dirRegistry[dir][filename]) {
+@@ -107,7 +119,7 @@
+         if (!this.#dirRegistry[dir]) {
+             this.#dirRegistry[dir] = Object.create(null);
+         }
+-        this.#dirRegistry[dir][filename] = true;
++        this.#dirRegistry[dir][filename] = registration(type, stat);
+         return true;
+     }
+     /**
+@@ -300,7 +312,7 @@
+                         });
+                     }
+                 }, (file, stats) => {
+-                    if (this.#register(file, 'f')) {
++                    if (this.#register(file, 'f', stats)) {
+                         this.#emitEvent({
+                             event: TOUCH_EVENT,
+                             relativePath: path_1.default.relative(this.root, file),
+@@ -336,10 +348,19 @@
+                     type,
+                 };
+                 if (registered) {
+-                    this.#emitEvent({ event: TOUCH_EVENT, relativePath, metadata });
+-                }
+-                else {
+-                    if (this.#register(fullPath, type)) {
++                    if (platform === 'win32') {
++                        const entries = this.#dirRegistry[dir];
++                        const previous = entries?.[file];
++                        if (previous) {
++                            const next = registration(type, stat);
++                            entries[file] = next;
++                            if (event === 'change' && onlyAccessChanged(previous, next)) return;
++                        }
++                    }
++                    this.#emitEvent({ event: TOUCH_EVENT, relativePath, metadata });
++                }
++                else {
++                    if (this.#register(fullPath, type, stat)) {
+                         this.#emitEvent({ event: TOUCH_EVENT, relativePath, metadata });
+                     }
+                 }

@@ -59,17 +59,29 @@ The Otto-owned `packages/app/otto/metro-resource-policy.cjs` extends Expo's
 existing exclusions. Checkout scratch directories, package runtime homes,
 coverage, Playwright traces and exported app copies are excluded from Metro's
 source map. Compiled workspace dependencies remain visible. Windows uses at most
-two Metro workers; smaller explicit budgets and other platforms retain their
-existing setting. This bounds transform pressure without changing installed Otto,
-system limits or dependency sources.
+two Metro workers. Smaller explicit budgets and other platforms retain their
+existing setting.
+
+On Windows, a read-only search can produce last-access notifications. A change
+to even one watched `package.json` can make Metro recheck every module in each
+active bundle. The pinned `@expo/metro-file-map` patch compares file identity,
+size and timestamps from the existing watcher stats. It ignores a change only
+when access time alone moved. Writes, replacements, renames and deletions
+continue to reach Metro.
+
+Lazy source reads and cache hits bypass Metro's transform worker limit. The
+Windows file-map reader allows 64 concurrent reads per worker context. The
+cache stores share a separate limit of 64 reads and writes. A failed source
+read also rejects the hash operation, so the worker awaits both together.
+After dependency updates, run the installed-patch tests with
+`node --test packages/app/otto/metro-file-io.test.cjs` and verify that a real
+source edit still refreshes the desktop.
 
 An `EMFILE` error means the process could not open another file. If the stack
 ends in Metro's error formatter, it may conceal an earlier bundling failure;
 inspect the preceding output rather than assuming the last file is defective.
-The resource policy takes effect the next time the dev command starts. Policy
-tests and configuration inspection do not establish that a reported crash has
-been reproduced or resolved. No cache deletion or daemon restart is required by
-this policy.
+The patch is applied by postinstall. Start a fresh Metro process after applying
+it. There is no need to delete caches or restart the installed Otto daemon.
 
 ### GitHub PR lookup diagnostics on Windows
 

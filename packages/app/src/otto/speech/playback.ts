@@ -104,6 +104,8 @@ export function createSpeechPlayback(port: SpeechPlaybackPort) {
       return;
     }
     const job = { request, controller: new AbortController(), requestId: null as string | null };
+    // React Native's AbortSignal supports aborted but may lack throwIfAborted.
+    const interrupted = () => job.controller.signal.aborted || occupied();
     current = job;
     publish({
       key: request.key,
@@ -115,16 +117,14 @@ export function createSpeechPlayback(port: SpeechPlaybackPort) {
     });
     try {
       const segments = await port.prepare(request.hostId, request.text);
-      job.controller.signal.throwIfAborted();
+      if (interrupted()) return;
       let pending = segments[0] ? generateChunk(job, segments[0]) : null;
       for (let index = 0; pending && index < segments.length; index++) {
-        job.controller.signal.throwIfAborted();
-        if (occupied()) break;
+        if (interrupted()) break;
         publish({ phase: "generating" });
         const generated = await pending;
         if (!generated.ok) throw generated.error;
-        job.controller.signal.throwIfAborted();
-        if (occupied()) break;
+        if (interrupted()) break;
         // Exactly one bounded read-ahead; its rejection is captured until it is
         // consumed, never an unhandled promise or a second playback channel.
         const next = segments[index + 1];

@@ -1,7 +1,7 @@
 const { getDefaultConfig } = require("expo/metro-config");
 const { resolve } = require("metro-resolver");
 const path = require("path");
-const { metroResourcePolicy } = require("./otto/metro-resource-policy.cjs"); // OTTO(metro-resources): bounded Windows work and preserved upstream exclusions.
+const { metroResourcePolicy, boundMetroCacheStores } = require("./otto/metro-resource-policy.cjs"); // OTTO(metro-resources): bounded Windows work and preserved upstream exclusions.
 
 const projectRoot = __dirname;
 const appNodeModulesRoot = path.resolve(projectRoot, "node_modules");
@@ -27,6 +27,7 @@ const resourcePolicy = metroResourcePolicy({
   blockList: config.resolver.blockList,
 }); // OTTO(metro-resources): generated output and runtime state never become watched source copies.
 config.maxWorkers = resourcePolicy.maxWorkers; // OTTO(metro-resources)
+config.cacheStores = boundMetroCacheStores(config.cacheStores, process.platform); // OTTO(metro-resources): cache I/O bypasses the transform worker pool.
 if (!config.resolver.assetExts.includes("woff2")) {
   config.resolver.assetExts.push("woff2");
 }

@@ -19,6 +19,36 @@ const settle = async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 };
 describe("shared speech playback", () => {
+  it("plays a voice preview with React Native's abort signal and cancels during preparation", async () => {
+    // React Native installs abort-controller, which exposes aborted without throwIfAborted.
+    class NativeController extends AbortController {
+      constructor() {
+        super();
+        Object.defineProperty(this.signal, "throwIfAborted", { value: undefined });
+      }
+    }
+    vi.stubGlobal("AbortController", NativeController);
+    const { playback, port, generation, output } = fixture();
+    try {
+      const request = { hostId: "host", key: "preview", text: "Preview." };
+      playback.speak(request);
+      playback.stop();
+      await settle();
+      expect(port.synthesize).not.toHaveBeenCalled();
+      playback.speak(request);
+      generation.resolve(audio);
+      await settle();
+      expect(port.synthesize).toHaveBeenCalledTimes(1);
+      expect(port.play).toHaveBeenCalledTimes(1);
+      expect(playback.getSnapshot().error).toBe("");
+      output.resolve();
+      await settle();
+    } finally {
+      playback.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses the bound voice for one utterance and drops busy lifecycle cues", async () => {
     const { playback, port, generation, output } = fixture();
     const selection = { provider: "local" as const, model: "kokoro", voice: "af_heart", speed: 1 };

@@ -134,6 +134,7 @@ import {
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { useOpenProject } from "@/hooks/use-open-project";
 import { useAppSettings } from "@/hooks/use-settings";
+import { useSettingsPreload } from "@/otto/settings/preload"; // OTTO(settings-preload)
 import { useOpenAgentListGesture } from "@/mobile-panels/gestures";
 import { MobilePanelsProvider, useIsMobilePanelActive } from "@/mobile-panels/provider";
 import { CoreActionsProvider, useAppShellActions, useCoreKeyboardShortcuts } from "@/core-actions";
@@ -881,6 +882,9 @@ function WorkspaceRouteNavigationBridge() {
 
 function SettingsRouteEntryBridge() {
   useSettingsRouteEntry();
+  // OTTO(settings-preload): a pending pairing or reconnect never blocks the menu code.
+  const { storeReady, isWaitingForSetup } = useHostRuntimeBootstrapState();
+  useSettingsPreload(storeReady && !isWaitingForSetup);
   return null;
 }
 

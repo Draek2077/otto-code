@@ -8,6 +8,8 @@ import { join, relative } from "node:path";
 // workspace root live in their workspace's own node_modules, and patch-package resolves
 // the patch's node_modules/... paths relative to its working directory.
 const patchedPackages = [
+  // OTTO(metro-resources): remove when Expo bounds lazy reads and joins file/hash failures.
+  { nodeModulesPath: "node_modules/@expo/metro-file-map", patchPrefix: "@expo+metro-file-map+" },
   // OTTO(typed-route-boundary): Expo SDK 57 moved Metro route discovery to router-server.
   { nodeModulesPath: "node_modules/@expo/router-server", patchPrefix: "@expo+router-server+" },
   // Wait 1000 ms (react-navigation#13217) instead of 100 ms for browser popstate after

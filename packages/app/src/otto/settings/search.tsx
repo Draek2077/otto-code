@@ -63,25 +63,33 @@ export function useSettingsSearch({
     const availableSections = sections.filter((item) =>
       sectionAvailable(item.id, screens, features),
     );
-    const rows = settingsCatalog({
-      t,
-      sidebar: sidebarPlaces(arrangement).flatMap((place) => place.entries.map(({ item }) => item)),
-      shortcuts: buildShortcutSections({
-        bindings,
-        platform: getDisplayPlatform(),
-        translate: t,
-        sections: pluginSections,
-      }),
-      sections,
-      plugins,
-      desktop,
-      serverId,
-      features,
-      visualizer,
-      suggestions,
-      vim,
-    });
-    return { rows, screens, availableSections };
+    // Opening the menu only needs section visibility. Build the row index on
+    // first search or deep link, scoped to this exact host and plugin snapshot.
+    let rows: SettingResult[] | undefined;
+    function getRows() {
+      rows ??= settingsCatalog({
+        t,
+        sidebar: sidebarPlaces(arrangement).flatMap((place) =>
+          place.entries.map(({ item }) => item),
+        ),
+        shortcuts: buildShortcutSections({
+          bindings,
+          platform: getDisplayPlatform(),
+          translate: t,
+          sections: pluginSections,
+        }),
+        sections,
+        plugins,
+        desktop,
+        serverId,
+        features,
+        visualizer,
+        suggestions,
+        vim,
+      });
+      return rows;
+    }
+    return { getRows, screens, availableSections };
   }, [
     t,
     arrangement,
@@ -96,7 +104,7 @@ export function useSettingsSearch({
     suggestions,
     vim,
   ]);
-  const target = settingTarget(catalog.rows, view, setting);
+  const target = setting ? settingTarget(catalog.getRows(), view, setting) : undefined;
   const autoFocus =
     !setting &&
     !addHost &&
@@ -187,11 +195,12 @@ export function SettingsSearchMenu({
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const scroll = sidebarScroll.ref;
-  const { rows, serverId, autoFocus } = search;
+  const { getRows, serverId, autoFocus } = search;
   const connected = useHostRuntimeIsConnected(serverId ?? "");
   const groups = useMemo(() => {
     const grouped = new Map<string, SettingResult[]>();
-    for (const item of matchingSettings(rows, query)) {
+    if (!query.trim()) return grouped;
+    for (const item of matchingSettings(getRows(), query)) {
       let scope: string = item.scope;
       if (item.scope === "Host")
         scope = [t("settings.groups.host"), hostName].filter(Boolean).join(" · ");
@@ -202,7 +211,7 @@ export function SettingsSearchMenu({
       grouped.set(key, group);
     }
     return grouped;
-  }, [query, rows, t, hostName]);
+  }, [query, getRows, t, hostName]);
   const change = useCallback(
     (text: string) => {
       setQuery(text);

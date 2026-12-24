@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "expo-router";
 import { useHostFeature } from "@/runtime/host-features";
 import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
@@ -220,13 +220,14 @@ function Loaded({
     }),
   );
   const state = useSyncExternalStore(form.subscribe, form.getSnapshot);
-  useEffect(() => {
-    form.setActive(active);
-  }, [form, active]);
-  // Reuse the host's readiness publication; no settings poller or second audio connection.
+  // Opening just read this host. Refresh on a later publication or when the page reopens.
   const capabilities = useSessionStore((store) => store.sessions[hostId]?.serverInfo?.capabilities);
+  const previous = useRef({ active, capabilities });
   useEffect(() => {
-    if (active) void form.refresh();
+    const prior = previous.current;
+    previous.current = { active, capabilities };
+    form.setActive(active);
+    if (active && (!prior.active || capabilities !== prior.capabilities)) void form.refresh();
   }, [form, active, capabilities]);
   useEffect(() => () => form.close(), [form]);
   const turnDetection = useCallback(
