@@ -19,10 +19,10 @@ test.use({
 test("a touchscreen laptop keeps sidebar actions visible with a fine primary pointer", async ({
   page,
 }) => {
-  // Seven pointer-sized actions fit in 220px where touch-sized ones would not; the Usage icon is
-  // shown while the Usage item is off.
+  // OTTO(sidebar-footer): seven 32px pointer slots plus side padding fit at
+  // 248px. Seven 44px touch targets would still force the overflow menu.
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: false }]);
-  await seedDockedSidebarWidth(page, 220);
+  await seedDockedSidebarWidth(page, 248);
   await gotoAppShell(page);
   expect(
     await page.evaluate(() => ({
