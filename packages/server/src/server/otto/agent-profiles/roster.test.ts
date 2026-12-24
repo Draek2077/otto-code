@@ -67,7 +67,16 @@ describe("Otto host Profile binding", () => {
       agentProfiles: [],
       agentTeams: { teams: [] },
     });
-    const edited = { ...fresh.agentProfiles[0], name: "My Atlas" };
+    expect(fresh.agentProfiles.map((profile) => profile.model)).toEqual([
+      "claude-opus-5-6",
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
+      "claude-sonnet-5-6",
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+    ]);
+    const edited = { ...fresh.agentProfiles[0], name: "My Atlas", model: "claude-opus-5-5" };
+    expect(initialRoster([edited], undefined).agentProfiles).toEqual([edited]);
     expect(missingStarters([edited], fresh.agentTeams?.teams ?? []).profiles).toHaveLength(5);
     expect(missingStarters([edited], []).profiles.some((p) => p.id === edited.id)).toBe(false);
   });
