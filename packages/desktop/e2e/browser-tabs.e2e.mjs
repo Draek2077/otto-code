@@ -1246,7 +1246,7 @@ async function runRegression({
   await expect(
     page.getByLabel("Browser URL", { exact: true }).filter({ visible: true }),
   ).toHaveValue("");
-  expect(await nativeGuest.evaluate((view) => view.getURL())).toBe("about:blank");
+  await expect.poll(() => nativeGuest.evaluate((view) => view.getURL())).toBe("about:blank");
   const browserId = await nativeGuest.getAttribute("data-paseo-browser-id");
   assert(typeof browserId === "string" && browserId.length > 0, "No native browser was created");
   await waitForListedBrowser(client, browserId, originalWorkspaceId);

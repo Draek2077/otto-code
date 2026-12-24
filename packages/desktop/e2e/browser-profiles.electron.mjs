@@ -118,7 +118,9 @@ export async function runProfileJourney({
     }
     await expect(picker()).toBeVisible({ timeout: 15000 });
     await expect(address()).toHaveValue("");
-    expect(await active().evaluate((view) => view.getURL())).toBe("about:blank");
+    // OTTO(browser): registration can precede the first committed document.
+    await expect(active()).toHaveAttribute("data-registered-partition", "persist:otto-browser");
+    await expect.poll(() => active().evaluate((view) => view.getURL())).toBe("about:blank");
     return activeId();
   }
 
