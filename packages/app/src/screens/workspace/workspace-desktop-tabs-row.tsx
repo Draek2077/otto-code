@@ -19,6 +19,7 @@ import { useFilePanelOpenWithMenu } from "@/file-panels";
 import { FileTabMenu } from "@/screens/workspace/use-file-tab-menu";
 import CopyX from "lucide-react-native/icons/copy-x";
 // OTTO(workspace-tabs): one chip, command and drag implementation for both orientations.
+import { WorkspaceTabChrome } from "@/otto/workspace/tab-chrome";
 import {
   WorkspaceDesktopTabsRail,
   TabOrientationToggleButton,
@@ -83,13 +84,9 @@ import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-
 import type { PaneHost } from "@/panels/panel-manifest";
 import type { WorkspaceTabLaunchPurpose } from "@/workspace-tabs/launcher";
 import type { SurfaceBackdrop } from "@/styles/surface-backdrop";
-import {
-  resolveWorkspaceTabChipBackdrop,
-  type WorkspaceTabRailSurface,
-} from "@/screens/workspace/workspace-tab-chip-backdrop";
+import { resolveWorkspaceTabChipBackdrop } from "@/screens/workspace/workspace-tab-chip-backdrop";
 import { SPACING, type Theme } from "@/styles/theme";
 import { RenderProfile } from "@/utils/render-profiler";
-import { TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import { useCompactTimeAgo } from "@/hooks/use-time-ago";
 import { formatCompactTimeAgoAsProse } from "@/utils/time";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
@@ -123,8 +120,7 @@ const EXIT_FOCUS_MODE_RESERVED_WIDTH = smallIconButtonChromeFrameSize(false) + S
 // Chip geometry. `layoutMetrics` measures tabs from these same numbers, so a chip that changes
 // shape without changing them mis-measures and drops the row into the overflow-scroll fallback at
 // the wrong width. Keep them together.
-// Tabs and the adjacent New Tab trigger are one control family. Keep their outer box and corner
-// token identical; only their horizontal sizing differs (content-width chip versus square icon).
+// OTTO(workspace-tabs): reserve the close action's slot even before hover so it can't cover text.
 const TAB_CHIP_HORIZONTAL_PADDING = 8;
 const TAB_CHIP_GAP = 4;
 const TAB_ROW_PADDING_HORIZONTAL = 4;
@@ -135,8 +131,8 @@ const TAB_MODIFIED_DOT_SIZE = 8;
 // The tab rail only renders in the wide layout, so the device alone picks its glyph size.
 const TAB_RAIL_GLYPH_SIZE = paneContentToolbarIconSize(false);
 const TAB_MIN_WIDTH = 64;
-const TAB_MAX_WIDTH = 160;
-const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 0;
+const TAB_MAX_WIDTH = 200;
+const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 22;
 const TAB_LABEL_LAYOUT_ALLOWANCE = 4;
 const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
 
@@ -771,7 +767,6 @@ function TabChip({
   resolvedTabWidth,
   showLabel,
   showCloseButton,
-  rail,
   isCloseHovered,
   isClosingTab,
   presentation,
@@ -792,7 +787,6 @@ function TabChip({
   showLabel: boolean;
   showCloseButton: boolean;
   /** The surface the row paints, so chip fills and their knockouts match the host. */
-  rail: WorkspaceTabRailSurface;
   isCloseHovered: boolean;
   isClosingTab: boolean;
   presentation: WorkspaceTabPresentation;
@@ -817,20 +811,13 @@ function TabChip({
   const isHighlighted = isActiveFocused || isHovered;
   const isFilled = isActive || isHovered;
   const vertical = resolvedTabWidth === "stretch";
-  const chipBackdrop: SurfaceBackdrop =
-    vertical && isActive
-      ? "surface0"
-      : resolveWorkspaceTabChipBackdrop({
-          rail,
-          isActiveFocused,
-          isFilled,
-        });
+  const chipBackdrop = resolveWorkspaceTabChipBackdrop({ isActive, isHovered });
   const showCloseControl = showCloseButton && (isHovered || revealsWithoutHover || isClosingTab);
 
   const tabChipStyle = useCallback(
     () => [
       styles.tab,
-      isFilled && styles.tabFill(chipBackdrop),
+      showCloseButton && styles.tabWithClose,
       isWeb && isDragging && ({ cursor: "grabbing" } as object),
       vertical
         ? styles.tabVertical
@@ -839,9 +826,8 @@ function TabChip({
             width: resolvedTabWidth,
             maxWidth: resolvedTabWidth,
           },
-      vertical && isActive && styles.tabActiveVertical,
     ],
-    [chipBackdrop, isDragging, isFilled, resolvedTabWidth, vertical, isActive],
+    [isDragging, resolvedTabWidth, vertical, showCloseButton],
   );
 
   const handleTabPointerEnter = useCallback(() => {
@@ -919,6 +905,9 @@ function TabChip({
       onPointerEnter={handleTabPointerEnter}
       onPointerLeave={handleTabPointerLeave}
     >
+      {isFilled && (
+        <WorkspaceTabChrome vertical={vertical} selected={isActive} backdrop={chipBackdrop} />
+      )}
       <ContextMenu key={tab.key}>
         <Tooltip delayDuration={400} enabledOnDesktop enabledOnMobile={false}>
           <TooltipTrigger asChild triggerRefProp="triggerRef">
@@ -969,11 +958,9 @@ function TabChip({
             pointerEvents={showCloseControl ? "box-none" : "none"}
             style={[
               styles.tabTrailingOverlay,
-              vertical && styles.verticalTrailingOverlay,
               showCloseControl ? styles.tabTrailingOverlayShown : styles.tabTrailingOverlayHidden,
             ]}
           >
-            <TrailingActionScrim backdrop={chipBackdrop} />
             <Pressable
               {...(closeButtonDragBlockers as object | undefined)}
               testID={closeButtonTestId}
@@ -1381,9 +1368,7 @@ function useTabTrack(
     }
   }, [layout.requiresHorizontalScrollFallback, tabsScrollRef]);
 
-  const rail: WorkspaceTabRailSurface = host === "explorer" || vertical ? "sidebar" : "surface";
   return {
-    rail,
     previewMenu,
     layout,
     displayedTabs,
@@ -1475,7 +1460,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
     [fallbackTabLabels, tabs],
   );
   const {
-    rail,
     previewMenu,
     layout,
     displayedTabs,
@@ -1503,8 +1487,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
   const createNewTab = useCallback(() => onCreateNewTab({ paneId }), [onCreateNewTab, paneId]);
 
   useWorkspaceNewTabKeyboardAction({ ownsKeyboardShortcuts, createNewTab });
-
-  const onSidebar = rail === "sidebar";
 
   const renderTab = useCallback(
     ({
@@ -1544,7 +1526,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
           resolvedTabWidth={resolvedTabWidth}
           showLabel={showLabel}
           showCloseButton={shouldShowCloseButton}
-          rail={rail}
           setHoveredCloseTabKey={setHoveredCloseTabKey}
           onNavigateTab={onNavigateTab}
           onCloseTab={onCloseTab}
@@ -1571,7 +1552,6 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
       onNavigateTab,
       onReloadAgent,
       onRenameTab,
-      rail,
       vertical,
       setHoveredCloseTabKey,
       tabMenuLabels,
@@ -1645,10 +1625,8 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
       </WorkspaceDesktopTabsRail>
     );
   const row = (
-    <View
-      style={[styles.tabsContainer, onSidebar && styles.tabsContainerSidebar]}
-      testID="workspace-tabs-row"
-    >
+    <View style={styles.tabsContainer} testID="workspace-tabs-row">
+      <View pointerEvents="none" style={styles.tabDivider} />
       <View
         style={styles.tabLabelMeasurements}
         pointerEvents="none"
@@ -1695,7 +1673,7 @@ function ResolvedWorkspaceDesktopTabsRow(props: ResolvedWorkspaceDesktopTabsRowP
         </Animated.ScrollView>
         <HorizontalScrollBoundaryShades
           visible={layout.requiresHorizontalScrollFallback}
-          backdrop={rail}
+          backdrop="sidebar"
           testIDPrefix="workspace-tabs-scroll-shade"
           leftStyle={tabScrollBoundary.leftShadeStyle}
           rightStyle={tabScrollBoundary.rightShadeStyle}
@@ -1726,7 +1704,6 @@ function ResolvedDesktopTabChip({
   resolvedTabWidth,
   showLabel,
   showCloseButton,
-  rail,
   setHoveredCloseTabKey,
   onNavigateTab,
   onCloseTab,
@@ -1752,7 +1729,6 @@ function ResolvedDesktopTabChip({
   resolvedTabWidth: number | "stretch";
   showLabel: boolean;
   showCloseButton: boolean;
-  rail: WorkspaceTabRailSurface;
   setHoveredCloseTabKey: Dispatch<SetStateAction<string | null>>;
   onNavigateTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => Promise<void> | void;
@@ -1843,7 +1819,6 @@ function ResolvedDesktopTabChip({
         resolvedTabWidth={resolvedTabWidth}
         showLabel={showLabel}
         showCloseButton={showCloseButton}
-        rail={rail}
         isCloseHovered={item.isCloseHovered}
         isClosingTab={item.isClosingTab}
         presentation={presentation}
@@ -1872,15 +1847,19 @@ const styles = StyleSheet.create((theme) => ({
   tabsContainer: {
     minWidth: 0,
     height: WORKSPACE_SECONDARY_HEADER_HEIGHT,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.surface0,
+    backgroundColor: theme.colors.surfaceSidebar,
     flexDirection: "row",
     alignItems: "center",
     overflow: "visible",
   },
-  tabsContainerSidebar: {
-    backgroundColor: theme.colors.surfaceSidebar,
+  // OTTO(workspace-tabs): the selected tab paints over the divider where it meets the pane.
+  tabDivider: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    backgroundColor: theme.colors.border,
   },
   tabsScroll: {
     minWidth: 0,
@@ -1901,7 +1880,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabsContent: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-end",
+    height: "100%",
     paddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
   },
   exitFocusModeSlot: {
@@ -1918,6 +1898,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[1],
   },
   inlineNewTabButton: {
+    alignSelf: "center",
     width: CONTROL_HEIGHTS.sm,
     height: CONTROL_HEIGHTS.sm,
   },
@@ -1926,53 +1907,21 @@ const styles = StyleSheet.create((theme) => ({
     marginRight: PANE_SPLIT_ACTIONS_OUTER_MARGIN,
   },
   tab: {
-    height: CONTROL_HEIGHTS.sm,
+    height: TAB_RAIL_ITEM_HEIGHT,
     paddingHorizontal: TAB_CHIP_HORIZONTAL_PADDING,
-    borderRadius: theme.borderRadius.md,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1],
     userSelect: "none",
   },
-  tabFill: (backdrop: SurfaceBackdrop) => ({
-    backgroundColor: theme.colors[backdrop],
-  }),
   tabHoverFrame: {
     position: "relative",
   },
   railSpacer: { flex: 1 },
   verticalTabSlot: { position: "relative", overflow: "visible", alignSelf: "stretch" },
-  tabVertical: {
-    height: TAB_RAIL_ITEM_HEIGHT,
-    alignSelf: "stretch",
-    paddingRight: 28,
-    borderTopLeftRadius: theme.borderRadius.lg,
-    borderBottomLeftRadius: theme.borderRadius.lg,
-    borderTopRightRadius: 0,
-    borderBottomRightRadius: 0,
-    borderWidth: 1,
-    borderRightWidth: 0,
-    borderColor: "transparent",
-  },
-  // OTTO(workspace-tabs): the open edge meets the panel. Fade the other edges back to its divider.
-  tabActiveVertical: isWeb
-    ? ({
-        backgroundImage:
-          "linear-gradient(" +
-          theme.colors.surface0 +
-          ", " +
-          theme.colors.surface0 +
-          "), linear-gradient(to right, " +
-          theme.colors.accent +
-          ", " +
-          theme.colors.border +
-          ")",
-        backgroundOrigin: "border-box",
-        backgroundClip: "padding-box, border-box",
-      } as object)
-    : { borderColor: theme.colors.accent },
+  tabVertical: { alignSelf: "stretch" },
+  tabWithClose: { paddingRight: TAB_CHIP_HORIZONTAL_PADDING + TAB_CLOSE_BUTTON_RESERVED_WIDTH },
   tabLabelSelected: { color: theme.colors.accent },
-  verticalTrailingOverlay: { right: 6 },
   railIndicator: {
     position: "absolute",
     left: 2,
@@ -2057,16 +2006,13 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabTrailingOverlay: {
     position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: 48,
-    borderTopRightRadius: theme.borderRadius.md,
-    borderBottomRightRadius: theme.borderRadius.md,
+    top: 1,
+    right: TAB_CHIP_HORIZONTAL_PADDING,
+    bottom: 1,
+    width: TAB_CLOSE_BUTTON_RESERVED_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 2,
-    overflow: "hidden",
   },
   tabTrailingOverlayShown: {
     opacity: 1,
@@ -2075,8 +2021,6 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0,
   },
   tabCloseButton: {
-    position: "absolute",
-    right: 4,
     width: 18,
     height: 18,
     borderRadius: theme.borderRadius.sm,

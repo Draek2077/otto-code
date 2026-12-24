@@ -1,3 +1,4 @@
+import "@xterm/xterm/css/xterm.css";
 import { page, userEvent } from "@vitest/browser/context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalInputModeState } from "@getpaseo/protocol/terminal-input-mode";
@@ -320,6 +321,32 @@ afterEach(() => {
 });
 
 describe("terminal emulator runtime in a real browser", () => {
+  // OTTO(terminal): test rendered bounds, including a resize across cell boundaries.
+  it("insets the grid by 2px and keeps the scrollbar flush with the pane", async () => {
+    await page.viewport(900, 600);
+    const mounted = createTerminalHost({ width: 720, height: 360 });
+    await waitFor({ predicate: () => mounted.sizes.length > 0 });
+    const grid = mounted.host.querySelector<HTMLElement>(".xterm-screen")!;
+    const bar = mounted.host.querySelector<HTMLElement>(".xterm-scrollbar.xterm-vertical")!;
+    const checkBounds = () => {
+      const host = mounted.host.getBoundingClientRect();
+      const screen = grid.getBoundingClientRect();
+      const scrollbar = bar.getBoundingClientRect();
+      expect(screen.left - host.left).toBe(2);
+      expect(screen.top - host.top).toBe(2);
+      expect(scrollbar.right).toBe(host.right);
+      expect(scrollbar.top).toBe(host.top);
+      expect(scrollbar.left - screen.right).toBeGreaterThanOrEqual(2);
+      expect(host.bottom - screen.bottom).toBeGreaterThanOrEqual(2);
+    };
+    checkBounds();
+    const previous = latestSize(mounted.sizes);
+    mounted.root.style.width = "541px";
+    mounted.root.style.height = "271px";
+    await waitFor({ predicate: () => latestSize(mounted.sizes).cols < previous.cols });
+    checkBounds();
+  });
+
   it("passes configured scrollback to xterm", async () => {
     await page.viewport(900, 600);
     createTerminalHost({ width: 720, height: 360, scrollback: 42_000 });

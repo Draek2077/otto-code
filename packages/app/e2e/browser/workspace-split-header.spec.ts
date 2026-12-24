@@ -61,6 +61,26 @@ async function dragDivider(divider: Locator, deltaX: number): Promise<void> {
   await page.mouse.up();
 }
 
+// OTTO(workspace-tabs): the tab must reach the pane and keep its outline when the close action appears.
+async function expectPanelJoin(rail: Locator, selected: Locator, vertical: boolean) {
+  await selected.hover();
+  const chrome = rail.getByTestId("workspace-tab-chrome");
+  await expect(chrome).toHaveCSS("background-image", /linear-gradient/);
+  await expect(chrome).toHaveCSS("border-right-width", vertical ? "0px" : "1px");
+  await expect(chrome).toHaveCSS("border-bottom-width", vertical ? "1px" : "0px");
+  await expect(chrome).toHaveCSS("border-bottom-right-radius", "0px");
+  const tabBox = (await chrome.boundingBox())!;
+  const railBox = (await rail.boundingBox())!;
+  const edge = (box: typeof tabBox) => (vertical ? box.x + box.width : box.y + box.height);
+  expect(Math.abs(edge(railBox) - edge(tabBox))).toBeLessThan(1);
+  const close = rail.locator('[data-testid*="-close-"]').first();
+  await expect(close).toBeVisible();
+  const overlay = (await close.locator("..").boundingBox())!;
+  expect(overlay.y).toBeGreaterThan(tabBox.y);
+  expect(overlay.y + overlay.height).toBeLessThan(tabBox.y + tabBox.height);
+  expect(overlay.x + overlay.width).toBeLessThan(tabBox.x + tabBox.width);
+}
+
 // OTTO(tab-orientation): fresh desktop panes start vertical. Width is a device
 // preference, while switching to a row changes only the selected pane.
 test("vertical rails remember their width and each pane keeps its own tab orientation", async ({
@@ -82,11 +102,13 @@ test("vertical rails remember their width and each pane keeps its own tab orient
     const selected = main.locator('[data-testid^="workspace-tab-"][aria-selected="true"]');
     await expect(selected).toBeVisible();
     const tabId = await selected.getAttribute("data-testid");
+    await expectPanelJoin(mainRail, selected, true);
 
     await toggle.click();
     await expect(row).toBeVisible();
     await expect(mainRail).toBeHidden();
     await expect(selected).toHaveAttribute("data-testid", tabId!);
+    await expectPanelJoin(row, selected, false);
     await expect(otherRail).toBeVisible();
     const divider = other.getByTestId("workspace-tabs-rail-splitter");
     await expect(divider).toBeVisible();

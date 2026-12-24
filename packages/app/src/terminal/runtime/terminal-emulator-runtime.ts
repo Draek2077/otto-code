@@ -244,6 +244,18 @@ function applyCharacterWidths(terminal: Terminal, widths: TerminalCharacterWidth
   terminal.unicode.activeVersion = widths === "graphemes" ? "15-graphemes" : "11";
 }
 
+// OTTO(terminal): FitAddon subtracts padding on .xterm when sizing the PTY.
+// Expand the scrollable area back to the pane edge and inset only its grid,
+// so the scrollbar stays flush and the last row and column still fit.
+function insetTerminalGrid(element: HTMLElement | undefined): void {
+  const scrollable = element?.querySelector<HTMLElement>(".xterm-scrollable-element");
+  if (!element || !scrollable) return;
+  const inset = "2px";
+  element.style.padding = inset;
+  scrollable.style.margin = `-${inset}`;
+  scrollable.style.padding = inset;
+}
+
 export class TerminalEmulatorRuntime {
   constructor(
     private readonly options: FindShortcutPlatform = { isMac: isMacUserAgent() },
@@ -622,6 +634,7 @@ export class TerminalEmulatorRuntime {
       // Ligatures require Font Access API or compatible environment
     }
     terminal.open(input.host);
+    insetTerminalGrid(terminal.element);
     this.themeBackgroundElements = this.collectThemeBackgroundElements(input);
     this.applyThemeBackground(input.theme);
 

@@ -185,42 +185,26 @@ describe("retainWorkspaceTabMeasuredWidth", () => {
   });
 });
 
+// OTTO(workspace-tabs): moving over a selected tab must not change the panel join.
 describe("resolveWorkspaceTabChipBackdrop", () => {
-  const themes = { light: lightTheme, dark: darkTheme, pureBlack: darkPureBlackTheme };
-  const rails = {
-    sidebar: "surfaceSidebar",
-    surface: "surface0",
-  } as const;
-
-  it("paints the active chip in a colour the rail does not already use, in every theme", () => {
-    for (const [, theme] of Object.entries(themes)) {
-      for (const [rail, resting] of Object.entries(rails) as Array<
-        [keyof typeof rails, (typeof rails)[keyof typeof rails]]
-      >) {
-        const active = resolveWorkspaceTabChipBackdrop({
-          rail,
-          isActiveFocused: true,
-          isFilled: true,
-        });
-        const filled = resolveWorkspaceTabChipBackdrop({
-          rail,
-          isActiveFocused: false,
-          isFilled: true,
-        });
-        expect(theme.colors[active]).not.toBe(theme.colors[resting]);
-        expect(theme.colors[filled]).not.toBe(theme.colors[resting]);
-        expect(theme.colors[active]).not.toBe(theme.colors[filled]);
+  it.each([lightTheme, darkTheme, darkPureBlackTheme])(
+    "matches the chat and terminal canvas before and during hover",
+    (theme) => {
+      for (const isHovered of [false, true]) {
+        const fill = resolveWorkspaceTabChipBackdrop({ isActive: true, isHovered });
+        expect(theme.colors[fill]).toBe(theme.colors.surface0);
+        expect(theme.colors[fill]).toBe(theme.colors.terminal.background);
       }
-    }
-  });
+    },
+  );
 
-  it("rests on the rail surface when the chip is neither active nor hovered", () => {
-    expect(
-      resolveWorkspaceTabChipBackdrop({ rail: "sidebar", isActiveFocused: false, isFilled: false }),
-    ).toBe("surfaceSidebar");
-    expect(
-      resolveWorkspaceTabChipBackdrop({ rail: "surface", isActiveFocused: false, isFilled: false }),
-    ).toBe("surface0");
+  it("only highlights a resting tab on hover", () => {
+    expect(resolveWorkspaceTabChipBackdrop({ isActive: false, isHovered: false })).toBe(
+      "surfaceSidebar",
+    );
+    expect(resolveWorkspaceTabChipBackdrop({ isActive: false, isHovered: true })).toBe(
+      "surfaceSidebarHover",
+    );
   });
 });
 
