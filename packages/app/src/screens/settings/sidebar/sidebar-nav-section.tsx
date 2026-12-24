@@ -165,8 +165,7 @@ export function SidebarNavSection(): ReactElement {
   const { arrangement, setVisible, move } = useSidebarArrangement(useSidebarLayout());
   return (
     <>
-      <SidebarViewPicker />
-      <SettingsCard>
+      <SidebarViewPicker>
         <SettingsRow label="History" searchKey="history" testID="sidebar-nav-item-history">
           <Switch
             value={historyVisible}
@@ -175,7 +174,7 @@ export function SidebarNavSection(): ReactElement {
             testID="sidebar-nav-toggle-history"
           />
         </SettingsRow>
-      </SettingsCard>
+      </SidebarViewPicker>
       {sidebarPlaces(arrangement).map((place) => (
         <SidebarPlaceCard key={place.id} place={place} onMove={move} onSetVisible={setVisible} />
       ))}

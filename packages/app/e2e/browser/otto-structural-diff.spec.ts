@@ -6,46 +6,49 @@ import { buildSettingsSectionRoute } from "../../src/utils/host-routes";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
-test("Settings preview follows the saved diff default and can compare without changing it", async ({
+test("Settings keeps a single diff preview in sync with the selected presentation", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1200, height: 844 });
   await page.goto(buildSettingsSectionRoute("editor"));
-  const saved = page.getByTestId("otto-diff-presentation");
-  await expect(saved).toContainText("Line");
-  await page.getByTestId("diff-preview-toggle").click();
-  const preview = page.getByTestId("diff-preview");
-  const oldDiff = preview.getByTestId("diff-preview-line");
-  const newDiff = preview.getByTestId("diff-preview-structural");
+  const card = page.getByTestId("diff-settings");
+  const saved = card.getByTestId("otto-diff-presentation");
+  const scenario = card.getByTestId("diff-preview-scenario");
+  const preview = card.getByTestId("diff-preview");
   const before = preview.getByText("return palette.red;", { exact: false }).last();
   const after = preview.getByText("return palette.blue;", { exact: false }).last();
-
-  await expect(oldDiff).toHaveAttribute("aria-selected", "true");
+  await expect(saved).toContainText("Line");
+  await expect(card.getByTestId("diff-preview-toggle")).toHaveCount(0);
+  await expect(card.getByText(/^(Old diff|New diff|Preview renderer)$/)).toHaveCount(0);
   await expectPreviewAlignment(before, after, "stacked");
-
+  await expectSampleFits(preview);
   await selectStructural(page, saved);
-  await expect(newDiff).toHaveAttribute("aria-selected", "true");
   await expectPreviewAlignment(before, after, "paired");
+  await expectSampleFits(preview);
 
-  await oldDiff.click();
-  await expect(oldDiff).toHaveAttribute("aria-selected", "true");
-  await expectPreviewAlignment(before, after, "stacked");
-  await expect(saved).toContainText("Structural");
-
+  await scenario.click();
+  await page.getByText("Review mix", { exact: true }).last().click();
+  await expect(preview).toContainText("formatAmount");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectSampleFits(preview);
   await saved.click();
   await page.getByText("Line", { exact: true }).last().click();
   await expect(saved).toContainText("Line");
-  await newDiff.click();
-  await expectPreviewAlignment(before, after, "paired");
-  await expect(saved).toContainText("Line");
-
-  // The next saved-default change replaces the temporary comparison selection.
-  await selectStructural(page, saved);
-  await saved.click();
-  await page.getByText("Line", { exact: true }).last().click();
-  await expect(oldDiff).toHaveAttribute("aria-selected", "true");
-  await expectPreviewAlignment(before, after, "stacked");
+  await expect(scenario).toContainText("Review mix");
+  await expect(preview).toContainText("formatAmount");
+  await expectSampleFits(preview);
 });
+
+async function expectSampleFits(preview: Locator) {
+  await expect(preview).toBeVisible();
+  expect(
+    await preview.evaluate((sample) =>
+      [sample, ...sample.querySelectorAll("*")].every(
+        (node) => node.clientWidth === 0 || node.scrollWidth <= node.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true);
+}
 
 async function expectPreviewAlignment(
   before: Locator,

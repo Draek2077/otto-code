@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,8 @@ import { useInstalledPlugins } from "../registry";
 import { sidebarViews } from "./catalog";
 import { useSidebarViewSelection } from "./selection";
 
-export function SidebarViewPicker() {
+// OTTO(history): fixed sidebar controls share the view card and its section spacing.
+export function SidebarViewPicker({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const views = sidebarViews(useInstalledPlugins());
   const { state, reload, setSelection, pending, error } = useSidebarViewSelection();
@@ -51,7 +53,10 @@ export function SidebarViewPicker() {
   }
   return (
     <SettingsSection title={t("settings.appearance.sidebar.view.title")}>
-      <SettingsCard>{content}</SettingsCard>
+      <SettingsCard testID="sidebar-view-card">
+        {content}
+        {children}
+      </SettingsCard>
     </SettingsSection>
   );
 }

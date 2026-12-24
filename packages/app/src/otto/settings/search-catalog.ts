@@ -22,6 +22,7 @@ import {
 } from "./host-screens";
 
 type Section = SettingsSectionSlug | HostSectionSlug;
+export const ZOOM_RECORDER_SETTING = "desktop-zoom-recorder";
 export interface SearchSection {
   id: Section;
   labelKey: string;
@@ -296,9 +297,13 @@ export function settingsCatalog({
     "Choose the layout for reviewing changes.",
     "structural unified split",
   );
-  row("editor", "preview-diff", "Preview renderer", "Compare sample diffs.", "diff preview", {
-    reveal: "Diff preview",
-  });
+  row(
+    "editor",
+    "preview-diff",
+    "Diff preview",
+    "Choose a sample for the selected presentation.",
+    "renderer example",
+  );
   function addNavigationRows() {
     row(
       "sidebar",
@@ -335,6 +340,13 @@ export function settingsCatalog({
       }
     }
     if (!desktop) return;
+    row(
+      "integrations",
+      ZOOM_RECORDER_SETTING,
+      "Record Zoom meetings",
+      "Records and transcribes Zoom audio on this computer when enabled.",
+      "recorder status transcription meeting notes",
+    );
     row(
       "integrations",
       "desktop-cli",
@@ -391,7 +403,7 @@ export function settingsCatalog({
           "Node statistics",
         ],
       ],
-      ["Sound", ["Mute graph effects", "Graph effects volume", "Activity voice cues"]],
+      ["Sound", ["Mute graph effects", "Graph effects volume"]],
     ] as const) {
       for (const title of labels) {
         const id =

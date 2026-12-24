@@ -31,7 +31,8 @@ interface DiffViewerProps {
   previewPresentation?: DiffPresentation; // OTTO(structural-diff)
 }
 
-function DiffLineRow({ line }: { line: DiffLine }) {
+function DiffLineRow({ line, wrap }: { line: DiffLine; wrap: boolean }) {
+  const textStyle = wrap ? [styles.lineText, styles.wrappedText] : styles.lineText;
   const lineContainerStyle = React.useMemo(
     () => [
       styles.line,
@@ -45,12 +46,13 @@ function DiffLineRow({ line }: { line: DiffLine }) {
   const plainLineTextStyle = React.useMemo(
     () => [
       styles.lineText,
+      wrap && styles.wrappedText,
       line.type === "header" && styles.headerText,
       line.type === "add" && styles.addText,
       line.type === "remove" && styles.removeText,
       line.type === "context" && styles.contextText,
     ],
-    [line.type],
+    [line.type, wrap],
   );
 
   const prefixStyle = React.useMemo(
@@ -65,7 +67,7 @@ function DiffLineRow({ line }: { line: DiffLine }) {
   if (line.tokens) {
     return (
       <View style={lineContainerStyle}>
-        <Text style={styles.lineText}>
+        <Text style={textStyle}>
           <Text style={prefixStyle}>{diffLinePrefix(line)}</Text>
           <DiffTokens tokens={line.tokens} lineType={line.type} />
         </Text>
@@ -76,7 +78,7 @@ function DiffLineRow({ line }: { line: DiffLine }) {
   return (
     <View style={lineContainerStyle}>
       {line.segments ? (
-        <Text style={styles.lineText}>
+        <Text style={textStyle}>
           <Text style={line.type === "add" ? styles.addText : styles.removeText}>
             {line.content[0]}
           </Text>
@@ -207,8 +209,15 @@ export function DiffViewer({
     );
   }
 
+  // OTTO(structural-diff): the short Settings sample fits its card. Full reviews
+  // retain their scrollable columns and preserve unwrapped source lines.
+  const preview = previewPresentation !== undefined;
+  const cellStyle = preview ? styles.previewCell : styles.structuralCell;
   const lines = (
-    <View style={linesContainerStyle} dataSet={CODE_SURFACE_DATASET}>
+    <View
+      style={preview ? styles.previewLines : linesContainerStyle}
+      dataSet={CODE_SURFACE_DATASET}
+    >
       {structural?.rows
         ? structural.rows.map(({ row, key }) =>
             row.kind === "header" ? (
@@ -217,20 +226,24 @@ export function DiffViewer({
               </Text>
             ) : (
               <View style={styles.structuralRow} key={key}>
-                <View style={styles.structuralCell}>
-                  {row.left ? <DiffLineRow line={row.left} /> : null}
+                <View style={cellStyle}>
+                  {row.left ? <DiffLineRow line={row.left} wrap={preview} /> : null}
                 </View>
-                <View style={styles.structuralCell}>
-                  {row.right ? <DiffLineRow line={row.right} /> : null}
+                <View style={cellStyle}>
+                  {row.right ? <DiffLineRow line={row.right} wrap={preview} /> : null}
                 </View>
               </View>
             ),
           )
-        : keyedDiffLines.map(({ key, line }) => <DiffLineRow key={key} line={line} />)}
+        : keyedDiffLines.map(({ key, line }) => (
+            <DiffLineRow key={key} line={line} wrap={preview} />
+          ))}
     </View>
   );
 
-  const horizontalScroll = (
+  const horizontalScroll = preview ? (
+    lines
+  ) : (
     <ScrollView
       horizontal
       nestedScrollEnabled
@@ -260,9 +273,7 @@ export function DiffViewer({
   if (!structuralSource) return content;
   return (
     <View style={fillAvailableHeight ? styles.fillHeight : undefined}>
-      {previewPresentation === undefined ? (
-        <DiffPresentationControl value={presentation} onChange={select} />
-      ) : null}
+      {!preview ? <DiffPresentationControl value={presentation} onChange={select} /> : null}
       {structural?.reason ? <Text style={styles.structuralNotice}>{structural.reason}</Text> : null}
       {content}
     </View>
@@ -275,6 +286,12 @@ const styles = StyleSheet.create((theme) => {
   return {
     structuralRow: { flexDirection: "row" },
     structuralCell: { flex: 1, minWidth: 180 },
+    previewCell: { flex: 1, minWidth: 0 },
+    previewLines: { minWidth: 0, padding: insets.padding },
+    wrappedText: {
+      minWidth: 0,
+      ...(isWeb ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } : null),
+    },
     structuralNotice: { color: theme.colors.foregroundMuted, paddingHorizontal: theme.spacing[2] },
     verticalScroll: {},
     fillHeight: {

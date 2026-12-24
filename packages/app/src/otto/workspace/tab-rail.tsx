@@ -14,6 +14,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import Svg, { Path } from "react-native-svg";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { smallIconButtonChromeFrameSize } from "@/components/ui/icon-button-chrome";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { HEADER_INNER_HEIGHT, WORKSPACE_SECONDARY_HEADER_HEIGHT } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
@@ -56,7 +57,9 @@ export function usePaneTabOrientation({
   return { showRail, toggle };
 }
 
-export const TAB_TOGGLE_WIDTH = 36;
+// The first horizontal tab already supplies the trailing inset.
+export const TAB_EDGE_INSET = 4;
+export const TAB_TOGGLE_WIDTH = TAB_EDGE_INSET + smallIconButtonChromeFrameSize();
 export function TabOrientationToggleButton({
   vertical,
   onToggle,
@@ -69,7 +72,7 @@ export function TabOrientationToggleButton({
     ? t("workspace.tabs.orientation.switchToHorizontal")
     : t("workspace.tabs.orientation.switchToVertical");
   return (
-    <View style={s.toggle}>
+    <View style={[s.toggle, vertical && s.railToggle]}>
       <ToolbarButton label={label} testID="workspace-tab-orientation-toggle" onPress={onToggle}>
         {/* Otto 0.9's Material Symbols Tabs glyph, distinct from both split commands. */}
         <Svg
@@ -262,7 +265,8 @@ const plain = RNStyleSheet.create({
 });
 const s = StyleSheet.create((theme) => ({
   icon: { color: theme.colors.foregroundMuted },
-  toggle: { width: TAB_TOGGLE_WIDTH, alignItems: "center", justifyContent: "center" },
+  toggle: { paddingLeft: TAB_EDGE_INSET, justifyContent: "center" },
+  railToggle: { paddingRight: TAB_EDGE_INSET },
   surface: { flex: 1, minHeight: 0, backgroundColor: theme.colors.surfaceSidebar },
   header: {
     flexDirection: "row",

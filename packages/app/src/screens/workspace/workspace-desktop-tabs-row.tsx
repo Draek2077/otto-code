@@ -23,6 +23,7 @@ import { WorkspaceTabChrome } from "@/otto/workspace/tab-chrome";
 import {
   WorkspaceDesktopTabsRail,
   TabOrientationToggleButton,
+  TAB_EDGE_INSET,
   TAB_TOGGLE_WIDTH,
   TAB_RAIL_ITEM_HEIGHT,
 } from "@/otto/workspace/tab-rail";
@@ -123,7 +124,6 @@ const EXIT_FOCUS_MODE_RESERVED_WIDTH = smallIconButtonChromeFrameSize(false) + S
 // OTTO(workspace-tabs): reserve the close action's slot even before hover so it can't cover text.
 const TAB_CHIP_HORIZONTAL_PADDING = 8;
 const TAB_CHIP_GAP = 4;
-const TAB_ROW_PADDING_HORIZONTAL = 4;
 const TAB_ICON_WIDTH = 14;
 const TAB_CONTENT_GAP = 4;
 const TAB_DROP_INDICATOR_WIDTH = 4;
@@ -1150,7 +1150,7 @@ function buildWorkspaceTabLayoutMetrics(input: {
         (input.showPaneSplitActions ? PANE_SPLIT_ACTIONS_RESERVED_WIDTH : 0) +
         (input.showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0),
     ),
-    rowPaddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
+    rowPaddingHorizontal: TAB_EDGE_INSET,
     tabGap: TAB_CHIP_GAP,
     minTabWidth: TAB_MIN_WIDTH,
     maxTabWidth: TAB_MAX_WIDTH,
@@ -1882,7 +1882,8 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "flex-end",
     height: "100%",
-    paddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
+    // Each tab slot already contributes half a gap at the two ends.
+    paddingHorizontal: TAB_EDGE_INSET - TAB_CHIP_GAP / 2,
   },
   exitFocusModeSlot: {
     alignSelf: "stretch",

@@ -7,7 +7,6 @@ import {
   SettingsCard,
   SettingsSwitch,
   SettingsSelect,
-  SettingsRow,
 } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -219,10 +218,6 @@ function GraphFields({
             value={String(settings.visualizerSoundVolume)}
             options={volumes}
             onValueChange={volume}
-          />
-          <SettingsRow
-            label="Activity voice cues"
-            hint="Speech settings control spoken activity and replies independently of the graph. The Visualizer does not start another voice queue."
           />
         </SettingsCard>
       </SettingsSection>

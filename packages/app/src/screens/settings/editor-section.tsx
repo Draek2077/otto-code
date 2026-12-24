@@ -1,4 +1,3 @@
-import { DiffPresentationSettings } from "@/otto/diff/preferences"; // OTTO(structural-diff)
 import { DiffPreviewSettings } from "@/otto/diff/preview"; // OTTO(structural-diff)
 import { OttoEditorPreferences } from "@/otto/editor/settings/device";
 import { useCallback } from "react";
@@ -32,7 +31,6 @@ export function EditorSection() {
         </SettingsCard>
       </SettingsSection>
       <OttoEditorPreferences />
-      <DiffPresentationSettings />
       <DiffPreviewSettings />
     </>
   );

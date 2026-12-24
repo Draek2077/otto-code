@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useChangesPreferences } from "@/hooks/use-changes-preferences";
-import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
 import { SelectField } from "@/components/ui/select-field";
 import { useHostFeature } from "@/runtime/host-features";
 import type { DiffPresentation } from "./structural";
@@ -29,7 +28,7 @@ export function useHostDiffReview(serverId: string, surface?: string) {
   };
 }
 
-function PresentationSelect({
+export function DiffPresentationSelect({
   value,
   onChange,
   disabled,
@@ -70,29 +69,8 @@ export function DiffPresentationControl({
   onChange(value: DiffPresentation): void;
   inline?: boolean;
 }) {
-  const select = <PresentationSelect value={value} onChange={onChange} />;
+  const select = <DiffPresentationSelect value={value} onChange={onChange} />;
   return inline ? select : <View style={styles.control}>{select}</View>;
-}
-
-export function DiffPresentationSettings() {
-  const { preferences, updatePreferences, isLoading } = useChangesPreferences();
-  const set = useCallback(
-    (presentation: DiffPresentation) => void updatePreferences({ presentation }),
-    [updatePreferences],
-  );
-  return (
-    <SettingsSection title="Diffs">
-      <SettingsCard>
-        <SettingsRow label="Default diff presentation">
-          <PresentationSelect
-            value={preferences.presentation}
-            onChange={set}
-            disabled={isLoading}
-          />
-        </SettingsRow>
-      </SettingsCard>
-    </SettingsSection>
-  );
 }
 
 const styles = StyleSheet.create((theme) => ({

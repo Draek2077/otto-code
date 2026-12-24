@@ -7,7 +7,7 @@ import {
 } from "@/otto/settings/search";
 import { useInstalledPlugins } from "@/plugins/registry";
 import { OttoCodeSettings } from "@/otto/editor/settings/page"; // OTTO(editor)
-import { VisualizerAttribution } from "@/otto/visualizer/attribution"; // OTTO(visualizer)
+import { OpenSourceMentions } from "@/otto/settings/open-source-mentions"; // OTTO(settings)
 import { VisualizerSettings } from "@/otto/visualizer/bridge";
 import { ZoomRecorderSettings } from "@/otto/zoom-recorder/settings"; // OTTO(zoom-recorder)
 import { HostSettingsForm, HostSettingsLinks } from "@/otto/settings/host-settings"; // OTTO(settings)
@@ -257,7 +257,6 @@ const SIDEBAR_SECTION_ITEMS: SidebarSectionItem[] = [
     labelKey: "settings.sections.integrations",
     icon: Puzzle,
     desktopOnly: true,
-    Content: IntegrationsSection,
   },
   {
     id: "permissions",
@@ -694,7 +693,7 @@ function AboutSection({ appVersionText, nightlyBuildDetails, isDesktopApp }: Abo
           {isDesktopApp ? <DesktopAppUpdateRow /> : null}
         </SettingsCard>
       </SettingsSection>
-      <VisualizerAttribution />
+      <OpenSourceMentions />
       <View style={styles.aboutCommunity}>
         <CommunityLinks />
       </View>
@@ -2001,9 +2000,12 @@ export default function SettingsScreen({ view, onContentLayout }: SettingsScreen
       if (!item || !isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent)) return null;
       switch (view.section) {
         case "general":
+          return <GeneralSection settings={settings} handleLanguageChange={handleLanguageChange} />;
+        case "integrations":
+          // OTTO(zoom-recorder): Meetings is independent of local CLI availability.
           return (
             <>
-              <GeneralSection settings={settings} handleLanguageChange={handleLanguageChange} />
+              <IntegrationsSection />
               <ZoomRecorderSettings />
             </>
           );

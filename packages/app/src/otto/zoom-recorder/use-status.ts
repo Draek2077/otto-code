@@ -3,8 +3,8 @@ import { getDesktopHost } from "@/desktop/host";
 import { listenToDesktopEvent } from "@/desktop/electron/events";
 import type { ZoomRecorderStatus } from "./bridge";
 
-export function useZoomRecorderStatus() {
-  const bridge = getDesktopHost()?.zoomRecorder;
+export function useZoomRecorderStatus(active = true) {
+  const bridge = active ? getDesktopHost()?.zoomRecorder : undefined;
   const [status, setStatus] = useState<ZoomRecorderStatus | null>(null);
   useEffect(() => {
     if (!bridge) return;

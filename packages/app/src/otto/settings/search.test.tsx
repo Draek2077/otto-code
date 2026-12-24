@@ -31,6 +31,7 @@ const f = vi.hoisted(() => ({
   compact: false,
   native: false,
   desktop: false,
+  recorder: false,
   connected: true,
   loading: false,
   addHost: vi.fn(),
@@ -209,11 +210,15 @@ vi.mock("@/screens/settings/sidebar/sidebar-nav-section", () => ({
 vi.mock("@/screens/settings/keyboard-shortcuts-section", () => ({
   KeyboardShortcutsSection: () => null,
 }));
-vi.mock("@/otto/zoom-recorder/settings", () => ({ ZoomRecorderSettings: () => null }));
-vi.mock("@/otto/visualizer/attribution", () => ({}));
+vi.mock("@/otto/zoom-recorder/use-status", () => ({
+  useZoomRecorderStatus: (active: boolean) => ({ status: { available: active && f.recorder } }),
+}));
+vi.mock("@/otto/zoom-recorder/settings", () => ({
+  ZoomRecorderSettings: () => <SettingsRow label="Record Zoom meetings" />,
+}));
 vi.mock("@/otto/editor/settings/page", () => ({}));
 vi.mock("@/otto/editor/settings/device", () => ({ OttoEditorPreferences: () => null }));
-vi.mock("@/otto/diff/preferences", () => ({ DiffPresentationSettings: () => null }));
+vi.mock("@/otto/diff/preferences", () => ({ DiffPresentationSelect: () => null }));
 vi.mock("@/components/diff-viewer", () => ({ DiffViewer: () => null }));
 vi.mock("@/components/ui/select-field", () => ({ SelectField: () => null }));
 vi.mock("@/hooks/use-changes-preferences", () => ({
@@ -255,6 +260,7 @@ beforeEach(() => {
   f.native = false;
   f.compact = false;
   f.desktop = false;
+  f.recorder = false;
   f.connected = true;
   f.loading = false;
   f.params = { section: "general" };
@@ -449,27 +455,21 @@ it("scopes a compact plugin hit to the selected host and reveals its collapsed t
   expect(screen.queryByText("Turn detection")).toBeNull();
 });
 
-it("opens the real diff preview group only for its own row and leaves normal navigation alone", () => {
+it("routes the diff preview search to the always-visible sample in the presentation card", () => {
   const view = render(<SettingsSectionRoute />);
-  search("preview renderer");
-  fireEvent.click(results().getByText("Preview renderer"));
+  search("diff preview");
+  fireEvent.click(results().getByText("Diff preview"));
   expect(f.replace).toHaveBeenCalledWith("/settings/editor?setting=preview-diff");
   f.params = { section: "editor", setting: "app-general-general-language" };
   view.rerender(<SettingsSectionRoute />);
-  expect(
-    within(screen.getByTestId("diff-preview-toggle"))
-      .getByRole("button")
-      .getAttribute("aria-expanded"),
-  ).toBe("false");
+  const card = within(screen.getByTestId("diff-settings"));
+  expect(card.getByText("Default diff presentation")).toBeTruthy();
+  expect(card.getByText("Diff preview")).toBeTruthy();
+  expect(card.queryByTestId("diff-preview-toggle")).toBeNull();
   expect(screen.queryByTestId("settings-search-highlight")).toBeNull();
   f.params = { section: "editor", setting: "preview-diff" };
   view.rerender(<SettingsSectionRoute />);
-  expect(screen.getByTestId("settings-search-highlight").textContent).toBe("Preview renderer");
-  expect(
-    within(screen.getByTestId("diff-preview-toggle"))
-      .getByRole("button")
-      .getAttribute("aria-expanded"),
-  ).toBe("true");
+  expect(screen.getByTestId("settings-search-highlight").textContent).toBe("Diff preview");
 });
 
 it("follows Host capabilities, exact host identity and an offline change", () => {
@@ -547,6 +547,26 @@ it("explains gated settings, hides desktop-only destinations off desktop and nev
   f.desktop = true;
   view.rerender(<SettingsSectionRoute />);
   expect(results().getByText("Cookies and site data").textContent).toBe("Cookies and site data");
+});
+
+it("shows Zoom meetings only in desktop Integrations and routes supported recorder searches there", () => {
+  f.params = { section: "general" };
+  const view = render(<SettingsSectionRoute />);
+  search("zoom");
+  expect(results().queryByText("Record Zoom meetings")).toBeNull();
+  f.desktop = true;
+  view.rerender(<SettingsSectionRoute />);
+  expect(screen.queryByText("Record Zoom meetings")).toBeNull();
+  f.recorder = true;
+  view.rerender(<SettingsSectionRoute />);
+  fireEvent.click(results().getByText("Record Zoom meetings"));
+  expect(f.replace).toHaveBeenLastCalledWith(
+    "/settings/integrations?setting=desktop-zoom-recorder",
+  );
+  f.params = { section: "integrations" };
+  view.rerender(<SettingsSectionRoute />);
+  search("");
+  expect(screen.getByText("Record Zoom meetings")).toBeTruthy();
 });
 
 it("opens the add-host choice for a host category when no host is registered", () => {
@@ -821,6 +841,9 @@ it("offers a single voice destination as Otto Speech is enabled and disabled on 
   expect(screen.queryByTestId("settings-host-section-voice")).toBeNull();
   search("voice");
   expect(results().getByText("Speech")).toBeTruthy();
+  search("activity voice cues");
+  expect(results().queryByText("Activity voice cues")).toBeNull();
+  expect(results().getByText("Spoken activity cues")).toBeTruthy();
   search("local models");
   fireEvent.click(results().getByText("Provider setup and local models"));
   expect(f.replace).toHaveBeenLastCalledWith(

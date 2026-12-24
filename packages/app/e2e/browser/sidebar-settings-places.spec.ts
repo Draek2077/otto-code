@@ -163,6 +163,8 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     });
     await openSidebarSettings(page);
     await expectPhonePlaces(page);
+    const viewCard = page.getByTestId("sidebar-view-card");
+    await expect(viewCard.getByTestId("sidebar-nav-toggle-history")).toBeVisible();
     await expect(placeCard(page, "more").getByTestId(/^sidebar-nav-move-/)).toHaveCount(0);
     await qaScreenshot(page, "phone-stock-settings");
 
@@ -177,6 +179,13 @@ test.describe("Settings › Sidebar lists the places of the layout on screen", (
     await page.setViewportSize(DESKTOP);
     await openSidebarSettings(page);
     await expectPlaceCards(page, ["header", "footer"]);
+    await expect(viewCard.getByTestId("sidebar-nav-toggle-history")).toBeVisible();
+    const view = (await viewCard.boundingBox())!;
+    const header = (await placeCard(page, "header").boundingBox())!;
+    const footer = (await placeCard(page, "footer").boundingBox())!;
+    const headerGap = header.y - (view.y + view.height);
+    expect(headerGap).toBeGreaterThan(0);
+    expect(headerGap).toBeCloseTo(footer.y - (header.y + header.height), 0);
     await qaScreenshot(page, "desktop-stock-settings");
 
     // Crossing the width class switches the page with the sidebar, without a reload.

@@ -20,7 +20,9 @@ import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { visualizerEnabled } from "../visualizer/preferences";
 import { registeredHostScreens, sectionAvailable } from "./host-screens";
+import { useZoomRecorderStatus } from "../zoom-recorder/use-status";
 import {
+  ZOOM_RECORDER_SETTING,
   matchingSettings,
   settingsCatalog,
   settingDestination,
@@ -197,10 +199,18 @@ export function SettingsSearchMenu({
   const scroll = sidebarScroll.ref;
   const { getRows, serverId, autoFocus } = search;
   const connected = useHostRuntimeIsConnected(serverId ?? "");
+  const matches = useMemo(
+    () => (query.trim() ? matchingSettings(getRows(), query) : []),
+    [query, getRows],
+  );
+  // Check the local recorder only for a matching search, never just for opening Settings.
+  const { status: recorder } = useZoomRecorderStatus(
+    matches.some((item) => item.id === ZOOM_RECORDER_SETTING),
+  );
   const groups = useMemo(() => {
     const grouped = new Map<string, SettingResult[]>();
-    if (!query.trim()) return grouped;
-    for (const item of matchingSettings(getRows(), query)) {
+    for (const item of matches) {
+      if (item.id === ZOOM_RECORDER_SETTING && !recorder?.available) continue;
       let scope: string = item.scope;
       if (item.scope === "Host")
         scope = [t("settings.groups.host"), hostName].filter(Boolean).join(" · ");
@@ -211,7 +221,7 @@ export function SettingsSearchMenu({
       grouped.set(key, group);
     }
     return grouped;
-  }, [query, getRows, t, hostName]);
+  }, [matches, recorder?.available, t, hostName]);
   const change = useCallback(
     (text: string) => {
       setQuery(text);

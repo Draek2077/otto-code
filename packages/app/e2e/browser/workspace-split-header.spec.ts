@@ -109,6 +109,11 @@ test("vertical rails remember their width and each pane keeps its own tab orient
     await expect(mainRail).toBeHidden();
     await expect(selected).toHaveAttribute("data-testid", tabId!);
     await expectPanelJoin(row, selected, false);
+    const rowBox = (await row.boundingBox())!;
+    const toggleBox = (await toggle.boundingBox())!;
+    const firstTab = (await selected.boundingBox())!;
+    expect(toggleBox.x - rowBox.x).toBe(4);
+    expect(firstTab.x - (toggleBox.x + toggleBox.width)).toBe(4);
     await expect(otherRail).toBeVisible();
     const divider = other.getByTestId("workspace-tabs-rail-splitter");
     await expect(divider).toBeVisible();
