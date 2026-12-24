@@ -431,6 +431,11 @@ const longGroupedDetail = {
 
 function provideLongReadDetail(item: Record<string, unknown> | undefined) {
   if (item?.type === "tool_call" && item.name === "read") item.detail = longGroupedDetail;
+  // OTTO(chat): keep the closed turn scrollable even when the runner's fonts
+  // fit the entire mock response on screen. Leave the disclosure at the top.
+  if (item?.type === "assistant_message" && String(item.text).includes("end of synthetic stream")) {
+    item.text += Array.from({ length: 24 }, (_, i) => `\n- Reviewed section ${i + 1}`).join("");
+  }
 }
 
 function provideLongReasoningDetail(item: Record<string, unknown> | undefined) {
@@ -540,8 +545,8 @@ for (const display of ["collapseToolCalls", "collapseTurns"] as const) {
       // A fresh mount of a finished conversation starts with its disclosures closed.
       await page.reload();
       await expectComposerVisible(page);
-      // OTTO(chat): the composer can mount before restored history. A wheel
-      // event sent to an empty timeline cannot leave follow mode.
+      // OTTO(chat): wait for the complete restored reply before leaving follow mode.
+      await expect(page.getByText("Reviewed section 24", { exact: true })).toBeVisible();
       await waitForScrollableChat(page, { minScrollableDistance: 1 });
       await scrollChatAwayFromBottom(page, { deltaY: -10_000, minDistanceFromBottom: 1 });
       const group = page.getByTestId("tool-call-group").first();
