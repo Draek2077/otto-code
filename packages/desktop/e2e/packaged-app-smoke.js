@@ -1430,7 +1430,8 @@ async function smokePackagedDesktopApp({
     console.log("Packaged desktop smoke: renderer-started desktop daemon reported running");
     await assertBuiltinPluginsStarted(listen);
     console.log("Packaged desktop smoke: every built-in plugin started");
-    await smokeArtifactPreview({ page, listen, daemonHome, cdpPort }); // OTTO(artifacts): no provider/model launches.
+    // OTTO(artifacts): verify the fixture against the renderer's own daemon.
+    await smokeArtifactPreview({ page, listen, daemonHome, cdpPort, serverId: status.serverId });
     await smokeCliShim({ appPath, env });
     await smokeCliTerminal({ appPath, env });
     if (expectedSandbox !== undefined) {

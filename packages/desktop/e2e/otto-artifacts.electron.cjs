@@ -9,27 +9,25 @@ const {
   waitForArtifactObservation,
 } = require("./otto-artifact-frame.cjs");
 
-// OTTO(artifacts): the daemon starting a built-in doesn't grant it client execution.
-// Review only Artifacts on this smoke's disposable host, through the normal UI.
-async function openArtifactLibrary(page, serverId) {
-  // First-run setup is decided once per launch. Reopen with the fixture project
-  // present so setup and the host's plugin review don't cover one another.
+// OTTO(artifacts): reopen with the fixture project present to skip first-run setup.
+// The packaged client must expose Artifacts without an extension approval.
+async function openArtifactLibrary(page) {
   await page.reload();
-  const review = page.getByTestId("plugin-execution-approval-batch");
-  const host = await review.getByTestId("plugin-execution-approval-host").innerText();
-  assert.ok(host.includes(serverId), "Plugin review must belong to the packaged daemon");
-  const artifacts = review.getByTestId("plugin-execution-approval-toggle-otto-artifacts");
-  assert.equal(await artifacts.getAttribute("aria-checked"), "false");
+  const artifacts = page.getByTestId("plugin-sidebar-otto-artifacts-artifacts");
+  await artifacts.waitFor({ state: "visible" });
+  assert.equal(
+    await page.getByTestId("plugin-execution-approval").count(),
+    0,
+    "Bundled Otto features must open without a permission prompt",
+  );
   await artifacts.click();
-  await page.getByTestId("plugin-execution-approval-allow-selected").click();
-  await page.getByTestId("plugin-sidebar-otto-artifacts-artifacts").click();
   return page.getByTestId("otto-artifacts-page").filter({ visible: true });
 }
 
 /** Observe the packaged renderer and its normally started daemon. No app-only
  * test branch, synthetic renderer, model launch, or provider credentials.
  */
-async function smokeArtifactPreview({ page, listen, daemonHome, cdpPort }) {
+async function smokeArtifactPreview({ page, listen, daemonHome, cdpPort, serverId }) {
   const { DaemonClient } = await import("@getpaseo/client/internal/daemon-client");
   const client = new DaemonClient({
     url: `ws://${listen}/ws`,
@@ -84,9 +82,12 @@ async function smokeArtifactPreview({ page, listen, daemonHome, cdpPort }) {
     );
     const rootUrl = page.url();
     const pageCount = page.context().pages().length;
-    const serverId = client.getLastServerInfoMessage()?.serverId;
-    assert.ok(serverId, "Packaged daemon did not report its identity");
-    const surface = await openArtifactLibrary(page, serverId);
+    assert.equal(
+      client.getLastServerInfoMessage()?.serverId,
+      serverId,
+      "Artifact fixture must belong to the renderer's packaged daemon",
+    );
+    const surface = await openArtifactLibrary(page);
     await surface
       .getByTestId(`artifact-card-${id}`)
       .getByRole("button", { name: `Open artifact ${name}`, exact: true })

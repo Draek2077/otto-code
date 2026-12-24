@@ -24,7 +24,7 @@ const SETTINGS_DESTINATIONS = [
   "Agents",
   "Usage",
   "Terminals",
-  "Plugins",
+  "Extensions",
   "Devices",
   "Daemon",
 ];
