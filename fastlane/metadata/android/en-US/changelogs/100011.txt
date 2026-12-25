@@ -1,0 +1,9 @@
+You can leave History through the sidebar again. Project shortcuts open where you were working.
+
+Upgrading from 0.9? Back up your Otto home and projects first. Quit Otto 0.9 before opening 0.10. Otto imports the workspace list once. Later changes to that list in 0.9 won’t sync to 0.10.
+
+Fixed
+- Keep the docked sidebar visible while browsing History
+- Reopen the phone menu from History to return to a workspace
+
+Full notes: https://otto-code.me/changelog
