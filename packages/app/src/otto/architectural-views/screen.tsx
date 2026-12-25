@@ -152,8 +152,11 @@ export function ArchitecturalViewsWorkspace(props: PluginWorkspacePanelProps) {
   const visible = useAppVisible(),
     retained = useRetainedPanelActive(),
     active = visible && retained;
-  useSyncExternalStore(viewNavigationIntents.subscribe, viewNavigationIntents.getSnapshot);
-  const destination = viewNavigationIntents.get(props.host.id, props.workspaceId);
+  // Subscribe to the destination itself. A separate lookup keyed by the same host and
+  // workspace can be memoized by React Compiler while this tab stays mounted.
+  const destination = useSyncExternalStore(viewNavigationIntents.subscribe, () =>
+    viewNavigationIntents.get(props.host.id, props.workspaceId),
+  );
   const scope = useMemo<ViewScope>(
     () => ({ hostId: props.host.id, target: { kind: "workspace", id: props.workspaceId } }),
     [props.host.id, props.workspaceId],

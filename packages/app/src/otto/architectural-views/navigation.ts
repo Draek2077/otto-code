@@ -16,12 +16,10 @@ export interface ViewDestination {
 class ViewNavigationIntents {
   private readonly entries = new Map<string, ViewDestination>();
   private readonly listeners = new Set<() => void>();
-  private version = 0;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
-  getSnapshot = () => this.version;
   get(hostId: string, workspaceId: string) {
     return this.entries.get(JSON.stringify([hostId, workspaceId]));
   }
@@ -30,7 +28,6 @@ class ViewNavigationIntents {
     if (!this.entries.has(key) && this.entries.size >= 256)
       this.entries.delete(this.entries.keys().next().value!);
     this.entries.set(key, target);
-    this.version++;
     for (const listener of this.listeners) listener();
   }
 }

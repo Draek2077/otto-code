@@ -494,6 +494,13 @@ for (const compact of [false, true])
           expectedRevision: view.revision,
         });
         expect(content.parts).toBeGreaterThan(0);
+        // A second request must change the reader even when the same workspace tab stays mounted.
+        if (diagramType === "sequence") {
+          await call(rpc.showView, { scope, identity: id, workspaceId: workspace.workspaceId });
+          await expect(
+            page.getByText(/^Published · (Repository|Host) · sequence$/).filter({ visible: true }),
+          ).toBeVisible();
+        }
       }
       await proveRetainedDraft({ page, workspace, api, scope, origin: identity.origin, route });
     } catch (error) {
