@@ -144,9 +144,6 @@ jobs:
       contents: write
       packages: read
     runs-on: ${{ matrix.runner }}
-    # OTTO(release): electron-builder needs actool 26 for the app icon on both Macs.
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -203,6 +200,8 @@ jobs:
         run: |
           set -euo pipefail
           build_args=(-- --publish never --mac --${{ matrix.electron_arch }})
+          # OTTO(release): also select Otto's icon when rebuilding older tags.
+          build_args+=("-c.mac.icon=assets/icon.icns")
           build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
           build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
           npm run build:desktop "${build_args[@]}"
@@ -270,9 +269,6 @@ jobs:
       contents: write
       packages: read
     runs-on: ${{ matrix.runner }}
-    # OTTO(release): unsigned builds compile the same icon as signed builds.
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -324,6 +320,8 @@ jobs:
         run: |
           set -euo pipefail
           build_args=(-- --publish never --mac --${{ matrix.electron_arch }})
+          # OTTO(release): also select Otto's icon when rebuilding older tags.
+          build_args+=("-c.mac.icon=assets/icon.icns")
           build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
           build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
           build_args+=('-c.mac.artifactName=Otto-${version}-${arch}-unsigned.${ext}')

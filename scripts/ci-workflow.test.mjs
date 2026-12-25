@@ -52,14 +52,19 @@ test("Otto fixture declarations and bounded Brain runtime tests stay in CI", () 
 });
 
 // OTTO(release): these are the fork's required build outcomes on the clean base.
-test("both macOS release jobs select Xcode 26 for icon compilation", () => {
+test("local and tagged macOS builds use the generated Otto icon", () => {
+  const config = readFileSync(
+    new URL("packages/desktop/electron-builder.yml", repoRoot),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  for (const section of ["mac", "dmg"]) {
+    const block = config.split(`\n${section}:\n`)[1].split(/\n\S/)[0];
+    assert.match(block, /^  icon: assets\/icon\.icns$/m);
+  }
   const source = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
   const jobs = jobBlocks(source);
   for (const job of ["publish-macos", "build-macos-unsigned"]) {
-    assert.match(
-      jobs.get(job).join("\n"),
-      /DEVELOPER_DIR: \/Applications\/Xcode_26\.\d+\.app\/Contents\/Developer/,
-    );
+    assert.match(jobs.get(job).join("\n"), /-c\.mac\.icon=assets\/icon\.icns/);
   }
 });
 
