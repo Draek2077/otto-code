@@ -3,6 +3,7 @@ import { ScrollView, Text, View } from "react-native";
 import type { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFetchQuery } from "@/data/query";
+import { screenProjectId } from "../sidebar/screen-context";
 import {
   usePaseo,
   useRpc,
@@ -478,16 +479,18 @@ export function ProjectKnowledgeWorkspace(props: PluginWorkspacePanelProps) {
 
 function ProjectPicker({
   hostId,
+  initialProjectId = "",
   settingsOnly = false,
 }: {
   hostId: string;
+  initialProjectId?: string;
   settingsOnly?: boolean;
 }) {
   const paseo = usePaseo();
   const retained = useRetainedPanelActive();
   const visible = useAppVisible();
   const active = retained && visible;
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(initialProjectId);
   const projects = useFetchQuery({
     dataShape: "value",
     staleTimeMs: 1000,
@@ -565,7 +568,14 @@ function ProjectPicker({
   );
 }
 export function ProjectKnowledgeScreen(props: PluginScreenProps) {
-  return <ProjectPicker key={props.host.id} hostId={props.host.id} />;
+  const projectId = screenProjectId(props);
+  return (
+    <ProjectPicker
+      key={JSON.stringify([props.host.id, projectId])}
+      hostId={props.host.id}
+      initialProjectId={projectId}
+    />
+  );
 }
 export function ProjectKnowledgeSettings(props: PluginSurfaceProps) {
   return <ProjectPicker key={props.host.id} hostId={props.host.id} settingsOnly />;

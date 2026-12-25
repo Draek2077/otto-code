@@ -1,5 +1,5 @@
 import { expectAppRoute } from "../support/helpers/route-assertions";
-import { buildSessionsRoute } from "../../src/utils/host-routes";
+import { buildHostWorkspaceRoute, buildSessionsRoute } from "../../src/utils/host-routes";
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "../support/fixtures";
@@ -7,6 +7,9 @@ import { gotoAppShell } from "../support/helpers/app";
 import { createMockIdleAgent } from "../support/helpers/archive-tab";
 import { openCommandCenter } from "../support/helpers/command-center";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";
+import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { chooseFromPhoneMore } from "../support/helpers/phone-sidebar";
+import { getServerId } from "../support/helpers/server-id";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { seedWorkspace } from "../support/helpers/seed-client";
 
@@ -26,6 +29,52 @@ async function confirmArchive(page: Page, action: "dismiss" | "accept") {
 
 test.describe("Otto History restoration", () => {
   test.describe.configure({ timeout: 180_000 });
+
+  test("History keeps the docked sidebar usable for returning to a workspace", async ({ page }) => {
+    const workspace = await seedMockAgentWorkspace({
+      repoPrefix: "otto-history-navigation-",
+      title: "History navigation",
+    });
+    try {
+      await openAgentRoute(page, workspace);
+      const serverId = getServerId();
+      const row = page.getByTestId(`sidebar-workspace-row-${serverId}:${workspace.workspaceId}`);
+      await expect(row).toBeInViewport();
+      await openSessions(page);
+      await expect(row).toBeInViewport();
+      await page.getByTestId("sessions-archive-archived").click();
+      const toggle = page.getByTestId("menu-button").filter({ visible: true });
+      await toggle.click();
+      await expect(row).not.toBeInViewport();
+      await toggle.click();
+      await row.click();
+      await expectAppRoute(page, buildHostWorkspaceRoute(serverId, workspace.workspaceId));
+    } finally {
+      await workspace.cleanup();
+    }
+  });
+
+  test("History leaves the compact menu available to reopen the workspace", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const workspace = await seedMockAgentWorkspace({
+      repoPrefix: "otto-compact-history-",
+      title: "Compact History",
+    });
+    try {
+      await openAgentRoute(page, workspace);
+      const menu = page.getByRole("button", { name: "Open menu", exact: true });
+      await menu.click();
+      await chooseFromPhoneMore(page, "History");
+      await expectAppRoute(page, buildSessionsRoute());
+      await page.getByTestId("sessions-archive-archived").click();
+      await menu.click();
+      const serverId = getServerId();
+      await page.getByTestId(`sidebar-workspace-row-${serverId}:${workspace.workspaceId}`).click();
+      await expectAppRoute(page, buildHostWorkspaceRoute(serverId, workspace.workspaceId));
+    } finally {
+      await workspace.cleanup();
+    }
+  });
 
   test("search finds a message across chats and opens its timeline", async ({ page }) => {
     const workspace = await seedWorkspace({ repoPrefix: "otto-global-chat-search-" });

@@ -13,8 +13,8 @@ import { resolvePluginPanelOpenLocation } from "./workspace-panels/locations";
 import { buildPluginPanelTarget } from "./workspace-panels/resolution";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
-// OTTO(kanban): bind workspace commands through the owning app's canonical workspace state.
-import { kanbanProjectContext } from "@/otto/kanban/navigation-context";
+// OTTO(sidebar-shortcuts): bind workspace commands to their own workspace.
+import { ottoScreenContext } from "@/otto/sidebar/screen-context";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
 
 export interface PluginPanelOpenPayload {
@@ -142,11 +142,11 @@ export function createPluginWorkspaceActionContext(input: {
     openScreen(target) {
       const parsed = parsePluginOpenScreenInput(plugin, target);
       capabilities.openScreen(
-        kanbanProjectContext(plugin, parsed, {
+        ottoScreenContext(plugin, parsed, {
           active: { serverId: plugin.serverId, workspaceId: workspace.id },
           last: null,
-          projectForWorkspace: (serverId, id) =>
-            serverId === plugin.serverId && id === workspace.id ? workspace.projectId : null,
+          lookupWorkspace: (serverId, id) =>
+            serverId === plugin.serverId && id === workspace.id ? workspace : null,
         }),
       );
     },

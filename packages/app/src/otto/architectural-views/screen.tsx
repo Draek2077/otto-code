@@ -13,6 +13,7 @@ import {
   type ViewScope,
 } from "@getpaseo/plugin/otto/architectural-views";
 import { useFetchQuery } from "@/data/query";
+import { screenProjectId } from "../sidebar/screen-context";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { Alert } from "@/components/ui/alert";
@@ -67,9 +68,7 @@ export function ArchitecturalViewsScreen(props: PluginScreenProps) {
     retained = useRetainedPanelActive(),
     active = visible && retained && props.active === true;
   const paseo = usePaseo();
-  const [projectId, setProjectId] = useState(
-    props.params.projectHostId === props.host.id ? (props.params.projectId ?? "") : "",
-  );
+  const [projectId, setProjectId] = useState(screenProjectId(props));
   const projects = useFetchQuery({
     dataShape: "value",
     staleTimeMs: 2000,

@@ -14,6 +14,7 @@ import type {
   PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { screenProjectId } from "../sidebar/screen-context";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   listArtifacts,
@@ -607,16 +608,18 @@ function LibraryLayout(props: LibraryLayoutProps) {
 
 function ProjectDirectory({
   hostId,
+  initialProjectId = "",
   active,
   settings = false,
   navigation,
 }: {
   hostId: string;
+  initialProjectId?: string;
   active: boolean;
   settings?: boolean;
   navigation: Navigation;
 }) {
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(initialProjectId);
   const projects = useArtifactProjects(hostId, active);
   const options = useMemo(
     () => [
@@ -687,9 +690,11 @@ export function ArtifactsScreen(props: PluginScreenProps) {
         active={retained && visible && props.active === true}
       />
     );
+  const projectId = screenProjectId(props);
   return (
     <ProjectDirectory
-      key={props.host.id}
+      key={JSON.stringify([props.host.id, projectId])}
+      initialProjectId={projectId}
       hostId={props.host.id}
       active={retained && visible && props.active === true}
       navigation={props.navigation}

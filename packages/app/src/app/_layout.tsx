@@ -912,6 +912,7 @@ function AppShell() {
     storeReady &&
     (pathname === "/new" ||
       pathname === "/schedules" ||
+      pathname === "/sessions" || // OTTO(history): keep navigation and shortcuts available.
       isCompactSettingsRoute ||
       routeHasKnownHost);
   return (

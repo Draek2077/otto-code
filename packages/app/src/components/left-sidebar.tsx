@@ -635,9 +635,9 @@ function DesktopSidebarTopChrome({
   const newWorkspaceKeys = useShortcutKeys(builtinSidebarNavShortcutAction("new-workspace"));
   const showHistory = useHistoryShortcutVisible();
   const openHistory = useCallback(() => {
-    closeSidebar();
+    if (!isDocked) closeSidebar();
     router.push(buildSessionsRoute());
-  }, [closeSidebar]);
+  }, [closeSidebar, isDocked]);
   const handleSearch = useCallback(() => {
     setCommandCenterOpen(true);
   }, [setCommandCenterOpen]);

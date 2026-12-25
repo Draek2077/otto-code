@@ -44,9 +44,9 @@ import {
 } from "./frame";
 import { LegacyPluginSidebarRow } from "./legacy";
 import { resolvePluginPlatform } from "../platform";
-// OTTO(kanban): reuse active/last workspace context without a second navigation store.
+// OTTO(sidebar-shortcuts): capture the workspace before leaving its route.
 import { parsePluginOpenScreenInput } from "../surface-contribution";
-import { withKanbanProjectContext } from "@/otto/kanban/navigation-owner";
+import { withOttoScreenContext } from "@/otto/sidebar/screen-navigation";
 
 export { SidebarRow, SidebarSeparator } from "./kit";
 
@@ -233,11 +233,7 @@ function SidebarItemContent({
     (screen: PluginOpenScreenInput) => {
       openPluginScreen({
         plugin,
-        screen: withKanbanProjectContext(
-          plugin,
-          parsePluginOpenScreenInput(plugin, screen),
-          pathname,
-        ),
+        screen: withOttoScreenContext(plugin, parsePluginOpenScreenInput(plugin, screen), pathname),
         beforeNavigate() {
           showPopover(null);
           onBeforeNavigate?.();

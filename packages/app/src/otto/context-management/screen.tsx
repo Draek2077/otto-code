@@ -406,7 +406,11 @@ export function ContextManagementScreen(props: PluginScreenProps) {
   const retained = useRetainedPanelActive();
   const visible = useAppVisible();
   const active = retained && visible;
-  const [selected, setSelected] = useState(props.params.workspaceId ?? "");
+  const [selected, setSelected] = useState(
+    !props.params.projectHostId || props.params.projectHostId === props.host.id
+      ? (props.params.workspaceId ?? "")
+      : "",
+  );
   const workspaces = useFetchQuery({
     dataShape: "list",
     staleTimeMs: 1000,
