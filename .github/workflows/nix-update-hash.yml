@@ -52,7 +52,8 @@ jobs:
           version=$(node scripts/set-release-version.mjs --mode "$MODE" --print)
           npm pkg set "version=$version"
           node scripts/sync-workspace-versions.mjs
-          npm install --package-lock-only --ignore-scripts --workspaces --include-workspace-root --no-audit --no-fund
+          # Match the release workstation. Newer npm versions can prune unrelated lockfile entries.
+          npm exec --yes --package=npm@11.13.0 -- npm install --package-lock-only --ignore-scripts --workspaces --include-workspace-root --no-audit --no-fund
       - name: Report the Nix hash and matching lockfile digest
         run: |
           ./scripts/update-nix.sh

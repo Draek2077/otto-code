@@ -30,6 +30,8 @@ Run `gh workflow run nix-update-hash.yml --repo Draek2077/otto-code --ref main -
 for a minor release. Use `patch` or `major` for the corresponding bump, or `current`
 to check the pushed commit. The manual job has read-only access. It prints the
 version, the SHA-256 digest of the lockfile and the Nix hash in the final step.
+The version preview uses npm 11.13.0. Use that version locally too, since npm
+versions can produce different lockfiles from the same manifests.
 
 When preparing a release with a previewed hash, run `npm run release:check` first.
 Set `npm_config_git_tag_version=false` for just the requested `npm run version:all:minor`

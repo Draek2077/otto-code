@@ -32,8 +32,8 @@ import {
 } from "@/screens/workspace/workspace-tab-presentation";
 import type { WorkspaceRef } from "@/workspace/ref";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
+import { collectAllPanesIncludingHidden } from "@/stores/workspace-layout-actions";
 import {
-  collectAllPanes,
   createWorkspaceLayoutWithExplorerSidebar,
   type WorkspaceLayout,
   type SplitPane,
@@ -225,10 +225,15 @@ export function WorkspaceTabDragScope({
     return suspendBrowserSurfacePointerEvents();
   }, [isDraggingTab]);
 
-  const panesById = useMemo(
-    () => new Map(collectAllPanes((layout ?? EMPTY_LAYOUT).root).map((pane) => [pane.id, pane])),
-    [layout],
-  );
+  const panesById = useMemo(() => {
+    // OTTO(sidebars): compact and floating Explorers render tabs while the dock stays hidden.
+    const panes = collectAllPanesIncludingHidden((layout ?? EMPTY_LAYOUT).root);
+    return new Map(
+      panes
+        .filter((pane) => !pane.hidden || pane.id === explorerSidebarPaneId)
+        .map((pane) => [pane.id, pane]),
+    );
+  }, [layout, explorerSidebarPaneId]);
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const data = asWorkspaceTabDragData(event.active.data.current);
     if (!data) {
