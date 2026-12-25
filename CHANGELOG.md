@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.10.0 - 2026-12-24
+
+Otto 0.10 brings the Paseo 0.22.1 workspace to Otto. You can organize chats in split panes, connect your phone through Paseo’s hosted relay and configure built-in Otto features directly in Settings.
+
+> **Before upgrading**, back up your Otto home and projects. Quit Otto 0.9 before opening 0.10. Otto imports your workspace list once. Later changes to that list in 0.9 won’t sync to 0.10.
+
+### Added
+
+- Browse optional extensions separately from the features built into Otto
+- Open workspaces without first creating a project
+- Choose Claude Opus 5.6 or Sonnet 5.6 in Claude Code
+- Connect through Paseo’s hosted relay without running a relay server
+
+### Improved
+
+- Drag tabs into split panes across browser and Visualizer views
+- Choose horizontal or vertical tabs in Appearance
+- Keep workspace tools in the sidebar with edge access when the sidebar is hidden
+- Resize the project browser while reading Knowledge or reviewing architecture
+- Configure speech directly in Agents settings
+- Edit voice cues for each agent profile
+- Preview the selected diff style directly in Editor settings
+- See provider usage limits more clearly with color-coded bars
+- Find earlier conversations across hosts from the command center
+- Review the affected hosts and storage before clearing archived chats
+
+### Fixed
+
+- Keep unsent drafts during upgrades from 0.9
+- Restore saved agent profiles when reopening older chats
+- Keep Brain logs readable while a model starts
+- Keep calibration results visible without reporting an external profile change
+- Give large local models time to load before reporting a timeout
+- Stop Brain when the Otto session that started it quits
+- Play speech previews on Android
+- Keep connector controls visible on small screens
+
 ## 0.9.35 - 2026-10-20
 
 ### Added
