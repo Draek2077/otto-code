@@ -1,0 +1,5 @@
+Otto 0.10 brings the Paseo 0.22.1 workspace to Otto. You can organize chats in split panes, connect your phone through Paseo’s hosted relay and configure built-in Otto features directly in Settings.
+
+Before upgrading, back up your Otto home and projects. Quit Otto 0.9 before opening 0.10. Otto imports your workspace list once. Later changes to that list in 0.9 won’t sync to 0.10.
+
+Full notes: https://otto-code.me/changelog

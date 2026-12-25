@@ -1,6 +1,6 @@
 {
   "name": "@getpaseo/plugin",
-  "version": "0.9.35",
+  "version": "0.10.0",
   "description": "Paseo plugin SDK package",
   "license": "Apache-2.0",
   "repository": {
@@ -305,13 +305,13 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "1.4.0",
-    "@getpaseo/brain": "0.9.35",
+    "@getpaseo/brain": "0.10.0",
     "i18next": "26.3.0",
     "use-sync-external-store": "1.6.0"
   },
   "devDependencies": {
-    "@getpaseo/client": "0.9.35",
-    "@getpaseo/protocol": "0.9.35",
+    "@getpaseo/client": "0.10.0",
+    "@getpaseo/protocol": "0.10.0",
     "@tanstack/react-query": "5.90.21",
     "@types/node": "20.19.37",
     "@types/react": "19.2.14",
@@ -322,8 +322,8 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@getpaseo/client": "0.9.35",
-    "@getpaseo/protocol": "0.9.35",
+    "@getpaseo/client": "0.10.0",
+    "@getpaseo/protocol": "0.10.0",
     "react": ">=19.1.0 <20",
     "react-native": ">=0.81.5",
     "zod": "4.6.7"

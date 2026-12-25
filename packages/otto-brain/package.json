@@ -1,6 +1,6 @@
 {
   "name": "@getpaseo/brain",
-  "version": "0.9.35",
+  "version": "0.10.0",
   "description": "Otto Brain standalone runtime and host",
   "license": "AGPL-3.0-or-later",
   "repository": {
