@@ -1120,6 +1120,9 @@ async function openCompactUsageWithClock(page: Page, now: Date) {
   await page.clock.install({ time: now });
   await gotoAppShell(page);
   await openCompactSidebar(page);
+  // The clock can advance between frames while the drawer slides in and the usage row loads.
+  await expect(usageItem(page)).toBeInViewport({ ratio: 1 });
+  await expect(usageItem(page)).not.toHaveAttribute("aria-busy", "true");
   await openUsageFromItem(page);
 }
 
