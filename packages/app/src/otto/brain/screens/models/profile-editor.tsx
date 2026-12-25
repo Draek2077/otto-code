@@ -96,7 +96,7 @@ function profileEditorMetadata(metadata: BrainProfileRead | null) {
   return {
     fields: metadata?.fields ?? EMPTY_FIELDS,
     warnings: metadata?.warnings ?? EMPTY_WARNINGS,
-    calibration: metadata?.calibration?.state ?? null,
+    calibration: metadata?.calibration ?? null,
     hostingProfiles: metadata?.hostingProfiles ?? EMPTY_HOSTING_PROFILES,
     familyHostingProfileId: metadata?.familyHostingProfileId ?? null,
     revision: metadata?.revision ?? null,
@@ -488,17 +488,19 @@ function BudgetPanel({
   error,
 }: {
   budget: BrainBudget | null;
-  calibration: string | null;
+  calibration: BrainProfileRead["calibration"];
   pending: boolean;
   error: string | null;
 }) {
   const styles = useStyles();
+  const measurement = calibrationLabel(calibration?.state, calibration?.measuredAt);
   if (pending || error) {
     return (
       <View style={styles.budget}>
         <Text style={styles.budgetVerdictNeutral}>
           {error ? `VRAM budget unavailable: ${error}` : "Checking VRAM budget…"}
         </Text>
+        {calibration?.measuredAt ? <Text style={styles.budgetSource}>{measurement}</Text> : null}
       </View>
     );
   }
@@ -508,10 +510,11 @@ function BudgetPanel({
         <Text style={styles.budgetVerdictNeutral}>
           No GPU detected, so there is no VRAM budget to check.
         </Text>
+        {calibration?.measuredAt ? <Text style={styles.budgetSource}>{measurement}</Text> : null}
       </View>
     );
   }
-  return <MeasuredBudgetPanel budget={budget} calibration={calibration} />;
+  return <MeasuredBudgetPanel budget={budget} calibration={measurement} />;
 }
 
 function MeasuredBudgetPanel({
@@ -519,7 +522,7 @@ function MeasuredBudgetPanel({
   calibration,
 }: {
   budget: BrainBudget;
-  calibration: string | null;
+  calibration: string;
 }) {
   const styles = useStyles();
 
@@ -570,7 +573,7 @@ function MeasuredBudgetPanel({
           keep a full cache on some layers, so an estimate usually means MORE
           context is available than this says, not less. */}
       <Text style={styles.budgetSource}>
-        {`KV ${Math.round(budget.kvBytesPerToken)} bytes/token · ${calibrationLabel(calibration)}`}
+        {`KV ${Math.round(budget.kvBytesPerToken)} bytes/token · ${calibration}`}
       </Text>
     </View>
   );
@@ -709,7 +712,7 @@ function ProfileSaveNotice({
       {externalChange ? (
         <Alert
           variant="info"
-          description="The saved profile may have changed. Reload it to review the host's current settings; the local draft has been kept."
+          description="The saved profile may have changed. Reload it to review the host's current settings. Your local draft has been kept."
         />
       ) : null}
       {saveBlocked || externalChange || unavailable ? (
@@ -729,12 +732,8 @@ interface BrainProfileEditorProps {
   components?: BrainInventoryModel["components"];
   /** False when the brain has not opted into remote configuration. */
   canWrite: boolean;
-  /**
-   * Bumped when a calibration or another external operation changes the saved
-   * profile. Offer an explicit reload without replacing the current draft or
-   * the revision it was based on.
-   */
-  reloadToken?: number;
+  /** Refresh measurements once per completed calibration, including repeat runs. */
+  calibrationToken?: number;
   onSaved: () => void;
   /** Whether the just-saved edit is sitting on the loaded model, unapplied. */
   onRequiresRestartChange: (requiresRestart: boolean) => void;
@@ -752,7 +751,7 @@ function useProfileEditor({
   family,
   components,
   canWrite,
-  reloadToken = 0,
+  calibrationToken = 0,
   onSaved,
   onRequiresRestartChange,
   onCalibrationRequiredChange,
@@ -824,12 +823,12 @@ function useProfileEditor({
     if (active) return controller.activate();
   }, [active, controller]);
 
-  const observedReloadToken = useRef(reloadToken);
+  const observedCalibration = useRef(calibrationToken);
   useEffect(() => {
-    if (observedReloadToken.current === reloadToken) return;
-    observedReloadToken.current = reloadToken;
-    controller.noteExternalChange();
-  }, [controller, reloadToken]);
+    if (!active || loading || saving || observedCalibration.current === calibrationToken) return;
+    observedCalibration.current = calibrationToken;
+    void controller.refreshCalibration();
+  }, [controller, calibrationToken, active, loading, saving]);
 
   const reloadProfile = useCallback(() => {
     void controller.reload(

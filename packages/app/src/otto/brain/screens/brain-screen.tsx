@@ -63,6 +63,7 @@ function BrainHostPanel({
     isConnected,
     status: statusQuery.data ?? null,
     statusError: statusQuery.error,
+    viewingLogs: tab === "logs",
   });
   const tabBrainAvailability: BrainAvailabilityMessage | null =
     tab === "overview" ? null : brainAvailability;

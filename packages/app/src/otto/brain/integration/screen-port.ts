@@ -167,7 +167,10 @@ export class BrainScreenFacade implements BrainScreenPort {
         {
           lines: state.feed?.logs.map((line) => line.line) ?? [],
           total: state.feed?.nextLogIndex ?? 0,
-          state: status.state ?? "stopped",
+          state:
+            state.feed?.status && state.feed.connection !== "connected"
+              ? "reconnecting"
+              : (status.state ?? "stopped"),
         },
         async () => {},
       ),

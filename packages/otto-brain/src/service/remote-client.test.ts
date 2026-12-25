@@ -4,7 +4,7 @@ import { X509Certificate } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod/v3";
 import { fixtureRoot } from "../../test-fixtures.js";
 import { BrainConfigSchema } from "../config/schema.js";
@@ -71,6 +71,36 @@ async function httpFixture(handler: http.RequestListener) {
   });
   return remoteBrainClient(options(address.port));
 }
+
+it("waits through model readiness only for load and reload, keeping ordinary requests short", async () => {
+  const client = await httpFixture((_request, response) => response.end('{"ok":true}'));
+  const deadline = vi.spyOn(AbortSignal, "timeout");
+  try {
+    await client.request("/__host/model/load?id=owner%2Fmodel", {});
+    expect(deadline).toHaveBeenLastCalledWith(315_000);
+    await client.request("/__host/status");
+    expect(deadline).toHaveBeenLastCalledWith(5_000);
+    await client.request("/__host/model/profile?id=load");
+    expect(deadline).toHaveBeenLastCalledWith(5_000);
+    await client.request("/__host/models/discover?root=fixture");
+    expect(deadline).toHaveBeenLastCalledWith(30_000);
+  } finally {
+    deadline.mockRestore();
+  }
+});
+
+it("cancels an in-flight model load on caller abort without resending it", async () => {
+  const caller = new AbortController();
+  let requests = 0;
+  const client = await httpFixture(() => {
+    requests++;
+    caller.abort();
+  });
+  await expect(
+    client.request("/__host/model/load?id=fixture", {}, caller.signal),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(requests).toBe(1);
+});
 
 it.each([
   { host: "https://owner.invalid/path" },

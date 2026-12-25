@@ -16,6 +16,7 @@ import { RegionSlot } from "@/shell-layout/region-slot";
 import type { ShellIntent } from "@/shell-layout/types";
 import { AddHostProvider, AddHostFlowHost } from "@/hosts/add-host";
 import { HostRefusalSheetHost } from "@/hosts/host-refusal-sheet";
+import { useSidebarPeek } from "@/otto/sidebar/peek"; // OTTO(sidebars)
 import { useActiveWorkspaceExplorerIntent } from "@/shell-layout/use-active-workspace-explorer-intent";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { ReportFooterIconWidth } from "@/otto/sidebar/footer-width"; // OTTO(brain-ui)
@@ -520,6 +521,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   const sidebarChrome = (
     <SidebarChrome
       mounted={hasMountedSidebar}
+      peekEnabled={chromeEnabled && !isCompactLayout}
       presentation={sidebarPresentation}
       keyboardShortcutsEnabled={keyboardShortcutsEnabled}
     />
@@ -640,23 +642,28 @@ function AppContainerLifetime({
 
 function SidebarChrome({
   mounted,
+  peekEnabled,
   presentation,
   keyboardShortcutsEnabled,
 }: {
   mounted: boolean;
+  peekEnabled: boolean;
   presentation: LeftSidebarPresentation;
   keyboardShortcutsEnabled: boolean;
 }) {
   const isMobileActive = useIsMobilePanelActive("agent-list");
   const overlay = presentation === "overlay";
-  const active = resolveSidebarActivity(presentation !== "hidden", overlay, isMobileActive);
+  // OTTO(sidebars): only the floating surface is active while the slot stays collapsed.
+  const presented = resolveSidebarActivity(presentation !== "hidden", overlay, isMobileActive);
+  const peek = useSidebarPeek("left", peekEnabled && !presented);
+  const active = peek.visible || presented;
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
   return (
     <SidebarModelProvider
       active={active}
       keyboardNavigationActive={keyboardShortcutsEnabled && hardwareKeyboardPresent}
     >
-      {mounted ? <LeftSidebar active={active} /> : null}
+      {mounted ? peek.render(<LeftSidebar active={active} peeking={peek.visible} />) : null}
       <WorkspaceShortcutTargetsSubscriber enabled={keyboardShortcutsEnabled} />
     </SidebarModelProvider>
   );

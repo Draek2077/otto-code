@@ -14,6 +14,10 @@ import { RetainedPanelActivity } from "@/components/retained-panel";
 import { useTrailingRegionLayout } from "@/shell-layout/provider";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+// OTTO(sidebars)
+import { useSidebarPeek } from "@/otto/sidebar/peek";
+import { ExplorerPeekWidth } from "@/otto/sidebar/explorer";
+import { resolveExplorerSidebarWidth } from "@/components/explorer-sidebar-layout";
 import { useExplorerGeometry } from "./geometry";
 import type { ExplorerFrameProps } from "./frame-props";
 
@@ -26,7 +30,8 @@ function ExplorerFrameBase({
   const trailing = useTrailingRegionLayout();
   const containerWidth = trailing.containerWidth;
   const overlay = trailing.placement === "overlay";
-  const dockOpen = trailing.placement === "dock";
+  const peek = useSidebarPeek("right", isWorkspaceActive && trailing.placement === "hidden");
+  const dockOpen = peek.visible || trailing.placement === "dock";
   const settledOpen = useIsMobilePanelActive("file-explorer");
   const requested = usePanelStore((state) => state.mobilePanel.target === "file-explorer");
   const [previewReady, setPreviewReady] = useState(false);
@@ -39,7 +44,18 @@ function ExplorerFrameBase({
   const resizeEnabled = isWorkspaceActive && dockOpen;
   const { gesture, gestureRef } = useCloseFileExplorerGesture(isWorkspaceActive && overlay);
   const resize = useWorkspaceLayoutStore((state) => state.resizeExplorerSidebar);
-  const resolvedWidth = trailing.width;
+  // OTTO(sidebars): hidden regions have zero allocated width. Read the same saved
+  // width as the dock without claiming space in the workspace.
+  const preferredWidth = useWorkspaceLayoutStore((state) =>
+    peek.visible ? state.explorerSidebarWidthByWorkspace[persistenceKey] : undefined,
+  );
+  const resolvedWidth = peek.visible
+    ? resolveExplorerSidebarWidth({
+        requestedWidth: preferredWidth,
+        containerWidth,
+        minWidth: trailing.minWidth,
+      })
+    : trailing.width;
   const onResize = useCallback(
     (width: number) => {
       if (width === resolvedWidth) return;
@@ -56,7 +72,7 @@ function ExplorerFrameBase({
     resizeEnabled,
     onResize,
   });
-  return (
+  return peek.render(
     <RetainedPanelActivity active={active}>
       <FileExplorerCloseGestureContext value={gestureRef}>
         <MobilePanelOverlay
@@ -78,12 +94,16 @@ function ExplorerFrameBase({
                 defer: isNative && overlay,
                 requested,
                 previewReady,
-              }) && children}
+              }) && (
+                <ExplorerPeekWidth value={peek.visible ? geometry.dockWidth : null}>
+                  {children}
+                </ExplorerPeekWidth>
+              )}
             </View>
           </ResizableDockFrame>
         </MobilePanelOverlay>
       </FileExplorerCloseGestureContext>
-    </RetainedPanelActivity>
+    </RetainedPanelActivity>,
   );
 }
 export const ExplorerFrame = withUnistyles(ExplorerFrameBase, (theme) => ({

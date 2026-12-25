@@ -289,6 +289,8 @@ it("reconnects with bounded backoff and never exposes raw source errors", async 
   f.sessions[0]!.fail(new Error("private-token-owner-path"));
   await tick();
   expect(JSON.stringify(f.store.getSnapshot())).not.toContain("private-token");
+  const disconnected = f.store.getSnapshot();
+  expect(disconnected.connection).toBe("disconnected");
   await vi.advanceTimersByTimeAsync(249);
   expect(f.sessions).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1);
@@ -297,9 +299,14 @@ it("reconnects with bounded backoff and never exposes raw source errors", async 
   await tick();
   await vi.advanceTimersByTimeAsync(499);
   expect(f.sessions).toHaveLength(2);
+  expect(f.store.getSnapshot()).toBe(disconnected);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(f.store.getSnapshot()).toBe(disconnected);
+  f.sessions[2]!.receive.status({ instanceId: "recovered", state: "ready" });
+  expect(f.store.getSnapshot()).toMatchObject({ connection: "connected", error: null });
   release();
   await vi.advanceTimersByTimeAsync(15000);
-  expect(f.sessions).toHaveLength(2);
+  expect(f.sessions).toHaveLength(3);
 });
 
 it("cannot be revived by late release, status or retry after close", async () => {

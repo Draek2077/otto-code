@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { calibrationLabel } from "../format";
 import type {
   BrainProfile,
   BrainProfilePatch,
@@ -392,6 +393,107 @@ describe("graphical Brain profile CAS and autosave", () => {
       error: "Cannot read this host",
       saveBlocked: true,
       profile: { revision: "opaque/origin" },
+    });
+  });
+
+  it("accepts a new measurement with the same profile revision without prompting or saving", async () => {
+    const { controller, reads, writes } = await loadedEditor();
+    const refresh = controller.refreshCalibration();
+    expect(controller.getSnapshot().loading).toBe(false);
+    const calibration = {
+      state: "measured",
+      kvBytesPerToken: 39765,
+      measuredAt: "2026-12-24T22:55:00Z",
+      measuredOn: null,
+    };
+    reads[1].reply.resolve({ ...readProfile(), calibration });
+    await refresh;
+    expect(controller.getSnapshot()).toMatchObject({
+      profile: { calibration, revision: "opaque/origin" },
+      externalChange: false,
+      dirty: false,
+    });
+    expect(calibrationLabel(calibration.state, calibration.measuredAt)).toBe(
+      `Measured ${new Date(calibration.measuredAt).toLocaleString()}`,
+    );
+    const repeat = controller.refreshCalibration();
+    const next = { ...calibration, measuredAt: "2026-12-24T23:00:00Z" };
+    reads[2].reply.resolve({ ...readProfile(), calibration: next });
+    await repeat;
+    expect(controller.getSnapshot()).toMatchObject({
+      profile: { calibration: next },
+      externalChange: false,
+    });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("preserves edits and component choices before and during a calibration refresh", async () => {
+    const { controller, reads, writes } = await loadedEditor();
+    controller.toggleComponent("vision-projector", true);
+    const refresh = controller.refreshCalibration();
+    controller.edit({ contextSize: 9000 });
+    reads[1].reply.resolve(readProfile());
+    await refresh;
+    expect(reads).toHaveLength(2);
+    expect(controller.getSnapshot()).toMatchObject({
+      profile: { revision: "opaque/origin" },
+      draft: { contextSize: 9000 },
+      enabledComponents: ["vision-projector"],
+      externalChange: false,
+      dirty: true,
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(writes[0]).toMatchObject({
+      expectedRevision: "opaque/origin",
+      patch: { contextSize: 9000, enabledComponents: ["vision-projector"] },
+    });
+    writes[0].reply.resolve(
+      savedProfile("saved", { contextSize: 9000, enabledComponents: ["vision-projector"] }),
+    );
+    await writes[0].reply.promise;
+    expect(controller.getSnapshot().externalChange).toBe(false);
+  });
+
+  it("accepts a host clearing its calibration flag without replacing a local draft", async () => {
+    const { controller, reads, activate } = createEditor();
+    activate();
+    reads[0].reply.resolve(readProfile("before", { calibrationRequired: true }));
+    await reads[0].reply.promise;
+    controller.edit({ temperature: 0.4 });
+    const refresh = controller.refreshCalibration();
+    reads[1].reply.resolve(readProfile("measured"));
+    await refresh;
+    expect(controller.getSnapshot()).toMatchObject({
+      externalChange: false,
+      dirty: true,
+      profile: { revision: "measured" },
+      draft: { temperature: 0.4 },
+    });
+  });
+
+  it("does not adopt unrelated host edits or signal an external change from calibration", async () => {
+    const { controller, reads } = await loadedEditor();
+    controller.edit({ temperature: 0.4 });
+    const refresh = controller.refreshCalibration();
+    reads[1].reply.resolve(readProfile("other", { contextSize: 8192 }));
+    await refresh;
+    expect(controller.getSnapshot()).toMatchObject({
+      externalChange: false,
+      dirty: true,
+      profile: { revision: "opaque/origin" },
+      draft: { temperature: 0.4, contextSize: 4096 },
+    });
+  });
+
+  it("reports calibration refresh failure without offering to discard the draft", async () => {
+    const { controller, reads } = await loadedEditor();
+    const refresh = controller.refreshCalibration();
+    reads[1].reply.reject(new Error("offline"));
+    await refresh;
+    expect(controller.getSnapshot()).toMatchObject({
+      externalChange: false,
+      saveBlocked: false,
+      error: expect.stringContaining("Calibration finished"),
     });
   });
 

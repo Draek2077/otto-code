@@ -6,7 +6,7 @@ import { brainStatusSource } from "../client/status-source.js";
 import type { BrainHostEvent } from "../service/event-decoder.js";
 import { localBrainClient } from "../service/local-client.js";
 import { remoteBrainClient } from "../service/remote-client.js";
-import { startLocalBrain, stopLocalBrain } from "../service/lifecycle.js";
+import { ManagedBrainChildren, startLocalBrain, stopLocalBrain } from "../service/lifecycle.js";
 import { readPidFile, isProcessAlive } from "../service/pid-lock.js";
 import { readBrainConfig } from "../config/store.js";
 import { restartRemoteBrain } from "./remote-restart.js";
@@ -26,6 +26,7 @@ export interface BrainControllerPorts {
   defaultModel(): string | null;
   start(modelId: string | null, signal?: AbortSignal): Promise<void>;
   stop(signal?: AbortSignal): Promise<void>;
+  stopManaged(): Promise<void>;
 }
 
 function waitForAbort(signal: AbortSignal): Promise<void> {
@@ -40,6 +41,7 @@ export class BrainController<Status extends { instanceId: string }> {
   private closed = false;
   private readonly lifetime = new AbortController();
   private transportLifetime = new AbortController();
+  private localLifetime = new AbortController();
   private lifecycle: Promise<void> | null = null;
   private connectionSnapshot: ReturnType<BrainConnectionStore["read"]> | null = null;
   constructor(
@@ -212,9 +214,9 @@ export class BrainController<Status extends { instanceId: string }> {
           "Another Brain lifecycle operation is still running",
         ),
       );
-    const operationSignal = signal
-      ? AbortSignal.any([signal, this.lifetime.signal])
-      : this.lifetime.signal;
+    const signals = [this.lifetime.signal, this.localLifetime.signal];
+    if (signal) signals.push(signal);
+    const operationSignal = AbortSignal.any(signals);
     const run = async () => {
       operationSignal.throwIfAborted();
       if (action !== "start") await this.ports.stop(operationSignal);
@@ -231,11 +233,18 @@ export class BrainController<Status extends { instanceId: string }> {
     });
     return this.lifecycle;
   }
-  /** Closing UI/daemon demand never stops an independently owned host or its jobs. */
+  /** Desktop quit can leave the daemon running. Cancel any pending local restart
+   * before disconnecting our children, without looking up the selected owner. */
+  async stopManaged(): Promise<void> {
+    this.localLifetime.abort();
+    this.localLifetime = new AbortController();
+    await this.ports.stopManaged();
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     this.lifetime.abort();
-    await this.status.close();
+    await Promise.all([this.status.close(), this.ports.stopManaged()]);
   }
 }
 
@@ -246,6 +255,7 @@ export function createBrainController<Status extends { instanceId: string }>(inp
   decodeStatus(value: unknown): Status;
 }) {
   const env = { ...input.env };
+  const owner = new ManagedBrainChildren();
   return new BrainController(
     new BrainConnectionStore(input.connectionFile),
     {
@@ -262,8 +272,9 @@ export function createBrainController<Status extends { instanceId: string }>(inp
       remoteClient: remoteBrainClient,
       defaultModel: () => readBrainConfig(env).defaultModel,
       start: async (model, signal) => {
-        await startLocalBrain({ env, signal, ...(model ? { model } : {}) });
+        await startLocalBrain({ env, signal, owner, ...(model ? { model } : {}) });
       },
+      stopManaged: () => owner.stop(),
       stop: async (signal) => {
         await stopLocalBrain(env, signal);
       },

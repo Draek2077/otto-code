@@ -1427,6 +1427,15 @@ const quitLifecycle = createQuitLifecycle({
         showShutdownFeedback: showDaemonShutdownDialog,
       }),
     ]);
+    // OTTO(brain-host): a retained daemon must also release its own Brain process on quit.
+    if (!daemonStopped) {
+      try {
+        const { stopRetainedDesktopBrain } = await import("./otto/brain-quit.js");
+        await stopRetainedDesktopBrain();
+      } catch (error) {
+        log.warn("[brain] Failed to stop the desktop daemon's Brain on quit", error);
+      }
+    }
     return daemonStopped;
   },
   installAppUpdateOnQuit: async (signal) => {

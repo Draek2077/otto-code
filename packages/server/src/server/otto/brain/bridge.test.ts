@@ -1,15 +1,24 @@
 import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
+import { waitForProcessExit } from "../../../test-utils/process-probe.js";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { startService, HostEngine } from "@getpaseo/brain/host";
+import {
+  startService,
+  HostEngine,
+  readPidFile,
+  isProcessAlive,
+  startLocalBrain,
+  stopLocalBrain,
+} from "@getpaseo/brain/host";
 import {
   BrainConfigSchema,
   ProfilesStoreSchema,
   readBrainConfigRevision,
   resolveBrainPaths,
+  saveBrainConfig,
 } from "@getpaseo/brain/config";
 import {
   BrainBootstrapSchema,
@@ -26,6 +35,45 @@ function value(response: unknown): unknown {
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 }
+test("desktop quit releases autostart, daemon close preserves a standalone replacement", async () => {
+  const parent = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
+  const home = createTempDirSync(path.join(parent, "brain-quit-"), { cleanup: "manual" });
+  const env = {
+    OTTO_HOME: home,
+    PASEO_HOME: home,
+    OTTO_BRAIN_PORT: "0",
+    OTTO_BRAIN_LISTEN: "127.0.0.1",
+    OTTO_BRAIN_MODEL: "",
+    OTTO_BRAIN_MODELS_DIR: "",
+    PASEO_DESKTOP_MANAGED: "1",
+  };
+  saveBrainConfig(BrainConfigSchema.parse({ listen: { port: 0 } }), resolveBrainPaths(env));
+  writeFileSync(
+    path.join(home, "otto-config.json"),
+    JSON.stringify({ brain: { enabled: true, autoStart: true } }),
+  );
+  const bridge = new BrainDaemonService(home, env);
+  try {
+    expect(await bridge.applyStartupIntent()).toBe("started");
+    const managed = readPidFile(env);
+    if (!managed) throw new Error("Missing test host");
+    expect(value(await bridge.invoke("brain.desktop.quit", {}, "fixture"))).toEqual({
+      accepted: true,
+    });
+    expect(readPidFile(env)).toBeNull();
+    await waitForProcessExit({ kind: "tcp", port: managed.port });
+    const standalone = await startLocalBrain({ env });
+    expect(standalone.status).toBe("running");
+    await bridge.close();
+    expect(readPidFile(env)?.instanceId).toBe(standalone.record?.instanceId);
+    expect(isProcessAlive(standalone.record!.pid)).toBe(true);
+  } finally {
+    await bridge.close();
+    await stopLocalBrain(env);
+    removeTempDirSync(home);
+  }
+}, 30000);
+
 test("the actual daemon bridge reaches a remote unloaded host without starting a model or changing its client home", async () => {
   const parent = fileURLToPath(new URL("../../../../../../.tmp/", import.meta.url));
   const root = createTempDirSync(path.join(parent, "brain-bridge-"), { cleanup: "manual" });

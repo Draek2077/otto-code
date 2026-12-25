@@ -908,7 +908,13 @@ function insertTabIntoPane(
   });
 }
 
-function focusTabInPane(root: SplitNodeInternal, paneId: string, tabId: string): SplitNodeInternal {
+// OTTO(sidebars): selecting a different tab inside a floating Explorer must not pin it.
+function focusTabInPane(
+  root: SplitNodeInternal,
+  paneId: string,
+  tabId: string,
+  preserveHidden = false,
+): SplitNodeInternal {
   const panePath = findPanePathById(root, paneId);
   invariant(panePath, `Pane not found: ${paneId}`);
   return replaceNodeAtPath(root, panePath, (node) => {
@@ -918,7 +924,7 @@ function focusTabInPane(root: SplitNodeInternal, paneId: string, tabId: string):
       pane: normalizePaneAfterTabChange({
         ...node.pane,
         focusedTabId: tabId,
-        hidden: undefined,
+        hidden: preserveHidden ? node.pane.hidden : undefined,
       }),
     };
   });
@@ -1909,7 +1915,7 @@ export function selectTabInPaneInLayout(
     return null;
   }
   return withNormalizedParentTabMap({
-    root: focusTabInPane(layout.root, input.paneId, input.tabId),
+    root: focusTabInPane(layout.root, input.paneId, input.tabId, true),
     focusedPaneId: layout.focusedPaneId,
     parentTabIdByTabId: input.layout.parentTabIdByTabId,
   });

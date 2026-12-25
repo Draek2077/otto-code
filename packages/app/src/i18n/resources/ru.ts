@@ -1,3 +1,4 @@
+import { sidebarStrings } from "../../otto/sidebar/strings"; // OTTO(sidebars)
 import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
@@ -3409,6 +3410,7 @@ export const ru: TranslationResources = {
         codeSizeAccessibility: "Размер шрифта кода",
       },
       layout: {
+        sidebar: sidebarStrings.ru, // OTTO(sidebars)
         tabOrientation: tabStrings.ru.setting, // OTTO(workspace-tabs)
         title: "Макет",
         contentWidth: "Ширина содержимого",

@@ -19,6 +19,7 @@ import {
 const ThemedPanelLeft = withUnistyles(PanelLeft);
 
 interface SidebarMenuToggleProps {
+  pinSidebar?: boolean; // OTTO(sidebars): a temporary panel can only be pinned.
   style?: StyleProp<ViewStyle>;
   tooltipSide?: "left" | "right" | "top" | "bottom";
   testID?: string;
@@ -47,6 +48,7 @@ function MobileMenuIcon({ extraMuted }: { extraMuted: boolean }) {
 
 function SidebarMenuToggleButton({
   isMobile,
+  pinSidebar = false,
   extraMutedIdleIcon = false,
   resolvedStyle,
   tooltipSide = "right",
@@ -60,7 +62,9 @@ function SidebarMenuToggleButton({
   dataSet?: Record<string, string>;
 }) {
   const { t } = useTranslation();
-  const isOpen = usePanelStore((state) => selectIsAgentListOpen(state, { isCompact: isMobile }));
+  const isOpen = usePanelStore(
+    (state) => !pinSidebar && selectIsAgentListOpen(state, { isCompact: isMobile }),
+  );
   const toggleAgentListForLayout = usePanelStore((state) => state.toggleAgentListForLayout);
   const toggleShortcutKeys = useMemo(
     () => (getShortcutOs() === "mac" ? ["mod", "B"] : ["mod", "."]),
@@ -68,8 +72,14 @@ function SidebarMenuToggleButton({
   );
 
   const handlePress = useCallback(() => {
+    if (pinSidebar) {
+      const panel = usePanelStore.getState();
+      panel.exitFocusMode();
+      panel.openDesktopAgentList();
+      return;
+    }
     toggleAgentListForLayout({ isCompact: isMobile });
-  }, [toggleAgentListForLayout, isMobile]);
+  }, [toggleAgentListForLayout, isMobile, pinSidebar]);
 
   const accessibilityState = useMemo(() => ({ expanded: isOpen }), [isOpen]);
 

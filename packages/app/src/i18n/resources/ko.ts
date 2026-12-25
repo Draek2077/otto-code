@@ -1,3 +1,4 @@
+import { sidebarStrings } from "../../otto/sidebar/strings"; // OTTO(sidebars)
 import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
@@ -3385,6 +3386,7 @@ export const ko: TranslationResources = {
         codeSizeAccessibility: "코드 글꼴 크기",
       },
       layout: {
+        sidebar: sidebarStrings.ko, // OTTO(sidebars)
         tabOrientation: tabStrings.ko.setting, // OTTO(workspace-tabs)
         title: "레이아웃",
         contentWidth: "콘텐츠 너비",

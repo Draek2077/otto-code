@@ -19,6 +19,7 @@ import {
 } from "@getpaseo/protocol/binary-frames/host-route";
 import { messageTooLargeError } from "./daemon-client-transport-utils.js";
 import { BrowserPaintSubscriptions, type BrowserPaintObserver } from "./otto/browser-paints.js"; // OTTO(browser-frames): source-local binary demand, never another connection.
+import { brainRpcTimeoutMs } from "./otto/brain.js"; // OTTO(brain-host): wait for synchronous model readiness.
 import type { HostAdd, HostUpdate, HostDirectory } from "@getpaseo/protocol/hosts";
 import type {
   DaemonPermission,
@@ -8229,7 +8230,7 @@ export class DaemonClientCore {
           input,
         },
         responseType: "plugin.rpc.invoke.response",
-        timeout: timeoutMs,
+        timeout: timeoutMs ?? brainRpcTimeoutMs(pluginId, method, input), // OTTO(brain-host)
       });
       return payload.output;
     }

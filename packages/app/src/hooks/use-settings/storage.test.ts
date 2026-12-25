@@ -65,6 +65,25 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
+  // OTTO(sidebars): the old device choice wins over the new-install default.
+  it.each([APP_SETTINGS_KEY, LEGACY_SETTINGS_KEY])(
+    "preserves 0.9 sidebar settings from %s",
+    async (key) => {
+      const prefs = { workspaceToolsPlacement: "header", sidebarEdgeReveal: false };
+      const deps = makeDeps({
+        storage: createInMemoryKeyValueStorage({ [key]: JSON.stringify(prefs) }),
+      });
+      expect(await loadSettingsFromStorage(deps)).toMatchObject(prefs);
+      await saveAppSettings({ queryClient: new QueryClient(), deps, updates: { theme: "light" } });
+      expect(await loadAppSettingsFromStorage(deps)).toMatchObject(prefs);
+    },
+  );
+  it("uses the workspace list and edge reveal by default", async () => {
+    expect(await loadSettingsFromStorage(makeDeps())).toMatchObject({
+      workspaceToolsPlacement: "workspaceList",
+      sidebarEdgeReveal: true,
+    });
+  });
   // OTTO(workspace-tabs): these 0.9 preferences belong to the device, including a manual rail width.
   it("defaults new devices to vertical tabs and automatic width", async () => {
     const deps = makeDeps();

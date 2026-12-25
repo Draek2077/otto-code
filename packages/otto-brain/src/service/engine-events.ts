@@ -1,5 +1,10 @@
 import type { ServerResponse } from "node:http";
+import { PassThrough } from "node:stream";
 import type { BrainLogPublisher, BrainStatusPublisher } from "./status-events.js";
+
+// A replay can contain 512 KiB of logs, up to 6x larger after JSON escaping,
+// plus the status snapshot and per-event envelopes.
+const MAX_PENDING_BYTES = 4 * 1024 * 1024;
 
 /** A slow reader reconnects to a complete snapshot instead of growing an unbounded queue. */
 export function serveEngineEvents(
@@ -13,31 +18,50 @@ export function serveEngineEvents(
     "cache-control": "no-cache, no-store",
     "x-accel-buffering": "no",
   });
-  response.write(": Brain events\n\n");
+  // Both publishers replay synchronously. Let pipe pause on a full socket and
+  // resume on drain, keeping new events ordered behind the replay.
+  const output = new PassThrough();
+  output.pipe(response);
+  output.write(": Brain events\n\n");
   let unsubscribeStatus = () => {};
   let unsubscribeLogs = () => {};
   let closed = false;
+  let stalled: NodeJS.Timeout | undefined;
   const teardown = () => {
     if (closed) return;
     closed = true;
     clearInterval(heartbeat);
+    clearTimeout(stalled);
+    output.destroy();
     unsubscribeStatus();
     unsubscribeLogs();
   };
-  const write = (event: string, data: unknown) => {
+  const disconnect = () => {
+    teardown();
+    response.destroy();
+  };
+  const send = (frame: string) => {
     if (closed || response.destroyed) return;
-    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    if (Buffer.byteLength(frame) > 256 * 1024 || !response.write(frame)) {
-      teardown();
-      response.destroy();
+    const bytes = Buffer.byteLength(frame);
+    if (
+      bytes > 256 * 1024 ||
+      output.writableLength + output.readableLength + bytes > MAX_PENDING_BYTES
+    ) {
+      disconnect();
+      return;
+    }
+    if (!output.write(frame) && !stalled) {
+      stalled = setTimeout(disconnect, 15000);
+      stalled.unref();
+      output.once("drain", () => {
+        clearTimeout(stalled);
+        stalled = undefined;
+      });
     }
   };
-  const heartbeat = setInterval(() => {
-    if (!response.write(": keepalive\n\n")) {
-      teardown();
-      response.destroy();
-    }
-  }, 15000);
+  const write = (event: string, data: unknown) =>
+    send(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const heartbeat = setInterval(() => send(": keepalive\n\n"), 15000);
   heartbeat.unref();
   response.once("close", teardown);
   response.once("error", teardown);

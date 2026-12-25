@@ -68,6 +68,7 @@ const METHODS = new Set([
   "brain.owner.share",
   "brain.owner.discover_network",
   "brain.lifecycle",
+  "brain.desktop.quit",
   "brain.status.wait",
   "brain.status.release",
   "brain.query",
@@ -162,6 +163,12 @@ export class BrainDaemonService {
         this.leases.release(clientId, BrainStatusReleaseSchema.parse(input).leaseId);
         return { released: true };
       }
+      case "brain.desktop.quit":
+        z.object({}).strict().parse(input);
+        if (this.env.PASEO_DESKTOP_MANAGED !== "1")
+          throw new BrainConnectionError("validation", "This daemon is not managed by Desktop");
+        await this.controller.stopManaged();
+        return { accepted: true };
       case "brain.lifecycle": {
         const request = BrainLifecycleSchema.parse(input);
         await this.controller.performLifecycleAction(request.action, request.modelId);

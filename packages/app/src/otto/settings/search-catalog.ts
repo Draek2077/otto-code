@@ -182,6 +182,25 @@ export function settingsCatalog({
       t("settings.appearance.layout.tabOrientation.vertical"),
     ].join(" "),
   );
+  if (!isNative) {
+    row(
+      "appearance",
+      "app-appearance-layout-workspace-tools",
+      t("settings.appearance.layout.sidebar.tools"),
+      t("settings.appearance.layout.sidebar.toolsHint"),
+      "toolbar scripts editor git header left sidebar workspaceToolsPlacement",
+    );
+  }
+  if (desktop) {
+    row(
+      "appearance",
+      "app-appearance-layout-sidebar-edge-reveal",
+      t("settings.appearance.layout.sidebar.edges"),
+      t("settings.appearance.layout.sidebar.edgesHint"),
+      "swoop hover peek left right explorer sidebarEdgeReveal",
+      { scope: "Desktop" },
+    );
+  }
   row(
     "appearance",
     "app-editor-syntax-highlighting-highlight-theme",

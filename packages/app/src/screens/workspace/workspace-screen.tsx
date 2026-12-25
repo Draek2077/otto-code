@@ -118,6 +118,7 @@ import {
 } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab, WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { useSettings } from "@/hooks/use-settings";
+import { WorkspaceTools } from "@/otto/sidebar/workspace-tools"; // OTTO(sidebars)
 import { type ActionDeclined, type ActionInvocation, useActionHandler } from "@/actions";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { normalizeWorkspaceTabTarget, workspaceTabTargetsEqual } from "@/workspace-tabs/identity";
@@ -2770,35 +2771,41 @@ function WorkspaceScreenContent({
         {/* OTTO(header-controls): keep Brain alongside Speech and Visualizer, before workspace tools. */}
         {workspaceDirectory ? <WorkspaceBrainButton serverId={normalizedServerId} /> : null}
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
-        {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
-          <WorkspaceScriptsButton
-            actions={scriptActions}
-            scripts={workspaceDescriptor.scripts}
-            liveTerminalIds={liveTerminalIds}
-            onViewTerminal={handleViewScriptTerminal}
-            onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
-            hideLabels
-          />
-        ) : null}
-        {workspaceDirectory ? (
-          <WorkspaceOpenInEditorButton
-            serverId={normalizedServerId}
-            cwd={workspaceDirectory}
-            projectId={workspaceDescriptor?.projectId ?? null}
-            activeFile={activeFileLocation}
-            hideLabels
-          />
-        ) : null}
-        {workspaceDirectory ? (
-          <>
-            <WorkspaceActions
-              serverId={normalizedServerId}
-              workspaceId={normalizedWorkspaceId}
-              cwd={workspaceDirectory}
-            />
-            {workspaceActionsInBar ? null : explorerControls.headerAction}
-          </>
-        ) : null}
+        {/* OTTO(sidebars): the active workspace owns one set of tools in either location. */}
+        <WorkspaceTools active={isRouteFocused && !isMobile && !!workspaceDirectory}>
+          {(hideLabels) => (
+            <>
+              {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
+                <WorkspaceScriptsButton
+                  actions={scriptActions}
+                  scripts={workspaceDescriptor.scripts}
+                  liveTerminalIds={liveTerminalIds}
+                  onViewTerminal={handleViewScriptTerminal}
+                  onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
+                  hideLabels
+                />
+              ) : null}
+              {workspaceDirectory ? (
+                <WorkspaceOpenInEditorButton
+                  serverId={normalizedServerId}
+                  cwd={workspaceDirectory}
+                  projectId={workspaceDescriptor?.projectId ?? null}
+                  activeFile={activeFileLocation}
+                  hideLabels
+                />
+              ) : null}
+              {workspaceDirectory ? (
+                <WorkspaceActions
+                  serverId={normalizedServerId}
+                  workspaceId={normalizedWorkspaceId}
+                  cwd={workspaceDirectory}
+                  hideLabels={hideLabels}
+                />
+              ) : null}
+            </>
+          )}
+        </WorkspaceTools>
+        {workspaceDirectory && !workspaceActionsInBar ? explorerControls.headerAction : null}
       </View>
     ),
     [
@@ -2812,6 +2819,7 @@ function WorkspaceScreenContent({
       handleViewScriptTerminal,
       handleOpenUrlInBrowserTab,
       explorerControls.headerAction,
+      isRouteFocused,
       workspaceActionsInBar,
       isMobile,
     ],

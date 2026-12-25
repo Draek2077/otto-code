@@ -169,6 +169,13 @@ export function WindowChromeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// OTTO(sidebars): subscribe to the shared host snapshot, including full-screen macOS.
+export function useSidebarWindowChrome() {
+  const chrome = useContext(DesktopWindowChromeContext);
+  const { topRight } = useContext(WindowChromeContext);
+  return { fillsScreen: chrome.isMaximized || chrome.isFullscreen, topRight };
+}
+
 export function useCustomDesktopWindowControls(): {
   visible: boolean;
   mode: "custom-windows" | "custom-linux" | null;

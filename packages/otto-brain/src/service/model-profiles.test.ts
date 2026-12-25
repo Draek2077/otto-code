@@ -61,8 +61,17 @@ it("retains a measured calibration without overwriting edits made during it", ()
 
 it("clears recalibration only for the unchanged measured profile", () => {
   const { profiles } = fixture();
-  profiles.recordCalibration(model, profiles.read(model).profile, measurement);
-  expect(profiles.read(model).profile.calibrationRequired).toBe(false);
+  const before = profiles.read(model);
+  profiles.recordCalibration(model, before.profile, measurement);
+  const after = profiles.read(model);
+  expect(after.profile.calibrationRequired).toBe(false);
+  expect(after.revision).toBe(before.revision);
+  const saved = profiles.save(model, { temperature: 0.4 }, before.revision);
+  expect(saved.calibration).toMatchObject({
+    state: "measured",
+    measuredAt: measurement.measuredAt,
+  });
+  expect(saved.profile.temperature).toBe(0.4);
 });
 
 it("applies a sweep recommendation only if its source profile is still current", () => {

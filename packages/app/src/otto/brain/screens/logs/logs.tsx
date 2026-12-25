@@ -101,7 +101,7 @@ export function BrainLogsTab({ isConnected }: { serverId: string; isConnected: b
     if (active && follow && lineCount > 0) {
       scrollRef.current?.scrollToEnd({ animated: false });
     }
-  }, [active, follow, lineCount]);
+  }, [active, follow, lineCount, total]);
 
   const handleScroll = useCallback(
     (event: {
@@ -148,6 +148,13 @@ export function BrainLogsTab({ isConnected }: { serverId: string; isConnected: b
   }
 
   if (lineCount === 0) {
+    if (query.data?.state === "reconnecting") {
+      return (
+        <View style={styles.centered}>
+          <Text style={styles.empty}>Reconnecting to Brain…</Text>
+        </View>
+      );
+    }
     return (
       <View style={styles.centered}>
         <Text style={styles.empty}>No log output yet</Text>

@@ -6,9 +6,15 @@ interface WorkspaceActionsProps {
   serverId: string;
   workspaceId: string;
   cwd: string;
+  hideLabels?: boolean; // OTTO(sidebars)
 }
 
-export function WorkspaceActions({ serverId, workspaceId, cwd }: WorkspaceActionsProps) {
+export function WorkspaceActions({
+  serverId,
+  workspaceId,
+  cwd,
+  hideLabels,
+}: WorkspaceActionsProps) {
   const { gitActions } = useGitActions({
     serverId,
     workspaceId,
@@ -16,5 +22,5 @@ export function WorkspaceActions({ serverId, workspaceId, cwd }: WorkspaceAction
     icons: GIT_ACTION_ICONS,
   });
 
-  return <GitActionsSplitButton gitActions={gitActions} />;
+  return <GitActionsSplitButton gitActions={gitActions} hideLabels={hideLabels} />;
 }

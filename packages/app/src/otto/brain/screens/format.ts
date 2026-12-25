@@ -53,10 +53,17 @@ export function scoreBand(
  * called "measured": it came from a relative with the same attention geometry,
  * rescaled to this model's layer count.
  */
-export function calibrationLabel(state: string | null | undefined): string {
+export function calibrationLabel(
+  state: string | null | undefined,
+  measuredAt?: string | null,
+): string {
   switch (state) {
-    case "measured":
-      return "Measured";
+    case "measured": {
+      const date = measuredAt ? new Date(measuredAt) : null;
+      return date && Number.isFinite(date.getTime())
+        ? `Measured ${date.toLocaleString()}`
+        : "Measured";
+    }
     case "inherited":
       return "Measured on a relative";
     case "stale":

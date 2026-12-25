@@ -1,4 +1,5 @@
-export type BrainRuntimePhase = "running" | "starting" | "stopped" | "failed";
+export type { BrainOverviewPhase as BrainRuntimePhase } from "./brain-availability";
+import type { BrainOverviewPhase as BrainRuntimePhase } from "./brain-availability";
 
 export interface BrainRuntimeIdentity {
   label: string;
@@ -73,6 +74,7 @@ export function isBrainRuntimeManagementAvailable({
     brainStatusKnown &&
     !brainStatusError &&
     brainPhase !== "failed" &&
+    brainPhase !== "reconnecting" &&
     runtimeListAnswered &&
     !runtimeListError
   );

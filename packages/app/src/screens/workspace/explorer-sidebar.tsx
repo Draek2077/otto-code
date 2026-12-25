@@ -1,4 +1,10 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+// OTTO(sidebars)
+import { ExplorerPeekWidth } from "@/otto/sidebar/explorer";
+import { WorkspaceExplorerToggle } from "./workspace-explorer-toggle";
+import { useTranslation } from "react-i18next";
+import { showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
+import { usePanelStore } from "@/stores/panel-store";
+import { useCallback, useContext, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { useWorkspaceTabDrag } from "@/components/workspace-tab-drag-context";
 import { StyleSheet } from "react-native-unistyles";
@@ -19,9 +25,15 @@ import { controlSizingForLayout, ICON_BUTTON_SIZES } from "@/components/ui/contr
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useTrailingRegionLayout } from "@/shell-layout/provider";
 import { SPACING } from "@/styles/theme";
-import { WindowChromeRegion, WindowChromeSafeArea } from "@/utils/desktop-window";
+import {
+  WindowChromeRegion,
+  WindowChromeSafeArea,
+  useHasWindowChromeObstruction,
+} from "@/utils/desktop-window";
 import { useWorkspaceScreenModel } from "@/workspace/context";
 import type { WorkspaceRef } from "@/workspace/ref";
+
+const COLLAPSED = { expanded: false };
 
 interface ExplorerSidebarDockProps extends Pick<
   WorkspaceDesktopTabsRowProps,
@@ -70,10 +82,36 @@ export function ExplorerSidebarDock({
   const { activeDragTabId, tabDropPreview, externalDndContext } = useWorkspaceTabDrag();
   const isCompact = useIsCompactFormFactor();
   const trailing = useTrailingRegionLayout();
-  const headerActionWidth = headerAction
+  // OTTO(sidebars): pin only by explicit request, using the regular Explorer action.
+  const peekWidth = useContext(ExplorerPeekWidth);
+  const { t } = useTranslation();
+  const pin = useCallback(() => {
+    usePanelStore.getState().exitFocusMode();
+    showExplorerSidebar({ workspaceKey: workspace.key, isCompact: false });
+  }, [workspace.key]);
+  // In a window with top-right controls the header stays exposed above the overlay.
+  // Use its existing toggle there instead of stacking two identical buttons.
+  const headerExposed = useHasWindowChromeObstruction("top-right");
+  const focusMode = usePanelStore((state) => state.desktop.focusModeEnabled);
+  const action =
+    peekWidth === null || (headerExposed && !focusMode) ? (
+      headerAction
+    ) : (
+      <WorkspaceExplorerToggle
+        mobile={false}
+        label={t("workspace.tabs.explorerSidebar.open")}
+        tooltipLabel={t("workspace.tabs.explorerSidebar.open")}
+        accessibilityState={COLLAPSED}
+        onPress={pin}
+      />
+    );
+  const headerActionWidth = action
     ? ICON_BUTTON_SIZES.large[controlSizingForLayout(isCompact)] + SPACING[1]
     : 0;
-  const explorerTabRailWidth = Math.max(0, trailing.tabRailWidth - headerActionWidth);
+  const explorerTabRailWidth = Math.max(
+    0,
+    (peekWidth ?? trailing.tabRailWidth) - headerActionWidth,
+  );
   const paneState = useMemo(() => deriveWorkspacePaneState({ pane, tabs: uiTabs }), [pane, uiTabs]);
   const tabs = useMemo(() => paneState.tabs.map((tab) => tab.descriptor), [paneState.tabs]);
   const activeTabId = paneState.activeTabId;
@@ -152,7 +190,7 @@ export function ExplorerSidebarDock({
                   availableWidth={explorerTabRailWidth}
                 />
               </View>
-              {headerAction ? <View style={styles.headerAction}>{headerAction}</View> : null}
+              {action ? <View style={styles.headerAction}>{action}</View> : null}
               <View pointerEvents="none" style={styles.tabRailDivider} />
             </WindowChromeSafeArea>
           </TitlebarDragSurface>

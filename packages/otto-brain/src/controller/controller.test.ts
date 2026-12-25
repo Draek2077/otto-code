@@ -37,6 +37,7 @@ function fixture() {
     defaultModel: vi.fn((): string | null => null),
     start: vi.fn(async (_model: string | null, _signal?: AbortSignal) => {}),
     stop: vi.fn(async (_signal?: AbortSignal) => {}),
+    stopManaged: vi.fn(async () => {}),
   };
   const controller = new BrainController(connection, ports, (value) => StatusSchema.parse(value));
   fixtures.push({ root, controller });
@@ -162,6 +163,29 @@ test("closing during restart prevents the subsequent start without canceling dur
   expect(f.ports.start).not.toHaveBeenCalled();
   expect(() => f.controller.readConnection()).toThrow("closed");
 });
+test("daemon close releases only its own children even after switching to a remote host", async () => {
+  const f = fixture();
+  f.save({ enabled: true });
+  await f.controller.performLocalAction("start");
+  f.save({ mode: "remote", remote: { host: "remote.example" } });
+  await f.controller.close();
+  expect(f.ports.stopManaged).toHaveBeenCalledOnce();
+  expect(f.ports.stop).not.toHaveBeenCalled();
+  expect(f.ports.remoteClient).not.toHaveBeenCalled();
+});
+
+test("desktop quit cancels a pending restart but leaves a retained daemon usable", async () => {
+  const f = fixture();
+  f.save({ enabled: true });
+  const result = f.controller.performLocalAction("restart").catch((error) => error);
+  await f.controller.stopManaged();
+  expect(await result).toBeInstanceOf(Error);
+  expect(f.ports.start).not.toHaveBeenCalled();
+  expect(f.ports.stopManaged).toHaveBeenCalledOnce();
+  await f.controller.performLocalAction("start");
+  expect(f.ports.start).toHaveBeenCalledOnce();
+});
+
 test("management goes through the selected daemon transport, not a browser connection", async () => {
   const f = fixture();
   f.save({ mode: "remote", remote: { host: "remote.example" } });

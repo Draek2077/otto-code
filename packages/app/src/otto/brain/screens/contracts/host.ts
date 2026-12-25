@@ -53,6 +53,8 @@ export interface BrainTelemetry {
 }
 export interface BrainHostStatus extends BrainStateInput {
   running: boolean;
+  /** Local process liveness is independent of the event feed's reachability. */
+  localProcessRunning?: boolean;
   pid: number | null;
   version: string | null;
   runtime: string | null;

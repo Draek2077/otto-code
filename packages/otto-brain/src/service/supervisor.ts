@@ -10,6 +10,7 @@ import { getCalibrationForBudget } from "../config/profiles.js";
 import { resolveHostingProfileForLaunch } from "../config/hosting-profiles.js";
 import type { Model, Runtime } from "../types.js";
 import { formatBrainLog, type BrainLogArea } from "./log-format.js";
+import { MODEL_READY_TIMEOUT_MS } from "./model-timeouts.js";
 import {
   llamaCppRuntimeDriver,
   type ModelServerLaunch,
@@ -246,7 +247,7 @@ export class Supervisor extends EventEmitter {
   }
 
   private async waitReady(owned: OwnedChild, route: string): Promise<void> {
-    const deadline = AbortSignal.timeout(this.options.readyTimeoutMs ?? 300000);
+    const deadline = AbortSignal.timeout(this.options.readyTimeoutMs ?? MODEL_READY_TIMEOUT_MS);
     const signal = AbortSignal.any([owned.controller.signal, deadline]);
     while (!signal.aborted) {
       try {

@@ -199,7 +199,10 @@ export class BrainStatusStore<Status extends { instanceId: string }> {
       logBytes: 0,
     };
     this.session = session;
-    this.publish({ ...this.snapshot, connection: "connecting", error: null });
+    // A retry is not recovery. Keep the disconnected snapshot stable until
+    // a validated status arrives, even during repeated failed handshakes.
+    if (!this.snapshot.error && this.snapshot.connection !== "connecting")
+      this.publish({ ...this.snapshot, connection: "connecting", error: null });
     session.done = Promise.resolve().then(() => this.runStream(session));
   }
   private async runStream(session: Session): Promise<void> {
@@ -226,11 +229,12 @@ export class BrainStatusStore<Status extends { instanceId: string }> {
       this.ensureStream();
       return;
     }
-    this.publish({
-      ...this.snapshot,
-      connection: "disconnected",
-      error: "The Brain host event feed disconnected",
-    });
+    if (!this.snapshot.error)
+      this.publish({
+        ...this.snapshot,
+        connection: "disconnected",
+        error: "The Brain host event feed disconnected",
+      });
     const delay = Math.min(15000, 250 * 2 ** Math.min(this.failures++, 6));
     this.retry = setTimeout(() => {
       this.retry = null;

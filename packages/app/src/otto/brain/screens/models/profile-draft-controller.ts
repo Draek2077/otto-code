@@ -35,6 +35,18 @@ function draftsMatch(a: ProfileDraft, b: ProfileDraft): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => a[key] === b[key]);
 }
 
+function sameCalibrationSettings(before: BrainProfileRead, after: BrainProfileRead): boolean {
+  if (!before.profile?.calibrationRequired || after.profile?.calibrationRequired !== false)
+    return false;
+  const settings = (value: BrainProfileRead) =>
+    JSON.stringify({
+      profile: { ...value.profile, calibrationRequired: undefined },
+      hostingProfiles: value.hostingProfiles,
+      familyHostingProfileId: value.familyHostingProfileId,
+    });
+  return settings(before) === settings(after);
+}
+
 function acknowledgeDraft(
   current: ProfileDraft,
   submitted: ProfileDraft,
@@ -169,6 +181,16 @@ export class ProfileDraftController {
     this.publish({ ...this.snapshot, externalChange: true });
   }
 
+  /** Calibration is our own operation, not a user request to reload the draft.
+   * Re-read the measurement even if recalibration kept the same edit revision. */
+  async refreshCalibration(): Promise<void> {
+    const activation = this.activation;
+    const previous = this.snapshot.profile;
+    if (!activation || !previous || this.reading || this.writing || this.snapshot.saveBlocked)
+      return;
+    await this.read(activation, previous);
+  }
+
   async reload(confirm: () => Promise<boolean>, onConfirmed?: () => void): Promise<boolean> {
     const activation = this.activation;
     if (!activation || this.writing || this.reading) return false;
@@ -252,13 +274,30 @@ export class ProfileDraftController {
     });
   }
 
-  private async read(activation: Activation): Promise<boolean> {
+  private async read(activation: Activation, calibrated?: BrainProfileRead): Promise<boolean> {
     if (!this.isCurrent(activation) || this.reading || this.writing) return false;
     this.reading = activation;
-    this.publish({ ...this.snapshot, loading: true });
+    if (!calibrated) this.publish({ ...this.snapshot, loading: true });
     try {
       const result = await this.port.readProfile(this.modelId);
       if (!this.isCurrent(activation) || this.reading !== activation) return false;
+      if (calibrated) {
+        this.reading = null;
+        // Older hosts also revised the profile when clearing calibrationRequired.
+        // Never silently rebase a draft on a different set of editable values.
+        if (
+          calibrated.revision !== result.revision &&
+          !sameCalibrationSettings(calibrated, result)
+        ) {
+          this.scheduleAutosave();
+          return false;
+        }
+        // A fresh draft identity also refreshes the budget preview, including
+        // unsaved edits typed while the measurement was being read.
+        this.publish({ ...this.snapshot, profile: result, draft: { ...this.snapshot.draft } });
+        this.onApplied({ kind: "read", result, acceptedDraft: this.savedDraft });
+        return true;
+      }
       const acceptedDraft = buildDraft(result.profile, result.fields);
       const enabled = result.profile?.enabledComponents ?? [];
       this.savedDraft = acceptedDraft;
@@ -279,10 +318,13 @@ export class ProfileDraftController {
     } catch (error) {
       if (this.isCurrent(activation) && this.reading === activation) {
         this.reading = null;
+        const message = error instanceof Error ? error.message : String(error);
         this.publish({
           ...this.snapshot,
           loading: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: calibrated
+            ? "Calibration finished, but Otto couldn't refresh the measurement. Reopen this model to try again."
+            : message,
         });
       }
       return false;

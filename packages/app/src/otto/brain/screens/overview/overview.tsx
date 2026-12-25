@@ -65,7 +65,11 @@ import {
   resolveHostSelectedBrainRuntime,
   type BrainRuntimePhase,
 } from "../runtime-management";
-import { resolveBrainOverviewError } from "../brain-availability";
+import {
+  resolveBrainOverviewError,
+  resolveBrainOverviewPhase,
+  type BrainOverviewPhase as Phase,
+} from "../brain-availability";
 
 const ThemedPlay = withBrainTheme(Play);
 const ThemedSquare = withBrainTheme(Square);
@@ -100,34 +104,13 @@ const ThemedHardDrive = withBrainTheme(HardDrive);
 const tileIconColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const tileIconWarningColorMapping = (theme: Theme) => ({ color: theme.colors.statusWarningMuted });
 
-type Phase = "running" | "starting" | "stopped" | "failed";
-
-/**
- * Four states, not two. The daemon reports `state: "starting"` with
- * `running: false` while the child is up but the host API has not answered yet,
- * which is exactly what a large model load looks like for its first several
- * seconds. Collapsing that into "Stopped" makes a brain that is loading
- * correctly read as one that keeps dying.
- */
-function resolvePhase(status: BrainHostStatus | null): Phase {
-  if (!status) {
-    return "stopped";
-  }
-  if (status.running) {
-    return status.state === "starting" ? "starting" : "running";
-  }
-  if (status.state === "starting") {
-    return "starting";
-  }
-  return status.state === "failed" || status.lastError ? "failed" : "stopped";
-}
-
 const PHASE_PRESENTATION: Record<
   Phase,
   { label: string; variant: "success" | "warning" | "error" | "muted" }
 > = {
   running: { label: "Running", variant: "success" },
   starting: { label: "Starting", variant: "warning" },
+  reconnecting: { label: "Reconnecting", variant: "warning" },
   stopped: { label: "Stopped", variant: "muted" },
   failed: { label: "Failed", variant: "error" },
 };
@@ -287,6 +270,7 @@ function LifecycleControls({
       .catch(() => undefined);
   }, [runAction]);
 
+  const startDisabled = pending !== null || (phase !== "stopped" && phase !== "failed");
   return (
     <View style={styles.lifecycle}>
       {showStartStop ? (
@@ -311,7 +295,7 @@ function LifecycleControls({
       <View style={isCompact ? styles.actionsStacked : styles.actions}>
         {showStartStop ? (
           <Tooltip delayDuration={250} enabledOnDesktop enabledOnMobile={false}>
-            <TooltipTrigger asChild disabled={pending !== null || phase === "running"}>
+            <TooltipTrigger asChild disabled={startDisabled}>
               <Button
                 variant="secondary"
                 size="sm"
@@ -320,7 +304,7 @@ function LifecycleControls({
                 accessibilityLabel="Start brain"
                 onPress={handleStart}
                 loading={pending === "start"}
-                disabled={pending !== null || phase === "running"}
+                disabled={startDisabled}
                 testID="brain-overview-start"
               />
             </TooltipTrigger>
@@ -396,7 +380,9 @@ function StatusHero({
       <View style={styles.heroText}>
         <View style={styles.heroTitleRow}>
           <Text style={styles.heroTitle} numberOfLines={1}>
-            {status?.model ?? "No model loaded"}
+            {phase === "reconnecting"
+              ? "Waiting for Brain status"
+              : (status?.model ?? "No model loaded")}
           </Text>
           <StatusBadge label={presentation.label} variant={presentation.variant} />
         </View>
@@ -889,7 +875,7 @@ function useOverview({
   const connection = useBrainHost().connectionStatus;
   const stackTopSections = useIsExtraCompactFormFactor();
   const status = query.data ?? null;
-  const phase = resolvePhase(status);
+  const phase = resolveBrainOverviewPhase(status);
 
   const resources = status?.resources ?? null;
   const telemetry = status?.telemetry ?? null;

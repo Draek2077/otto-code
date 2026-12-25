@@ -28,7 +28,8 @@ interface WorkspaceExplorerToggleProps {
   style?: StyleProp<ViewStyle>;
 }
 
-function WorkspaceExplorerToggle({
+export function WorkspaceExplorerToggle({
+  // OTTO(sidebars): reuse the toggle in a floating Explorer.
   onPress,
   label,
   tooltipLabel,

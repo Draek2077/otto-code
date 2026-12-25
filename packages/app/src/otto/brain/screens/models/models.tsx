@@ -633,8 +633,11 @@ function useCalibrationCompletion(
   onCalibrated: () => void,
   onChanged: () => void,
 ): void {
+  // A previously completed job may still be listed when the editor opens.
+  const completed = useRef(job?.status === "succeeded" ? job.id : null);
   useEffect(() => {
-    if (job?.kind === "calibrate" && job.status === "succeeded") {
+    if (job?.kind === "calibrate" && job.status === "succeeded" && completed.current !== job.id) {
+      completed.current = job.id;
       onCalibrated();
       onChanged();
     }
@@ -918,13 +921,9 @@ function ModelDetail({
     () => model.profile?.calibrationRequired ?? true,
   );
   const handleReloaded = useCallback(() => setRequiresRestart(false), []);
-  // A calibration rewrites the saved profile from outside the editor, so the
-  // editor has to re-read it. Otherwise its budget panel keeps showing the
-  // estimate it loaded with and the measurement looks like it was never saved.
-  const [profileReloadToken, setProfileReloadToken] = useState(0);
+  const [calibrationToken, setCalibrationToken] = useState(0);
   const handleCalibrated = useCallback(() => {
-    setCalibrationRequired(false);
-    setProfileReloadToken((token) => token + 1);
+    setCalibrationToken((token) => token + 1);
   }, []);
 
   return (
@@ -951,7 +950,7 @@ function ModelDetail({
         family={model.family}
         components={model.components}
         canWrite={canWrite}
-        reloadToken={profileReloadToken}
+        calibrationToken={calibrationToken}
         onSaved={onChanged}
         onRequiresRestartChange={setRequiresRestart}
         onCalibrationRequiredChange={setCalibrationRequired}
@@ -999,12 +998,12 @@ export function BrainModelsTab({
         continue;
       }
       const existing = map.get(job.modelId);
-      // Prefer a running job over a lingering finished one; among jobs with the
-      // same status, the one that started most recently wins.
+      // A previous failure must not mask a newer successful calibration.
       if (
         !existing ||
         (job.status === "running" && existing.status !== "running") ||
-        (job.status === existing.status && job.startedAt > existing.startedAt)
+        ((job.status === "running") === (existing.status === "running") &&
+          job.startedAt > existing.startedAt)
       ) {
         map.set(job.modelId, job);
       }
@@ -1080,6 +1079,7 @@ export function BrainModelsTab({
           Back to models
         </Button>
         <ModelDetail
+          key={selected.id}
           serverId={serverId}
           model={selected}
           canWrite={canWrite}
@@ -1130,6 +1130,7 @@ export function BrainModelsTab({
       <View style={styles.detailPane}>
         {selected ? (
           <ModelDetail
+            key={selected.id}
             serverId={serverId}
             model={selected}
             canWrite={canWrite}

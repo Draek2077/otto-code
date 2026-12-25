@@ -105,6 +105,7 @@ export function statusToView(
   const residents = status?.residents ?? [];
   return {
     running: Boolean(status?.running),
+    localProcessRunning: state.connection?.config.mode === "local" && state.localRunning,
     reachable: Boolean(status),
     state: lifecycle(state),
     lastError: state.feed?.error ?? state.error?.message ?? null,

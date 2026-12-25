@@ -11,7 +11,8 @@ import {
 } from "@getpaseo/highlight/themes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
-import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
+import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch } from "@/components/settings";
+import { isWeb, getIsElectron } from "@/constants/platform"; // OTTO(sidebars)
 import { TabOrientationRow } from "@/otto/workspace/tab-orientation-row"; // OTTO(workspace-tabs)
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
@@ -281,6 +282,19 @@ export function AppearanceSection() {
     setCodeSizeDraft(String(settings.codeFontSize));
   }, [settings.codeFontSize]);
 
+  // OTTO(sidebars)
+  const updateWorkspaceTools = useCallback(
+    (checked: boolean) => {
+      void updateSettings({ workspaceToolsPlacement: checked ? "workspaceList" : "header" });
+    },
+    [updateSettings],
+  );
+  const updateEdgeReveal = useCallback(
+    (sidebarEdgeReveal: boolean) => {
+      void updateSettings({ sidebarEdgeReveal });
+    },
+    [updateSettings],
+  );
   const handleContentWidthChange = useCallback(
     (contentWidth: ContentWidthPreset) => {
       void updateSettings({ contentWidth });
@@ -455,6 +469,25 @@ export function AppearanceSection() {
             value={settings.defaultTabOrientation}
             updateSettings={updateSettings}
           />
+          {/* OTTO(sidebars): keep these independent of tab orientation. */}
+          {isWeb ? (
+            <SettingsSwitch
+              testID="settings-workspace-tools-placement-switch"
+              label={t("settings.appearance.layout.sidebar.tools")}
+              hint={t("settings.appearance.layout.sidebar.toolsHint")}
+              value={settings.workspaceToolsPlacement === "workspaceList"}
+              onValueChange={updateWorkspaceTools}
+            />
+          ) : null}
+          {getIsElectron() ? (
+            <SettingsSwitch
+              testID="settings-sidebar-edge-reveal-switch"
+              label={t("settings.appearance.layout.sidebar.edges")}
+              hint={t("settings.appearance.layout.sidebar.edgesHint")}
+              value={settings.sidebarEdgeReveal}
+              onValueChange={updateEdgeReveal}
+            />
+          ) : null}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.syntax.title")}>

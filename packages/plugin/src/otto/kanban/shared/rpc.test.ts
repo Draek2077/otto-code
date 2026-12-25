@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { BoardFieldValueSchema } from "./mutations.js";
 import { getBoard, getCapabilities, getProjectConfiguration, setProjectTarget } from "./rpc.js";
 import { createKanbanHandlers } from "../server/contribution.js";
 import type { ProjectSnapshot } from "../server/ports.js";
@@ -26,6 +28,22 @@ function hostFixture() {
 }
 
 describe("Kanban plugin RPC boundary", () => {
+  it("exports a fixed-width date pattern that Brain can compile as a tool argument", () => {
+    const schema = z.toJSONSchema(BoardFieldValueSchema);
+    expect(schema.oneOf).toContainEqual(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          value: expect.objectContaining({ pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }),
+        }),
+      }),
+    );
+    for (const value of ["2026-12-24", "2026-1-24", "2026-1a-24", "2026/12/24"]) {
+      expect(BoardFieldValueSchema.safeParse({ kind: "date", value }).success).toBe(
+        value === "2026-12-24",
+      );
+    }
+  });
+
   it("requires explicit host and project without accepting paths or raw records", () => {
     expect(getBoard.input.safeParse(binding).success).toBe(true);
     expect(getBoard.input.safeParse({ projectId: "project-a" }).success).toBe(false);

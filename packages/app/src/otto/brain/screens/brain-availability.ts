@@ -5,7 +5,16 @@ export interface BrainAvailabilityMessage {
   description: string;
 }
 
-export type BrainOverviewPhase = "running" | "starting" | "stopped" | "failed";
+export type BrainOverviewPhase = "running" | "starting" | "reconnecting" | "stopped" | "failed";
+
+export function resolveBrainOverviewPhase(status: BrainHostStatus | null): BrainOverviewPhase {
+  if (!status) return "stopped";
+  if (status.state === "starting") return "starting";
+  if (status.running) return "running";
+  if (status.state === "unreachable" && status.localProcessRunning) return "reconnecting";
+  if (status.state === "stopped") return "stopped";
+  return status.state === "failed" || status.lastError ? "failed" : "stopped";
+}
 
 function errorDescription(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -21,10 +30,12 @@ export function resolveBrainAvailability({
   isConnected,
   status,
   statusError,
+  viewingLogs = false,
 }: {
   isConnected: boolean;
   status: BrainHostStatus | null;
   statusError?: unknown;
+  viewingLogs?: boolean;
 }): BrainAvailabilityMessage | null {
   if (!isConnected) {
     return {
@@ -42,6 +53,15 @@ export function resolveBrainAvailability({
   }
 
   if (!status || status.running) return null;
+
+  // The daemon still holds this instance's log history. Replacing the tab
+  // with an alert releases its subscription and discards the reader's place.
+  if (
+    viewingLogs &&
+    status.capabilities.logs &&
+    (status.state === "unreachable" || status.state === "starting")
+  )
+    return null;
 
   if (status.lastError) {
     return {
@@ -91,7 +111,7 @@ export function resolveBrainOverviewError({
   }
   if (error) {
     return {
-      title: "The brain stopped",
+      title: "Brain status is unavailable",
       description: error instanceof Error ? error.message : String(error),
     };
   }

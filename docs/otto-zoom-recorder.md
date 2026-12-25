@@ -1,10 +1,13 @@
 # Zoom Recorder and Meeting notes
 
 Zoom Recorder runs on the physical Windows x64 or Linux x64 Desktop host.
-Enable **Record Zoom meetings** in **Settings**, under **General → Meetings**.
-Enabling downloads the local transcription model if needed. Disabling stops
-the capture helper and keeps its model. **Delete model** turns recording off
-and removes the downloaded model after confirmation.
+In **Settings → Integrations → Meetings**, turn on **Record Zoom meetings**.
+Otto downloads the local transcription model if needed and shows the
+**Meeting notes** button beside the speech controls in the workspace title bar.
+Pausing transcription keeps the button visible with a slash so you can resume.
+Turning recording off hides the button, stops the capture helper and keeps
+the model. **Delete model** turns recording off and removes the downloaded
+model after confirmation.
 
 The **Meeting notes** titlebar button opens finalized transcripts. You can
 select a recording, rename it, copy its transcript, or delete it. Audio capture and

@@ -4718,6 +4718,25 @@ describe("workspace-layout-store actions", () => {
     ).toBeUndefined();
   });
 
+  // OTTO(sidebars): an edge reveal is a view of a hidden pane.
+  it("switches tabs inside a collapsed Explorer without docking it", () => {
+    const workspaceKey = createWorkspaceKey();
+    const store = workspaceLayoutStore.getState();
+    store.openTab({ workspaceKey, target: { kind: "agent", agentId: "kept" }, intent: "reveal" });
+    const paneId = store.showExplorerSidebar(workspaceKey) as string;
+    const read = () =>
+      findPaneById(workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].root, paneId);
+    const first = read()!.focusedTabId!;
+    const next = read()!.tabIds.find((id) => id !== first)!;
+    expect(next).toBeTruthy();
+    store.hideExplorerSidebar(workspaceKey);
+    store.selectTabInPane(workspaceKey, paneId, next);
+    expect(read()).toMatchObject({ hidden: true, focusedTabId: next });
+    store.showExplorerSidebar(workspaceKey);
+    expect(read()?.hidden).toBeUndefined();
+    expect(read()?.focusedTabId).toBe(next);
+  });
+
   it("closing Files leaves Changes available in Explorer", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();

@@ -33,7 +33,12 @@ import { WINDOW_NO_DRAG_DATASET } from "@/components/desktop/titlebar-drag-regio
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout";
-import { useLeadingRegionLayout, useSetLeadingResizeActive } from "@/shell-layout/provider";
+import { WorkspaceToolsSlot } from "@/otto/sidebar/workspace-tools"; // OTTO(sidebars)
+import {
+  useLeadingPresentation,
+  useLeadingRegionLayout,
+  useSetLeadingResizeActive,
+} from "@/shell-layout/provider";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import {
@@ -154,10 +159,20 @@ interface ResizeSession {
   active: boolean;
 }
 
-export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boolean }) {
+export const LeftSidebar = memo(function LeftSidebar({
+  active,
+  peeking = false,
+}: {
+  active: boolean;
+  peeking?: boolean;
+}) {
   const { t } = useTranslation();
   const isCompactLayout = useIsCompactFormFactor();
-  const leading = useLeadingRegionLayout();
+  // OTTO(sidebars): reuse the dock's full content and live width splitter in the overlay.
+  const region = useLeadingRegionLayout();
+  const leading = peeking
+    ? { ...region, placement: "dock" as const, visible: true, resizable: true }
+    : region;
   const viewport = useViewportSnapshot();
   const pathname = usePathname();
   const activeWorkspace = useActiveWorkspaceSelection();
@@ -627,12 +642,23 @@ function DesktopSidebarTopChrome({
     setCommandCenterOpen(true);
   }, [setCommandCenterOpen]);
   const handleNewWorkspace = useOpenNewWorkspace(closeSidebar);
+  const presentation = useLeadingPresentation();
+  const peeking = isDocked && presentation !== "dock";
   const showSidebarToggle = !hasTopLeftWindowControls && (isDocked || active);
 
   return (
     <View style={styles.sidebarDragArea}>
       <TitlebarDragSurface style={styles.desktopChromeRow}>
-        {showSidebarToggle ? (
+        {peeking ? (
+          <WindowChromeSafeArea placement="inline">
+            <WindowSidebarMenuToggle
+              pinSidebar
+              style={styles.topBarLeadingToggle}
+              tooltipSide="bottom"
+            />
+          </WindowChromeSafeArea>
+        ) : null}
+        {!peeking && showSidebarToggle ? (
           <WindowSidebarMenuToggle style={styles.topBarLeadingToggle} tooltipSide="bottom" />
         ) : null}
         <View style={styles.chromeSpacer} />
@@ -844,6 +870,7 @@ export function SidebarFooter({
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
         <SidebarFooterRows onBeforeNavigate={onBeforeNavigate} />
+        <WorkspaceToolsSlot />
         <View style={styles.sidebarFooter} testID="sidebar-footer-bottom-line">
           {isInline("add-project") ? (
             <FooterIconButton

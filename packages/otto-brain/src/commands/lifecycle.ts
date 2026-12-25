@@ -39,6 +39,8 @@ function result(
 }
 
 export async function runServeCommand(options: { model?: string }): Promise<void> {
+  const managed = process.env.OTTO_BRAIN_OWNER_IPC === "1";
+  if (managed && !process.connected) return;
   const env = { ...(selectedBrainLocalEnvironment() ?? process.env) };
   const [{ startService }, { createHostRuntime }] = await Promise.all([
     import("../service/serve.js"),
@@ -76,21 +78,31 @@ export async function runServeCommand(options: { model?: string }): Promise<void
       return host;
     },
   });
-  const shutdown = () => {
+  const removeListeners = () => {
     process.off("SIGINT", shutdown);
     process.off("SIGTERM", shutdown);
+    if (managed) process.off("disconnect", shutdown);
+  };
+  const shutdown = () => {
+    removeListeners();
     void session.stop().catch(() => {
       process.stderr.write("Otto Brain could not shut down cleanly.\n");
       process.exitCode = 1;
     });
   };
+  if (managed) {
+    // The daemon can quit while the runtime modules are still importing.
+    if (!process.connected) return;
+    process.once("disconnect", shutdown);
+    // An explicit local stop must also be able to exit while Otto stays open.
+    process.channel?.unref();
+  }
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
   try {
     await session.start();
   } catch (error) {
-    process.off("SIGINT", shutdown);
-    process.off("SIGTERM", shutdown);
+    removeListeners();
     throw error;
   }
 }

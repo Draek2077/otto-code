@@ -1,3 +1,4 @@
+import { sidebarStrings } from "../../otto/sidebar/strings"; // OTTO(sidebars)
 import { tabStrings } from "../../otto/workspace/tab-strings"; // OTTO(workspace-tabs)
 import { historyAgentList, historyStrings } from "../../otto/history/strings"; // OTTO(history)
 // OTTO(identity): product name values are Otto.
@@ -3265,6 +3266,7 @@ export const zhCN: TranslationResources = {
         codeSizeAccessibility: "代码字号",
       },
       layout: {
+        sidebar: sidebarStrings.zhCN, // OTTO(sidebars)
         tabOrientation: tabStrings.zhCN.setting, // OTTO(workspace-tabs)
         title: "布局",
         contentWidth: "内容宽度",

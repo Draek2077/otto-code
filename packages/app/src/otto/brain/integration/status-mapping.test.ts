@@ -3,6 +3,11 @@ import { BrainStatusSchema } from "@getpaseo/protocol/otto/brain";
 import type { BrainConnectionStateSnapshot } from "./connection-state";
 import { statusToView, screenAccess, sidebarPresentation } from "./status-mapping";
 import { deriveBrainActivity, deriveBrainState } from "../state";
+import {
+  resolveBrainAvailability,
+  resolveBrainOverviewPhase,
+  resolveBrainOverviewError,
+} from "../screens/brain-availability";
 
 test("sidebar bootstrap never inserts a provisional disabled-host row but keeps enabled host failure visible", () => {
   const initial = {
@@ -176,6 +181,46 @@ test.each(["rescore", undefined] as const)(
     expect(deriveBrainState(statusToView(state, null))).toBe("benchmarking");
   },
 );
+test("the Logs tab stays mounted while the same Brain reconnects", () => {
+  const state = fixture();
+  if (!state.feed) throw new Error("Fixture feed missing");
+  for (const connection of ["disconnected", "connecting"] as const) {
+    state.feed.connection = connection;
+    state.feed.error =
+      connection === "disconnected" ? "The Brain host event feed disconnected" : null;
+    const status = statusToView(state, null);
+    expect(resolveBrainAvailability({ isConnected: true, status, viewingLogs: true })).toBeNull();
+    expect(
+      resolveBrainAvailability({ isConnected: false, status, viewingLogs: true }),
+    ).not.toBeNull();
+    if (connection === "disconnected")
+      expect(resolveBrainAvailability({ isConnected: true, status })).not.toBeNull();
+  }
+});
+
+test("Overview distinguishes a disconnected local feed from a stopped process", () => {
+  const state = fixture();
+  if (!state.feed) throw new Error("Fixture feed missing");
+  state.feed.connection = "disconnected";
+  state.feed.error = "The Brain host event feed disconnected";
+  const status = statusToView(state, null);
+  const phase = resolveBrainOverviewPhase(status);
+  expect(phase).toBe("reconnecting");
+  expect(
+    resolveBrainOverviewError({
+      isConnected: true,
+      error: null,
+      phase,
+      lastError: status.lastError,
+    }),
+  ).toBeNull();
+  state.localRunning = false;
+  expect(resolveBrainOverviewPhase(statusToView(state, null))).toBe("stopped");
+  state.localRunning = true;
+  state.feed.connection = "connected";
+  state.feed.error = null;
+  expect(resolveBrainOverviewPhase(statusToView(state, null))).toBe("running");
+});
 test("disconnect invalidates old resident activity and remote write permission", () => {
   const state = fixture();
   if (!state.feed || !state.connection) throw new Error("Fixture connection missing");

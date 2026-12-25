@@ -150,6 +150,9 @@ export interface AppSettings
   /** Numbers preserve widths saved before presets were introduced. */
   contentWidth: ContentWidth;
   syntaxTheme: SyntaxThemeId; // default "one"
+  // OTTO(sidebars): reuse both device-local 0.9 preferences.
+  workspaceToolsPlacement: "header" | "workspaceList";
+  sidebarEdgeReveal: boolean;
   // OTTO(workspace-tabs): new panes use the device default. A null width follows tab titles.
   defaultTabOrientation: TabOrientation;
   verticalTabRailWidth: number | null;
@@ -222,6 +225,8 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   codeFontSize: DEFAULT_CODE_FONT_SIZE,
   contentWidth: "default",
   syntaxTheme: "one",
+  workspaceToolsPlacement: "workspaceList", // OTTO(sidebars)
+  sidebarEdgeReveal: true, // OTTO(sidebars)
   defaultTabOrientation: "vertical", // OTTO(workspace-tabs)
   verticalTabRailWidth: null, // OTTO(workspace-tabs)
   workspaceTitleSource: "title",
@@ -330,7 +335,12 @@ const StoredAppSettingsSchema = z
     // COMPAT(contentMaxWidth): preserve the previous numeric preference.
     contentMaxWidth: legacyContentMaxWidthSchema.nullish().catch(undefined),
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
-    // OTTO(workspace-tabs): accept the original 0.9 device preferences independently.
+    // OTTO(sidebars): accept the original 0.9 device preferences independently.
+    workspaceToolsPlacement: z
+      .enum(["header", "workspaceList"])
+      .catch(DEFAULT_CLIENT_SETTINGS.workspaceToolsPlacement),
+    sidebarEdgeReveal: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.sidebarEdgeReveal),
+    // OTTO(workspace-tabs)
     defaultTabOrientation: z
       .enum(["horizontal", "vertical"])
       .catch(DEFAULT_CLIENT_SETTINGS.defaultTabOrientation),

@@ -1,5 +1,5 @@
 /** Standalone/daemon lifecycle. No bare PID is ever used as permission to stop a process. */
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,8 +14,57 @@ export interface LocalBrainState {
   record: PidRecord | null;
 }
 
+/** Only the daemon that spawned a child holds its end of the lifetime pipe.
+ * A replacement on the same port or in the same home is never adopted. */
+export class ManagedBrainChildren {
+  private readonly children = new Map<ChildProcess, Promise<void>>();
+
+  track(child: ChildProcess): void {
+    const exited = new Promise<void>((resolve) => {
+      const done = () => {
+        this.children.delete(child);
+        resolve();
+      };
+      child.once("exit", done);
+      child.once("error", () => {
+        if (!child.pid) done();
+      });
+    });
+    this.children.set(child, exited);
+    child.channel?.unref();
+  }
+
+  async stop(): Promise<void> {
+    if (!this.children.size) return;
+    const exits = [...this.children.values()];
+    for (const child of this.children.keys()) {
+      if (child.connected) child.disconnect();
+    }
+    // The host bounds runtime cleanup at six seconds. Never escalate to a PID kill.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.all(exits),
+        new Promise<void>((resolve) => {
+          timeout = setTimeout(() => {
+            process.stderr.write("Timed out waiting for the managed Brain host to exit.\n");
+            resolve();
+          }, 8000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+}
+
 export async function startLocalBrain(
-  options: { env?: NodeJS.ProcessEnv; model?: string; signal?: AbortSignal } = {},
+  options: {
+    env?: NodeJS.ProcessEnv;
+    model?: string;
+    signal?: AbortSignal;
+    owner?: ManagedBrainChildren;
+  } = {},
 ): Promise<LocalBrainState> {
   const env = options.env ?? process.env;
   options.signal?.throwIfAborted();
@@ -33,9 +82,18 @@ export async function startLocalBrain(
     child = spawn(process.execPath, args, {
       detached: true,
       windowsHide: true,
-      stdio: ["ignore", descriptor, descriptor],
-      env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: options.owner
+        ? ["ignore", descriptor, descriptor, "ipc"]
+        : ["ignore", descriptor, descriptor],
+      env: {
+        ...process.env,
+        ...env,
+        ELECTRON_RUN_AS_NODE: "1",
+        OTTO_BRAIN_OWNER_IPC: options.owner ? "1" : "0",
+      },
     });
+    // Register before the first await so a quit during startup also releases the child.
+    options.owner?.track(child);
   } finally {
     closeSync(descriptor);
   }

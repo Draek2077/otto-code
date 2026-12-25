@@ -2,6 +2,20 @@
 import type http from "node:http";
 import { StringDecoder } from "node:string_decoder";
 import { BrainEventDecoder, type BrainHostEvent } from "./event-decoder.js";
+import { MODEL_LOAD_TIMEOUT_MS } from "./model-timeouts.js";
+
+function managementTimeoutMs(route: string): number {
+  switch (route.split("?", 1)[0]) {
+    case "/__host/model/load":
+      // Load and reload acknowledge only after the model is ready.
+      return MODEL_LOAD_TIMEOUT_MS;
+    case "/__host/models/discover":
+      // Explicit discovery may read headers across the entire owning-host library.
+      return 30_000;
+    default:
+      return 5_000;
+  }
+}
 
 export type BrainHttpDispatch = (
   route: string,
@@ -87,10 +101,7 @@ export class BrainHttpClient {
     const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body));
     if (payload && payload.length > 128 * 1024)
       throw new Error("Brain management request exceeded its byte limit");
-    // Explicit discovery may read headers across the entire owning-host library.
-    // Keep ordinary control requests short and preserve caller cancellation.
-    const timeout = route.startsWith("/__host/models/discover?") ? 30000 : 5000;
-    const deadline = AbortSignal.timeout(timeout);
+    const deadline = AbortSignal.timeout(managementTimeoutMs(route));
     const lifetime = signal ? AbortSignal.any([signal, deadline]) : deadline;
     return new Promise((resolve, reject) => {
       const request = this.dispatch(

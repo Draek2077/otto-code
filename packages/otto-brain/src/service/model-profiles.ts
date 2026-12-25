@@ -27,7 +27,9 @@ function editRevision(store: ProfilesStore, model: Model, profile: Profile): str
   return createHash("sha256")
     .update(
       JSON.stringify({
-        profile,
+        // A measurement updates derived state, not editable settings. In-flight
+        // edits still compare every setting and the shared template library.
+        profile: { ...profile, calibrationRequired: undefined },
         hostingProfiles: hostingProfilesFor(store, model),
         familyHostingProfileId: familyHostingProfileId(store, model.family),
       }),

@@ -2567,6 +2567,40 @@ describe("plugin catalog", () => {
     return { client, mock };
   }
 
+  // OTTO(brain-host): the model can still be starting after the normal session deadline.
+  test("waits for Brain load without extending other RPCs or overriding explicit timeouts", async () => {
+    useHeartbeatClock();
+    const { client, mock } = await connectedClient();
+    const input = { action: "load", modelId: "fixture" };
+    const loading = client.invokePluginRpc("otto-brain", "brain.action", input);
+    const request = parseSentFrame(mock.sent[0]);
+    const loaded = expect(loading).resolves.toEqual({ accepted: true });
+    const stalled = expect(
+      client.invokePluginRpc("otto-brain", "brain.tui.action", {
+        action: { type: "model.load", modelId: "fixture" },
+      }),
+    ).rejects.toThrow("330000ms");
+    const status = expect(
+      client.invokePluginRpc("otto-brain", "brain.query", { resource: "status" }),
+    ).rejects.toThrow("60000ms");
+    const other = expect(client.invokePluginRpc("other", "brain.action", input)).rejects.toThrow(
+      "60000ms",
+    );
+    const explicit = expect(
+      client.invokePluginRpc("otto-brain", "brain.action", input, 2500),
+    ).rejects.toThrow("2500ms");
+    await vi.advanceTimersByTimeAsync(315_000);
+    mock.triggerMessage(
+      wrapSessionMessage({
+        type: "plugin.rpc.invoke.response",
+        payload: { requestId: request.requestId, output: { accepted: true } },
+      }),
+    );
+    await Promise.all([loaded, status, other, explicit]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await stalled;
+  });
+
   async function fetchCatalog(
     harness: Awaited<ReturnType<typeof connectedClient>>,
     respond: (request: Record<string, unknown>) => Array<Record<string, unknown>>,

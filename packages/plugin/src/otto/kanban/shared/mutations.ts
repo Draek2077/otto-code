@@ -7,7 +7,11 @@ export const BoardFieldValueSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("clear") }).strict(),
   z.object({ kind: z.literal("text"), value: z.string().max(65_536) }).strict(),
   z.object({ kind: z.literal("number"), value: z.number().finite() }).strict(),
-  z.object({ kind: z.literal("date"), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  // Brain compiles this nested MCP schema into a llama.cpp grammar. Its
+  // grammar parser requires an explicit digit class instead of the \d escape.
+  z
+    .object({ kind: z.literal("date"), value: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) })
+    .strict(),
   z.object({ kind: z.literal("choice"), id }).strict(),
   z.object({ kind: z.literal("choices"), ids: z.array(id).max(100) }).strict(),
   z.object({ kind: z.literal("people"), ids: z.array(id).max(100) }).strict(),
