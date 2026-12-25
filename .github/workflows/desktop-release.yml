@@ -144,6 +144,9 @@ jobs:
       contents: write
       packages: read
     runs-on: ${{ matrix.runner }}
+    # OTTO(release): electron-builder needs actool 26 for the app icon on both Macs.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -267,6 +270,9 @@ jobs:
       contents: write
       packages: read
     runs-on: ${{ matrix.runner }}
+    # OTTO(release): unsigned builds compile the same icon as signed builds.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
     steps:
       - uses: actions/checkout@v7.0.1

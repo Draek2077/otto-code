@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import test from "node:test";
 
 import { collectAssets, uploadWithRetry } from "./upload-release-assets.mjs";
@@ -50,5 +51,6 @@ test("collects release files and skips manifests", () => {
     stat: (file) => ({ isFile: () => !file.endsWith("nested") }),
   });
 
-  assert.deepEqual(files, ["/release/Paseo.dmg", "/release/Paseo.zip"]);
+  // OTTO(release): asset paths use the runner's native directory separator.
+  assert.deepEqual(files, [path.join("/release", "Paseo.dmg"), path.join("/release", "Paseo.zip")]);
 });

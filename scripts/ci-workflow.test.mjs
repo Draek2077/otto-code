@@ -52,6 +52,17 @@ test("Otto fixture declarations and bounded Brain runtime tests stay in CI", () 
 });
 
 // OTTO(release): these are the fork's required build outcomes on the clean base.
+test("both macOS release jobs select Xcode 26 for icon compilation", () => {
+  const source = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
+  const jobs = jobBlocks(source);
+  for (const job of ["publish-macos", "build-macos-unsigned"]) {
+    assert.match(
+      jobs.get(job).join("\n"),
+      /DEVELOPER_DIR: \/Applications\/Xcode_26\.\d+\.app\/Contents\/Developer/,
+    );
+  }
+});
+
 test("unsigned macOS artifacts remain independent of Apple signing", () => {
   const source = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
   const unsigned = jobBlocks(source).get("build-macos-unsigned").join("\n");
@@ -72,6 +83,10 @@ test("Android builds and verifies a signed Otto APK without relying on EAS", () 
   );
   const apk = jobBlocks(source).get("publish-android-apk").join("\n");
   assert.match(source, /"v\*"/);
+  assert.doesNotMatch(apk, /rm -rf .*AGENT_TOOLSDIRECTORY|actions\/setup-java/);
+  assert.match(apk, /JAVA_HOME_17_X64/);
+  assert.match(apk, /echo "JAVA_HOME=\$jdk" >> "\$GITHUB_ENV"/);
+  assert.match(apk, /echo "\$jdk\/bin" >> "\$GITHUB_PATH"/);
   assert.match(apk, /:app:assembleRelease/);
   assert.match(apk, /apksigner.*verify --print-certs/);
   assert.match(apk, /CN=Android Debug/);

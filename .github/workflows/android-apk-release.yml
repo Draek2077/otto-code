@@ -157,7 +157,7 @@ jobs:
           df -h / | tail -1
           free -h | sed -n '1,3p'
 
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
 
           sudo swapoff -a || true
           sudo rm -f /mnt/swapfile /swapfile || true
@@ -180,11 +180,15 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - name: Setup Java
-        uses: actions/setup-java@v6.0.1
-        with:
-          distribution: "temurin"
-          java-version: "17"
+      # OTTO(release): use the hosted JDK without a second download from Adoptium.
+      - name: Select the runner's JDK 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          jdk="${JAVA_HOME_17_X64:?Missing runner JDK 17}"
+          "$jdk/bin/javac" -version
+          echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
+          echo "$jdk/bin" >> "$GITHUB_PATH"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v5
