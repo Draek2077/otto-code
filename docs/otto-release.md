@@ -23,6 +23,22 @@ standalone Brain package is included in the dependency-ordered release list in
 version; already-published packages are skipped. CI checks the renamed tarballs
 before release. `--pack-only` creates artifacts without publishing.
 
+### Previewing Nix inputs before a stable release
+
+The Nix dependency hash covers the full lockfile, including workspace versions.
+Run `gh workflow run nix-update-hash.yml --repo Draek2077/otto-code --ref main -f mode=minor`
+for a minor release. Use `patch` or `major` for the corresponding bump, or `current`
+to check the pushed commit. The manual job has read-only access. It prints the
+version, the SHA-256 digest of the lockfile and the Nix hash in the final step.
+
+When preparing a release with a previewed hash, run `npm run release:check` first.
+Set `npm_config_git_tag_version=false` for just the requested `npm run version:all:minor`
+command (or the equivalent patch or major command) so npm leaves the version changes
+uncommitted. Compare the resulting version and lockfile digest to the preview.
+Only use the reported value for `nix/npm-deps.hash` if both match. Review the
+staged paths, include the hash in the version commit and use `npm run release:push`
+to create and push the corresponding tag.
+
 ## Desktop artifacts
 
 `Desktop Release` builds Windows x64 and arm64, Linux x64, and macOS arm64 and x64.

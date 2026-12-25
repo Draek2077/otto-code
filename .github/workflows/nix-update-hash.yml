@@ -2,6 +2,14 @@
 name: Nix Update Hash
 
 on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preview the Nix hash without committing or publishing"
+        required: true
+        type: choice
+        options: [current, patch, minor, major]
+        default: current
   push:
     branches: [main]
     paths:
@@ -20,10 +28,42 @@ on:
       - ".github/workflows/nix-update-hash.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # OTTO(release): prefetch-npm-deps includes the lockfile bytes, even for a version-only bump.
+  preview:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Prepare the requested release manifests
+        if: inputs.mode != 'current'
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          version=$(node scripts/set-release-version.mjs --mode "$MODE" --print)
+          npm pkg set "version=$version"
+          node scripts/sync-workspace-versions.mjs
+          npm install --package-lock-only --ignore-scripts --workspaces --include-workspace-root --no-audit --no-fund
+      - name: Report the Nix hash and matching lockfile digest
+        run: |
+          ./scripts/update-nix.sh
+          node -p "require('./package.json').version"
+          sha256sum package-lock.json
+          cat nix/npm-deps.hash
+
   update-hash:
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       # This fork uses the default GITHUB_TOKEN instead of upstream's bot GitHub
