@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
+import { npmCommand } from "./otto/npm-command.mjs"; // OTTO(release): run npm without a shell on Windows.
 
 const execFileAsync = promisify(execFile);
 
@@ -251,7 +252,8 @@ function getPinnedVersion(selector) {
 }
 
 async function getLatestNpmVersion(packageName) {
-  const { stdout } = await execFileAsync("npm", ["view", packageName, "version"], {
+  const { command, args } = npmCommand(["view", packageName, "version"]);
+  const { stdout } = await execFileAsync(command, args, {
     encoding: "utf8",
     timeout: 30_000,
     maxBuffer: 1024 * 1024,

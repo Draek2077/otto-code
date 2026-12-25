@@ -64,14 +64,16 @@ describe("ACP provider catalog", () => {
   });
 
   it("offers MiniMax Code through its pinned public ACP package", () => {
-    expect(findProvider("minimax-code")).toMatchObject({
+    // OTTO(release): the version is refreshed by acp:version-drift:update.
+    const provider = findProvider("minimax-code");
+    expect(provider).toMatchObject({
       title: "MiniMax Code",
-      version: "0.6.13",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
       // The package publishes `mcode`, not `code`, so npx needs the package and
       // the binary named separately.
-      command: ["npx", "-y", "-p", "@minimax-ai/code@0.6.13", "mcode", "acp"],
+      command: ["npx", "-y", "-p", `@minimax-ai/code@${provider.version}`, "mcode", "acp"],
     });
-    expect(findProvider("minimax-code").iconSvg).toContain("<svg");
+    expect(provider.iconSvg).toContain("<svg");
   });
 
   it("offers Hoplite through its local ACP bridge with the Hoplite mark", () => {
