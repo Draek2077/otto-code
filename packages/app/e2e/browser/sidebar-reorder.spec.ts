@@ -50,6 +50,12 @@ async function quickDragFirstRowAfterSecond(
 ) {
   await expect(rows).toHaveCount(2);
   const before = await rowTestIds(rows);
+  // OTTO(sidebar-shortcuts): after reload the workspace rows can appear before the
+  // shortcut grid above them. Wait for it before recording both drag coordinates.
+  await expect(
+    rows.page().getByTestId("sidebar-shortcuts-grid").filter({ visible: true }),
+  ).toBeVisible();
+  await rows.first().hover();
   const sourceBox = await visibleBoundingBox(rows.nth(0));
   const targetBox = await visibleBoundingBox(rows.nth(1));
 
@@ -112,7 +118,8 @@ test("projects and pinned chats reorder while ordinary workspaces stay newest fi
     const firstProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(firstProject.projectKey)}`;
     const secondProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(secondProject.projectKey)}`;
     await quickDragFirstRowAfterSecond(
-      page.locator(`[data-testid="${firstProjectTestId}"], [data-testid="${secondProjectTestId}"]`),
+      // OTTO(browser-tests): project keys can contain Windows path separators.
+      page.getByTestId(firstProjectTestId).or(page.getByTestId(secondProjectTestId)),
       pressProjectRow,
     );
     const firstWorkspaceTestId = `sidebar-workspace-row-${getServerId()}:${firstProject.workspaceId}`;
