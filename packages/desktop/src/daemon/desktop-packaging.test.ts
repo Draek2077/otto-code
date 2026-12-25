@@ -397,6 +397,7 @@ describe("desktop packaging", () => {
         appPath: string,
         deps?: {
           platform?: NodeJS.Platform;
+          unsignedMac?: boolean;
           arch?: string;
           log?: (message: string) => void;
           spawnSync?: (
@@ -516,6 +517,21 @@ describe("desktop packaging", () => {
       };
 
       const addonLoadedResult = { status: 0, stdout: "fork,open,process,resize\n", stderr: "" };
+
+      // OTTO(release): unsigned downloads still have to load the native terminal addon.
+      smoke.assertDarwinSigningAndLibraryValidation(appPath, {
+        platform: "darwin",
+        arch: "arm64",
+        unsignedMac: true,
+        log: () => {},
+        spawnSync: createFakeSpawn({ missingRuntimeFlagFor: appPath }),
+      });
+      expect(invocations.some((call) => call.command === pluginHelperExe)).toBe(true);
+      expect(invocations.some((call) => call.command === genericHelperExe)).toBe(false);
+      expect(invocations.some((call) => call.command === "codesign" && call.args[0] === "-d")).toBe(
+        false,
+      );
+      invocations.length = 0;
 
       smoke.assertDarwinSigningAndLibraryValidation(appPath, {
         platform: "darwin",

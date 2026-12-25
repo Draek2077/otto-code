@@ -445,7 +445,24 @@ function runSyncChecked(runSync, command, args, options) {
   return result;
 }
 
-function assertDarwinAdhocAddonLibraryValidation(appPath, { runSync, arch, log, findAddon }) {
+function signDarwinTestAddon(runSync, tempAddonPath) {
+  const result = runSyncChecked(runSync, "codesign", ["--force", "--sign", "-", tempAddonPath], {
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  if (result.status !== 0) {
+    throw new Error(
+      `Ad-hoc codesign failed for ${tempAddonPath} (code ${result.status}): ${
+        result.stderr?.trim() || result.stdout?.trim() || "<empty>"
+      }`,
+    );
+  }
+}
+
+function assertDarwinAdhocAddonLibraryValidation(
+  appPath,
+  { runSync, arch, log, findAddon, unsignedMac },
+) {
   const pluginHelperExecutable = getMacHelperExecutablePath(appPath, " (Plugin)");
   const genericHelperExecutable = getMacHelperExecutablePath(appPath, "");
   assertExecutable(pluginHelperExecutable, "Packaged Plugin Helper executable");
@@ -457,19 +474,7 @@ function assertDarwinAdhocAddonLibraryValidation(appPath, { runSync, arch, log, 
     const tempAddonPath = path.join(addonTempDir, "pty.node");
     fs.copyFileSync(bundledPtyAddon, tempAddonPath);
 
-    const adhocSign = runSyncChecked(
-      runSync,
-      "codesign",
-      ["--force", "--sign", "-", tempAddonPath],
-      { encoding: "utf8", timeout: 15_000 },
-    );
-    if (adhocSign.status !== 0) {
-      throw new Error(
-        `Ad-hoc codesign failed for ${tempAddonPath} (code ${adhocSign.status}): ${
-          adhocSign.stderr?.trim() || adhocSign.stdout?.trim() || "<empty>"
-        }`,
-      );
-    }
+    signDarwinTestAddon(runSync, tempAddonPath);
 
     const dlopenScript =
       'const mod = { exports: {} }; process.dlopen(mod, process.argv[1]); console.log(Object.keys(mod.exports).sort().join(","));';
@@ -497,6 +502,8 @@ function assertDarwinAdhocAddonLibraryValidation(appPath, { runSync, arch, log, 
       `Packaged desktop smoke: Helper (Plugin) loaded ad-hoc-signed pty.node (exports: ${pluginStdout})`,
     );
 
+    // OTTO(release): unsigned helpers must load the addon, but cannot enforce Team ID checks.
+    if (unsignedMac) return;
     const sip = readDarwinSipStatus(runSync);
     const genericLoad = runSyncChecked(
       runSync,
@@ -541,12 +548,13 @@ function assertDarwinSigningAndLibraryValidation(appPath, deps = {}) {
 
   const runSync = deps.spawnSync ?? spawnSync;
   const log = deps.log ?? console.log;
-  assertDarwinBundleEntitlements(appPath, { runSync, log });
+  if (!deps.unsignedMac) assertDarwinBundleEntitlements(appPath, { runSync, log });
   assertDarwinAdhocAddonLibraryValidation(appPath, {
     runSync,
     arch: deps.arch ?? process.arch,
     log,
     findAddon: deps.findBundledDarwinPtyAddon ?? findBundledDarwinPtyAddon,
+    unsignedMac: deps.unsignedMac,
   });
 }
 
@@ -1346,10 +1354,11 @@ async function smokePackagedDesktopApp({
   executablePath = getExecutablePath(appPath),
   launchArgs = [],
   expectedSandbox,
+  unsignedMac = false,
 }) {
   assertExecutable(executablePath, "Packaged app executable");
   assertLinuxDesktopIdentity(appPath);
-  assertDarwinSigningAndLibraryValidation(appPath);
+  assertDarwinSigningAndLibraryValidation(appPath, { unsignedMac });
   await smokeColdCliDaemonStart({ appPath });
 
   const userData = createTempDir("paseo-smoke-user-data-");

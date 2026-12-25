@@ -15,5 +15,9 @@ exports.default = async function afterSign(context) {
 
   await smokePackagedDesktopApp({
     appPath: path.join(context.appOutDir, `${EXECUTABLE_NAME}.app`),
+    // OTTO(release): electron-builder also calls afterSign for the unsigned download.
+    unsignedMac:
+      context.packager.platformSpecificBuildOptions.identity === null &&
+      process.env.CSC_IDENTITY_AUTO_DISCOVERY === "false",
   });
 };

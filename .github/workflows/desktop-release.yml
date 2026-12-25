@@ -325,6 +325,8 @@ jobs:
           build_args+=("-c.publish.releaseType=$RELEASE_TYPE")
           build_args+=("-c.publish.channel=$RELEASE_CHANNEL")
           build_args+=('-c.mac.artifactName=Otto-${version}-${arch}-unsigned.${ext}')
+          # OTTO(release): explicitly identify the unsigned download to the smoke hook.
+          build_args+=("-c.mac.identity=null")
           build_args+=("-c.mac.hardenedRuntime=false")
           build_args+=("-c.mac.notarize=false")
           build_args+=("-c.directories.output=release-unsigned")

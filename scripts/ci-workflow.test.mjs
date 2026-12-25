@@ -72,6 +72,8 @@ test("unsigned macOS artifacts remain independent of Apple signing", () => {
   const source = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
   const unsigned = jobBlocks(source).get("build-macos-unsigned").join("\n");
   assert.match(unsigned, /CSC_IDENTITY_AUTO_DISCOVERY: "false"/);
+  assert.match(unsigned, /mac.identity=null/);
+  assert.doesNotMatch(jobBlocks(source).get("publish-macos").join("\n"), /mac.identity=null/);
   assert.match(unsigned, /mac.notarize=false/);
   assert.match(unsigned, /mac.hardenedRuntime=false/);
   assert.match(unsigned, /release-unsigned/);
