@@ -5,10 +5,11 @@ import { useToast } from "@/contexts/toast-context";
 import { useHostBrowserClient, type HostBrowserClient } from "./client";
 import { adoptHostBrowser } from "./adopt";
 
-export async function createHostedTab(client: HostBrowserClient, serverId: string, url: string) {
+export async function createHostedTab(client: HostBrowserClient, serverId: string, url?: string) {
   const result = await client.command({
     command: "new_tab",
-    args: { url: normalizeWorkspaceBrowserUrl(url) },
+    // Omitting the URL asks the host for a blank tab without visiting an external site.
+    args: url && url !== "about:blank" ? { url: normalizeWorkspaceBrowserUrl(url) } : {},
   });
   if (result.command !== "new_tab") throw new Error("The host returned another browser operation.");
   const tab = (await client.list()).find((candidate) => candidate.browserId === result.browserId);
@@ -37,7 +38,7 @@ export function useBrowserCreation(serverId: string, workspaceId: string, focuse
       const token = owner.current;
       if (!token || !client) return null;
       try {
-        const result = await createHostedTab(client, serverId, url ?? "https://example.com");
+        const result = await createHostedTab(client, serverId, url);
         return owner.current === token ? result : null;
       } catch {
         if (owner.current === token)

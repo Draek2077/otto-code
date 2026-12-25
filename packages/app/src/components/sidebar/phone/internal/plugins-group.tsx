@@ -7,15 +7,12 @@ import {
   SidebarSectionHeader,
 } from "@/components/sidebar/sidebar-section-header";
 import { SIDEBAR_ITEM_GAP } from "@/components/sidebar/sidebar-metrics";
+import { SidebarShortcutGrid } from "@/otto/sidebar/shortcut-grid"; // OTTO(sidebar-shortcuts)
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import type { PluginSidebarNavItem } from "@/sidebar-nav";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 
-/**
- * The plugin header items under a "Plugins" header, one row each, with their icons on the avatar
- * rail and their labels on the titles' rail. The header folds the group like Pinned, and the fold
- * is remembered per device.
- */
+/** Extensions share the sidebar's responsive grid and remember their fold per device. */
 export function PhonePluginsGroup({
   items,
   ruled,
@@ -41,18 +38,23 @@ export function PhonePluginsGroup({
       />
       {collapsed ? null : (
         <SidebarSectionBody first="headerRow" last="headerRow">
-          <View ref={rowsRef} collapsable={false} style={styles.rows} testID="sidebar-plugins">
-            {items.map((item) => (
-              <PluginSidebarItem
-                key={item.key}
-                group={item.group}
-                section="header"
-                presentation="inline"
-                fallbackAnchorRef={rowsRef}
-                onBeforeNavigate={onBeforeNavigate}
-              />
-            ))}
-          </View>
+          <SidebarShortcutGrid
+            groupRef={rowsRef}
+            style={styles.rows}
+            testID="sidebar-plugins"
+            items={items.map((item) => ({
+              key: item.key,
+              content: (
+                <PluginSidebarItem
+                  group={item.group}
+                  section="header"
+                  presentation="inline"
+                  fallbackAnchorRef={rowsRef}
+                  onBeforeNavigate={onBeforeNavigate}
+                />
+              ),
+            }))}
+          />
         </SidebarSectionBody>
       )}
     </View>
@@ -63,9 +65,7 @@ const styles = StyleSheet.create((theme) => ({
   group: {
     paddingHorizontal: theme.spacing[2],
   },
-  // Spaced like the list's rows: each with the item gap under it.
   rows: {
-    rowGap: SIDEBAR_ITEM_GAP,
     paddingBottom: SIDEBAR_ITEM_GAP,
   },
 }));

@@ -8,14 +8,16 @@ export function SidebarShortcutGrid({
   trailing,
   groupRef,
   style,
+  testID = "sidebar-shortcuts",
 }: {
   items: readonly { key: string; content: ReactNode }[];
   trailing?: ReactNode;
   groupRef: Ref<View>;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   return (
-    <View ref={groupRef} collapsable={false} style={style} testID="sidebar-shortcuts">
+    <View ref={groupRef} collapsable={false} style={style} testID={testID}>
       <View style={styles.row}>
         <ShortcutCells items={items} />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}

@@ -6,6 +6,42 @@ import { buildHostWorkspaceRoute } from "../../src/utils/host-routes";
 
 test.use({ e2eDaemonConfig: { pluginsEnabled: true } });
 
+test("phone Extensions use two columns when they fit and keep workspaces within reach", async ({
+  page,
+}, testInfo) => {
+  const workspace = await seedWorkspace({ repoPrefix: "otto-phone-extensions-" });
+  try {
+    const serverId = getServerId();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(buildHostWorkspaceRoute(serverId, workspace.workspaceId));
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    const group = page.getByTestId("sidebar-plugins").filter({ visible: true });
+    const shortcuts = group.locator('[data-testid^="plugin-sidebar-otto-"]');
+    const rows = () =>
+      shortcuts.evaluateAll((buttons) =>
+        buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+      );
+    await expect(shortcuts).toHaveCount(6);
+    await expect.poll(async () => new Set(await rows()).size).toBe(3);
+    const row = page.getByTestId(`sidebar-workspace-row-${serverId}:${workspace.workspaceId}`);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath("extensions-phone.png") });
+    await page.setViewportSize({ width: 260, height: 844 });
+    await expect.poll(async () => new Set(await rows()).size).toBe(6);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => new Set(await rows()).size).toBe(3);
+    await page.getByTestId("sidebar-plugins-header").click();
+    await expect(group).toBeHidden();
+    await page.getByTestId("sidebar-plugins-header").click();
+    await group.getByTestId("plugin-sidebar-otto-project-knowledge-knowledge").click();
+    await expect(
+      page.getByRole("button", { name: `Project (${workspace.projectDisplayName})`, exact: true }),
+    ).toBeVisible();
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 test("Otto shortcuts start in the current workspace and allow a different project on the page", async ({
   page,
 }) => {
