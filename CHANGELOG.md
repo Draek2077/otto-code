@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.1 - 2026-12-25
+
+You can leave History through the sidebar again. Project shortcuts open where you were working.
+
+> **Upgrading from 0.9?** Back up your Otto home and projects first. Quit Otto 0.9 before opening 0.10. Otto imports the workspace list once. Later changes to that list in 0.9 won’t sync to 0.10.
+
+### Fixed
+
+- Keep the docked sidebar visible while browsing History
+- Reopen the phone menu from History to return to a workspace
+- Open project sections with the workspace’s project already selected
+- Open Context in the exact workspace you were using
+- Open a desktop browser address in a separate Host Browser tab from your phone
+
+### Improved
+
+- Fit Extensions into two columns on phones with enough room for both
+- Start a blank browser on the host when a desktop tab has no saved address
+- Use the Otto icon on macOS
+- Refresh the launch versions for Factory Droid, fast-agent and Qoder CLI
+
 ## 0.10.0 - 2026-12-24
 
 Otto 0.10 brings the Paseo 0.22.1 workspace to Otto. You can organize chats in split panes, connect your phone through Paseo’s hosted relay and configure built-in Otto features directly in Settings.
